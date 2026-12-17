@@ -38,7 +38,24 @@ const BEHIND_ACTOR_BILLBOARD_ANIMS = new Set([
   'buff_xuanwo_r01',
   'buff_lanpangzi01',
   'buff_lanpangzi_b',
+  'buff_xiongmao01',
 ]);
+
+export const PANDA_VFX_SCALE_BOOSTS = {
+  shield: 1.85,
+  aura: 1.18,
+  roll: 1.28,
+  skill: 1.05,
+  default: 0.95,
+} as const;
+
+export function resolvePandaVfxScaleBoost(anim: string): number {
+  if (anim === 'buff_xiongmao01') return PANDA_VFX_SCALE_BOOSTS.shield;
+  if (anim === 'buff_xiongmao02') return PANDA_VFX_SCALE_BOOSTS.aura;
+  if (anim === 'buff_xiongmao03') return PANDA_VFX_SCALE_BOOSTS.roll;
+  if (anim === 'skill_xiongmao01' || anim === 'blow_xiongmao_k') return PANDA_VFX_SCALE_BOOSTS.skill;
+  return PANDA_VFX_SCALE_BOOSTS.default;
+}
 
 export function resolveBillboardSkillRenderOrder(anim: string): number {
   return BEHIND_ACTOR_BILLBOARD_ANIMS.has(anim) ? 3 : 5;

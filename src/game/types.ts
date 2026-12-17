@@ -561,6 +561,8 @@ export interface HUDState {
   sasukeWards: number;
   silenceActive: boolean;
   rootActive: boolean;
+  aimingSlot: 'q' | 'e' | 'r' | null;
+  aimCanceled: boolean;
 }
 
 export interface WorldData {

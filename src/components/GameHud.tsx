@@ -1,10 +1,26 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { formatKeyCodeLabel, type KeyBindings } from '../game/keybindings';
 import { getRpgEffectiveSkillCost } from '../game/rules';
+import { SMART_CAST_THRESHOLD_MS, type SkillSlot } from '../game/skillTargeting';
 import type { HUDState } from '../game/types';
 import { getHeroSpec } from '../catalog/tanks/registry';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { HeroPortrait } from './HeroPortrait';
+
+const JOYSTICK_MAX_RADIUS_PX = 52;
+const JOYSTICK_DRAG_MOVE_THRESHOLD_PX = 10;
+
+interface SkillDragState {
+  slot: SkillSlot;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+  startedAt: number;
+  inCancel: boolean;
+  moved: boolean;
+}
 
 interface GameHudProps {
   hud: HUDState;
@@ -15,6 +31,10 @@ interface GameHudProps {
   onToggleMute: () => void;
   onTogglePause: () => void;
   onRestart: () => void;
+  onSkillAimStart: (slot: SkillSlot) => boolean;
+  onSkillAimMove: (slot: SkillSlot, normX: number, normY: number, isCanceled: boolean) => void;
+  onSkillAimRelease: (slot: SkillSlot, smartCast: boolean) => void;
+  onSkillAimCancel: () => void;
 }
 
 export function GameHud({
@@ -26,7 +46,134 @@ export function GameHud({
   onToggleMute,
   onTogglePause,
   onRestart,
+  onSkillAimStart,
+  onSkillAimMove,
+  onSkillAimRelease,
+  onSkillAimCancel,
 }: GameHudProps) {
+  const [skillDrag, setSkillDrag] = useState<SkillDragState | null>(null);
+  const skillDragRef = useRef<SkillDragState | null>(null);
+  const cancelZoneRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const cancelIfDragging = () => {
+      if (skillDragRef.current) {
+        skillDragRef.current = null;
+        setSkillDrag(null);
+        onSkillAimCancel();
+      }
+    };
+    window.addEventListener('blur', cancelIfDragging);
+    return () => window.removeEventListener('blur', cancelIfDragging);
+  }, [onSkillAimCancel]);
+
+  useEffect(() => {
+    if (hud.phase !== 'playing' && skillDragRef.current) {
+      skillDragRef.current = null;
+      setSkillDrag(null);
+    }
+  }, [hud.phase]);
+
+  const isPointInCancelZone = (clientX: number, clientY: number): boolean => {
+    const el = cancelZoneRef.current;
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const pad = 16;
+    return (
+      clientX >= rect.left - pad &&
+      clientX <= rect.right + pad &&
+      clientY >= rect.top - pad &&
+      clientY <= rect.bottom + pad
+    );
+  };
+
+  const handleSkillPointerDown = (
+    slot: SkillSlot,
+    e: ReactPointerEvent<HTMLButtonElement>
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const started = onSkillAimStart(slot);
+    if (!started) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors on synthetic events
+    }
+    const next: SkillDragState = {
+      slot,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      dx: 0,
+      dy: 0,
+      startedAt: performance.now(),
+      inCancel: false,
+      moved: false,
+    };
+    skillDragRef.current = next;
+    setSkillDrag(next);
+  };
+
+  const handleSkillPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = skillDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    const rawDx = e.clientX - drag.startX;
+    const rawDy = e.clientY - drag.startY;
+    const dist = Math.hypot(rawDx, rawDy);
+    const clampedDist = Math.min(JOYSTICK_MAX_RADIUS_PX, dist);
+    const ratio = dist > 0.001 ? clampedDist / dist : 0;
+    const clampedDx = rawDx * ratio;
+    const clampedDy = rawDy * ratio;
+    const normX = clampedDx / JOYSTICK_MAX_RADIUS_PX;
+    const normY = clampedDy / JOYSTICK_MAX_RADIUS_PX;
+    const inCancel = isPointInCancelZone(e.clientX, e.clientY);
+    const moved = drag.moved || dist >= JOYSTICK_DRAG_MOVE_THRESHOLD_PX;
+
+    const next: SkillDragState = {
+      ...drag,
+      dx: clampedDx,
+      dy: clampedDy,
+      inCancel,
+      moved,
+    };
+    skillDragRef.current = next;
+    setSkillDrag(next);
+    onSkillAimMove(drag.slot, normX, normY, inCancel);
+  };
+
+  const handleSkillPointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = skillDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore release errors
+    }
+    const inCancel = isPointInCancelZone(e.clientX, e.clientY) || drag.inCancel;
+    const elapsedMs = performance.now() - drag.startedAt;
+    const smartCast = elapsedMs < SMART_CAST_THRESHOLD_MS && !drag.moved;
+
+    skillDragRef.current = null;
+    setSkillDrag(null);
+    if (inCancel) {
+      onSkillAimCancel();
+    } else {
+      onSkillAimRelease(drag.slot, smartCast);
+    }
+  };
+
+  const handleSkillPointerCancel = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = skillDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    skillDragRef.current = null;
+    setSkillDrag(null);
+    onSkillAimCancel();
+  };
+
   const lowHp = hud.hp > 0 && hud.hp <= Math.round(hud.maxHp * 0.28);
   const mins = Math.floor(hud.elapsedSeconds / 60);
   const secs = hud.elapsedSeconds % 60;
@@ -313,7 +460,7 @@ export function GameHud({
       </div>
 
       {/* Bottom Ephemeral Prompts + Compact Q/E/R/Space Skill Bar */}
-      <div className="relative z-10 flex flex-col items-center gap-2 mb-12 sm:mb-0.5">
+      <div className="relative z-10 flex flex-col items-center gap-2 mb-20 sm:mb-0.5">
         {hud.bannerText && (
           <div
             className="px-4 py-1.5 rounded-md border border-[#ffd166]/40 text-xs md:text-sm font-semibold text-[#ffe8a3] tracking-wide"
@@ -535,60 +682,110 @@ export function GameHud({
                   : keyBindings.skillR;
             const keyLabel = formatKeyCodeLabel(boundCode);
 
+            const isAimingThis = hud.aimingSlot === slot;
+            const isDraggingThis = skillDrag?.slot === slot;
+            const isCancelHighlight = isAimingThis && (hud.aimCanceled || Boolean(skillDrag?.inCancel));
+
             return (
-              <div
-                key={slot}
-                className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded border flex flex-col items-center justify-center overflow-hidden ${
-                  needsCopyTarget
-                    ? 'border-amber-400/25 bg-[#09101a]/90 opacity-75'
-                    : onCd || noMana
-                      ? 'border-white/15 bg-[#09101a]/90 opacity-85'
-                      : 'border-[#3bf0e4]/50 bg-[#122032]/90'
-                }`}
-              >
-                {iconUrl ? (
-                  <img
-                    src={iconUrl}
-                    alt={displayShortName}
-                    className={`absolute inset-0 w-full h-full object-cover ${
-                      onCd ? 'opacity-25' : needsCopyTarget ? 'opacity-25 grayscale' : 'opacity-55'
-                    }`}
-                  />
-                ) : null}
-                <div
-                  className={`relative z-10 flex flex-col items-center text-center px-0.5 sm:px-1 ${
-                    onCd ? 'opacity-0' : ''
+              <div key={slot} className="relative">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid={`skill-slot-${slot}`}
+                  aria-label={`${displayShortName} (${keyLabel})`}
+                  onPointerDown={(e) => handleSkillPointerDown(slot, e)}
+                  onPointerMove={handleSkillPointerMove}
+                  onPointerUp={handleSkillPointerUp}
+                  onPointerCancel={handleSkillPointerCancel}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    if (skillDragRef.current) {
+                      skillDragRef.current = null;
+                      setSkillDrag(null);
+                      onSkillAimCancel();
+                    }
+                  }}
+                  className={`pointer-events-auto touch-none select-none cursor-pointer relative w-12 h-12 sm:w-14 sm:h-14 rounded border flex flex-col items-center justify-center overflow-hidden transition-transform ${
+                    isCancelHighlight
+                      ? 'border-red-400 ring-2 ring-red-500/80 bg-[#2a0c12]/95 scale-95'
+                      : isAimingThis
+                        ? 'border-sky-300 ring-2 ring-sky-400/80 bg-[#0d2740]/95 scale-105'
+                        : needsCopyTarget
+                          ? 'border-amber-400/25 bg-[#09101a]/90 opacity-75'
+                          : onCd || noMana
+                            ? 'border-white/15 bg-[#09101a]/90 opacity-85'
+                            : 'border-[#3bf0e4]/50 bg-[#122032]/90 hover:border-[#3bf0e4]'
                   }`}
                 >
-                  <span className="text-[10px] sm:text-[11px] font-extrabold text-[#f8fafc] drop-shadow">
-                    {keyLabel}
-                  </span>
-                  <span className="text-[8px] sm:text-[9px] font-semibold text-[#dbeafe] leading-tight truncate max-w-[44px] sm:max-w-[50px]">
-                    {displayShortName}
-                  </span>
-                  <span
-                    className={`text-[8px] sm:text-[9px] tabular-nums ${
-                      needsCopyTarget ? 'font-bold text-amber-300' : 'text-[#7dd3fc]'
+                  {iconUrl ? (
+                    <img
+                      src={iconUrl}
+                      alt={displayShortName}
+                      draggable={false}
+                      className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${
+                        onCd ? 'opacity-25' : needsCopyTarget ? 'opacity-25 grayscale' : 'opacity-55'
+                      }`}
+                    />
+                  ) : null}
+                  <div
+                    className={`relative z-10 flex flex-col items-center text-center px-0.5 sm:px-1 pointer-events-none ${
+                      onCd ? 'opacity-0' : ''
                     }`}
                   >
-                    {needsCopyTarget ? 'Cần MT' : `${cost}MP`}
-                  </span>
-                </div>
-
-                {maxCharges > 1 && (
-                  <span className="absolute top-0.5 right-1 z-20 text-[10px] font-extrabold text-[#ffd166] tabular-nums">
-                    {charges}
-                  </span>
-                )}
-
-                {onCd && (
-                  <div className="absolute inset-0 z-20 bg-[#060b12]/80 flex flex-col items-center justify-center tabular-nums">
-                    <span className="text-[9px] font-bold text-[#94a3b8] leading-none mb-0.5">
+                    <span className="text-[10px] sm:text-[11px] font-extrabold text-[#f8fafc] drop-shadow">
                       {keyLabel}
                     </span>
-                    <span className="text-xs font-extrabold text-white leading-none">
-                      {(cd > 0 ? cd : rechargeTimer).toFixed(1)}s
+                    <span className="text-[8px] sm:text-[9px] font-semibold text-[#dbeafe] leading-tight truncate max-w-[44px] sm:max-w-[50px]">
+                      {displayShortName}
                     </span>
+                    <span
+                      className={`text-[8px] sm:text-[9px] tabular-nums ${
+                        needsCopyTarget ? 'font-bold text-amber-300' : 'text-[#7dd3fc]'
+                      }`}
+                    >
+                      {needsCopyTarget ? 'Cần MT' : `${cost}MP`}
+                    </span>
+                  </div>
+
+                  {maxCharges > 1 && (
+                    <span className="absolute top-0.5 right-1 z-20 text-[10px] font-extrabold text-[#ffd166] tabular-nums pointer-events-none">
+                      {charges}
+                    </span>
+                  )}
+
+                  {onCd && (
+                    <div className="absolute inset-0 z-20 bg-[#060b12]/80 flex flex-col items-center justify-center tabular-nums pointer-events-none">
+                      <span className="text-[9px] font-bold text-[#94a3b8] leading-none mb-0.5">
+                        {keyLabel}
+                      </span>
+                      <span className="text-xs font-extrabold text-white leading-none">
+                        {(cd > 0 ? cd : rechargeTimer).toFixed(1)}s
+                      </span>
+                    </div>
+                  )}
+                </button>
+
+                {/* Mobile / pointer drag mini joystick */}
+                {isDraggingThis && skillDrag && (
+                  <div
+                    aria-hidden="true"
+                    data-testid="skill-joystick"
+                    className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 z-30 flex items-center justify-center ${
+                      skillDrag.inCancel
+                        ? 'border-red-400/90 bg-red-500/15'
+                        : 'border-sky-300/90 bg-sky-500/15'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-full border-2 shadow-lg ${
+                        skillDrag.inCancel
+                          ? 'bg-red-500/90 border-red-100'
+                          : 'bg-sky-400/90 border-white'
+                      }`}
+                      style={{
+                        transform: `translate(${skillDrag.dx}px, ${skillDrag.dy}px)`,
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -673,6 +870,36 @@ export function GameHud({
           </div>
         </div>
       </div>
+
+      {/* Mobile / Drag Skill Cancel Zone ("Hủy") */}
+      {skillDrag && (
+        <div
+          ref={cancelZoneRef}
+          data-testid="skill-cancel-zone"
+          data-cancel-active={skillDrag.inCancel ? 'true' : 'false'}
+          className={`fixed bottom-44 right-4 sm:bottom-28 sm:right-8 z-30 pointer-events-none w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 flex flex-col items-center justify-center transition-transform ${
+            skillDrag.inCancel
+              ? 'bg-red-600/95 border-red-100 text-white scale-110 shadow-[0_0_24px_rgba(239,68,68,0.85)]'
+              : 'bg-[#2a0c14]/90 border-red-400/80 text-red-200'
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5 sm:w-6 sm:h-6 mb-0.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <line x1="6" y1="6" x2="18" y2="18" />
+            <line x1="18" y1="6" x2="6" y2="18" />
+          </svg>
+          <span className="text-[11px] sm:text-xs font-extrabold tracking-wide leading-none">
+            Hủy
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -160,6 +160,8 @@ const INITIAL_HUD: HUDState = {
   sasukeWards: 0,
   silenceActive: false,
   rootActive: false,
+  aimingSlot: null,
+  aimCanceled: false,
 };
 
 export default function App() {
@@ -546,6 +548,14 @@ export default function App() {
           onRestart={() =>
             engineRef.current?.startNewGame(selectedHero, selectedSkin, selectedMode, selectedBotHero)
           }
+          onSkillAimStart={(slot) => engineRef.current?.startTouchSkillAim(slot) ?? false}
+          onSkillAimMove={(slot, nx, ny, canceled) =>
+            engineRef.current?.updateTouchSkillAim(slot, nx, ny, canceled)
+          }
+          onSkillAimRelease={(slot, smartCast) =>
+            engineRef.current?.releaseTouchSkillAim(slot, smartCast)
+          }
+          onSkillAimCancel={() => engineRef.current?.cancelSkillAim()}
         />
       )}
 

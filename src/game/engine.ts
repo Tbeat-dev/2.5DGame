@@ -12,6 +12,17 @@ import { SoundFX } from './audio';
 import { GameRenderer } from './renderer';
 import { SpatialCircleGrid, type WorldBounds2D } from './collision3d';
 import {
+  DEFAULT_RING_FADE_IN_SEC,
+  DEFAULT_RING_FADE_OUT_SEC,
+  DEFAULT_SILVER_RING_COLOR,
+  DEFAULT_SILVER_RING_OPACITY,
+  evaluateRingLifecycle,
+  resolveSkillCastRingOptions,
+  shouldSpawnCastRingForSkill,
+  type SkillRangeRingOptions,
+} from '../render3d/ornateRingAtlas';
+import { MAX_SKILL_CAST_RINGS, type SkillCastRingSnapshot } from '../render3d/SkillRangeRing3D';
+import {
   activateSasukeCounter,
   advanceSpriteEffectLifetime,
   applyAmaterasuIgnite,
@@ -77,6 +88,22 @@ import {
   type KeyBindings,
 } from './keybindings';
 import { NARUTO_Q_RING_LOOP_FRAMES } from '../render3d/narutoVfx';
+import {
+  BASIC_ATTACK_RING_HOLD_SEC,
+  clampAimPointToRange,
+  computeBasicAttackRingAlpha,
+  createEmptySkillAimState,
+  findNearestEnemyInRange,
+  findTargetedEnemyIds,
+  getEffectiveSkillTargetConfig,
+  resolveEffectiveBasicAttackRange,
+  resolveJoystickAimTarget,
+  resolveSmartCastTarget,
+  SMART_CAST_THRESHOLD_MS,
+  type SkillAimState,
+  type SkillSlot,
+  type TargetableUnit,
+} from './skillTargeting';
 import type {
   AfterImage,
   Chest,
@@ -165,6 +192,8 @@ export interface ActorSnapshot {
   squashX: number;
   squashY: number;
   swordLevel: number;
+  basicAttackRange: number;
+  basicAttackRingAlpha: number;
 }
 
 const VOICE_AUDIBLE_DISTANCE = 820;
@@ -262,6 +291,7 @@ export interface SpriteEffectSnapshot {
 export interface ZoneSnapshot {
   id: number;
   kind: ZoneEffect['kind'];
+  owner?: 'player' | 'bot';
   x: number;
   y: number;
   facingAngle?: number;
@@ -323,6 +353,29 @@ export interface GameWorldSnapshot {
   chests: readonly ChestSnapshot[];
   particles: readonly ParticleSnapshot[];
   floatingTexts: readonly FloatingTextSnapshot[];
+  skillAim: Readonly<SkillAimState>;
+  castRings: readonly SkillCastRingSnapshot[];
+}
+
+interface PooledSkillCastRing {
+  active: boolean;
+  owner: 'player' | 'bot' | 'custom';
+  slot: SkillSlot | null;
+  followCaster: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  baseOpacity: number;
+  opacity: number;
+  scaleMultiplier: number;
+  color: number;
+  variant: number;
+  age: number;
+  holdDuration: number;
+  fadeInDuration: number;
+  fadeOutDuration: number;
+  rotation: number;
+  rotationSpeed: number;
 }
 
 export interface External3DCircle {
@@ -423,6 +476,9 @@ export class GameEngine {
   private idleStillTime = 0;
   private nextIdleVoiceDelay = 8.0;
   private voiceVariantCounters = new Map<string, number>();
+  private basicAttackMouseHeld = false;
+  private basicAttackRingTimer = 0;
+  private playerBasicAttackDisplayRange = 92;
 
   private readonly snapshotPlayerObj: ActorSnapshot = {
     id: 1,
@@ -472,6 +528,8 @@ export class GameEngine {
     squashX: 1,
     squashY: 1,
     swordLevel: 1,
+    basicAttackRange: 92,
+    basicAttackRingAlpha: 0,
   };
   private readonly snapshotBotObj: ActorSnapshot = {
     id: 2,
@@ -521,6 +579,8 @@ export class GameEngine {
     squashX: 1,
     squashY: 1,
     swordLevel: 1,
+    basicAttackRange: 580,
+    basicAttackRingAlpha: 0,
   };
   private readonly snapshotEnemyPool: EnemySnapshot[] = [];
   private readonly snapshotEnemiesOut: EnemySnapshot[] = [];
@@ -540,6 +600,17 @@ export class GameEngine {
   private readonly snapshotParticlesOut: ParticleSnapshot[] = [];
   private readonly snapshotFloatPool: FloatingTextSnapshot[] = [];
   private readonly snapshotFloatsOut: FloatingTextSnapshot[] = [];
+  private skillAimState: SkillAimState = createEmptySkillAimState();
+  private skillAimStartMs = 0;
+  private skillAimTouchNormX = 0;
+  private skillAimTouchNormY = 0;
+  private skillAimSuppressedCodes = new Set<string>();
+  private readonly reusableTargetUnits: TargetableUnit[] = [];
+  private readonly snapshotSkillAimObj: SkillAimState = createEmptySkillAimState();
+  private readonly skillCastRingPool: PooledSkillCastRing[] = [];
+  private readonly snapshotCastRingPool: SkillCastRingSnapshot[] = [];
+  private readonly snapshotCastRingsOut: SkillCastRingSnapshot[] = [];
+  private lastCastRingDatasetCount = -1;
   private readonly _snapshot: GameWorldSnapshot = {
     simTime: 0,
     phase: 'title',
@@ -561,6 +632,8 @@ export class GameEngine {
     chests: this.snapshotChestsOut,
     particles: this.snapshotParticlesOut,
     floatingTexts: this.snapshotFloatsOut,
+    skillAim: this.snapshotSkillAimObj,
+    castRings: this.snapshotCastRingsOut,
   };
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
@@ -580,6 +653,40 @@ export class GameEngine {
     this.player = createInitialPlayer(this.selectedHero, this.selectedSkin, this.mode);
     this.chests = createInitialChests();
     this.enemies = createWaveEnemies(1, 1);
+
+    for (let i = 0; i < MAX_SKILL_CAST_RINGS; i++) {
+      this.skillCastRingPool.push({
+        active: false,
+        owner: 'player',
+        slot: null,
+        followCaster: true,
+        x: 0,
+        y: 0,
+        radius: 120,
+        baseOpacity: DEFAULT_SILVER_RING_OPACITY,
+        opacity: 0,
+        scaleMultiplier: 1,
+        color: DEFAULT_SILVER_RING_COLOR,
+        variant: 0,
+        age: 0,
+        holdDuration: 0.45,
+        fadeInDuration: DEFAULT_RING_FADE_IN_SEC,
+        fadeOutDuration: DEFAULT_RING_FADE_OUT_SEC,
+        rotation: 0,
+        rotationSpeed: 0.2,
+      });
+      this.snapshotCastRingPool.push({
+        active: false,
+        x: 0,
+        y: 0,
+        radius: 120,
+        opacity: 0,
+        scaleMultiplier: 1,
+        color: DEFAULT_SILVER_RING_COLOR,
+        variant: 0,
+        rotation: 0,
+      });
+    }
 
     for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
       this.particles.push({
@@ -679,6 +786,7 @@ export class GameEngine {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.canvas.removeEventListener('mousemove', this.handleMouseMove);
     this.canvas.removeEventListener('mousedown', this.handleMouseDown);
+    window.removeEventListener('mouseup', this.handleMouseUp);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -725,6 +833,7 @@ export class GameEngine {
     this.zones = [];
     this.delayedEvents = [];
     this.floatingTexts = [];
+    this.resetSkillCastRings();
     for (const p of this.particles) p.active = false;
     this.kills = 0;
     this.elapsedRunSeconds = 0;
@@ -743,6 +852,7 @@ export class GameEngine {
     } else {
       this.setBanner('Đợt 1 — Bảo Vệ Thánh Địa Cổ', 2.8);
     }
+    this.clearInputs();
     this.phase = 'playing';
     this.syncBodyState('playing');
     if (document.activeElement instanceof HTMLElement) {
@@ -788,6 +898,7 @@ export class GameEngine {
     this.zones = [];
     this.delayedEvents = [];
     this.floatingTexts = [];
+    this.resetSkillCastRings();
     this.idleStillTime = 0;
     this.sfx.stopAllVoices();
     this.phase = 'title';
@@ -822,6 +933,7 @@ export class GameEngine {
     document.addEventListener('visibilitychange', this.handleVisibility);
     this.canvas.addEventListener('mousemove', this.handleMouseMove);
     this.canvas.addEventListener('mousedown', this.handleMouseDown);
+    window.addEventListener('mouseup', this.handleMouseUp);
     this.canvas.addEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -850,6 +962,10 @@ export class GameEngine {
   private clearInputs = (): void => {
     this.keysHeld.clear();
     this.justPressed.clear();
+    this.skillAimSuppressedCodes.clear();
+    this.basicAttackMouseHeld = false;
+    this.basicAttackRingTimer = 0;
+    this.cancelSkillAim();
   };
 
   private handleVisibility = (): void => {
@@ -859,6 +975,7 @@ export class GameEngine {
   };
 
   public setKeyBindings(next: KeyBindings): void {
+    this.cancelSkillAim();
     this.keyBindings = { ...next };
     this.emitHud(true);
   }
@@ -868,6 +985,530 @@ export class GameEngine {
     if (paused) {
       this.clearInputs();
     }
+  }
+
+  private resolveSkillSlotForCode(code: string): SkillSlot | null {
+    if (code === this.keyBindings.skillQ) return 'q';
+    if (code === this.keyBindings.skillE) return 'e';
+    if (code === this.keyBindings.skillR) return 'r';
+    return null;
+  }
+
+  private getKeyCodeForSkillSlot(slot: SkillSlot): string {
+    if (slot === 'q') return this.keyBindings.skillQ;
+    if (slot === 'e') return this.keyBindings.skillE;
+    return this.keyBindings.skillR;
+  }
+
+  private collectTargetableEnemies(): TargetableUnit[] {
+    const out = this.reusableTargetUnits;
+    out.length = 0;
+    if (this.mode === 'pvp') {
+      if (this.bot && this.bot.hp > 0 && !this.bot.kakashiVanishTimer) {
+        out.push({
+          id: this.bot.id,
+          x: this.bot.x,
+          y: this.bot.y,
+          radius: this.bot.radius,
+          alive: true,
+        });
+      }
+      return out;
+    }
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      if (en.aiState === 'ko' || en.hp <= 0) continue;
+      out.push({
+        id: en.id,
+        x: en.x,
+        y: en.y,
+        radius: en.radius,
+        alive: true,
+      });
+    }
+    return out;
+  }
+
+  private syncAimBodyDataset(): void {
+    if (this.skillAimState.active && this.skillAimState.slot) {
+      document.body.dataset.aiming = this.skillAimState.slot;
+      document.body.dataset.aimType = this.skillAimState.type;
+      document.body.dataset.aimCanceled = this.skillAimState.isCanceled ? 'true' : 'false';
+    } else {
+      delete document.body.dataset.aiming;
+      delete document.body.dataset.aimType;
+      delete document.body.dataset.aimCanceled;
+    }
+  }
+
+  private canBeginPlayerSkillAim(slot: SkillSlot, notifyFailure = false): boolean {
+    if (this.phase !== 'playing' || this.inputPaused) return false;
+    const p = this.player;
+    if (
+      p.hp <= 0 ||
+      p.stunTimer > 0 ||
+      p.silenceTimer > 0 ||
+      p.windupTimer > 0 ||
+      p.forcedMotion ||
+      p.luffyChannelTimer > 0
+    ) {
+      return false;
+    }
+
+    const inKamui = this.isUnitInKamuiStasis(p.x, p.y);
+    if (inKamui) {
+      const activeKamui =
+        p.heroId === 'kakashi' && slot === 'e'
+          ? this.zones.find(
+              (z) => z.kind === 'kakashiKamui' && z.owner === 'player' && !z.detonated && z.life > 0
+            )
+          : undefined;
+      return Boolean(activeKamui && activeKamui.delay <= 0 && activeKamui.maxLife - activeKamui.life >= 0.2);
+    }
+
+    if (slot === 'q') {
+      const isKakashiBorrowedCast = p.heroId === 'kakashi' && p.kakashiBorrowedHeroId !== null;
+      if (!isKakashiBorrowedCast) {
+        if (p.qCd > 0) return false;
+        if (p.qMaxCharges > 1 && p.qCharges <= 0) return false;
+      }
+      if ((p.heroId === 'zoro' || p.heroId === 'sasuke') && p.rootTimer > 0) {
+        if (notifyFailure) this.spawnFloatingText(p.x, p.y - 30, 'Định thân!', '#38bdf8', 0.9);
+        return false;
+      }
+    } else if (slot === 'e') {
+      const activeKamui =
+        p.heroId === 'kakashi'
+          ? this.zones.find(
+              (z) => z.kind === 'kakashiKamui' && z.owner === 'player' && !z.detonated && z.life > 0
+            )
+          : undefined;
+      if (activeKamui) {
+        return activeKamui.delay <= 0 && activeKamui.maxLife - activeKamui.life >= 0.2;
+      }
+      if (p.eCd > 0) return false;
+      if (p.eMaxCharges > 1 && p.eCharges <= 0) return false;
+      if (p.heroId === 'chopper' && p.chopperAura) return false;
+      if (p.heroId === 'panda' && p.pandaAura) return false;
+    } else {
+      const isZoroReflect = p.heroId === 'zoro' && p.reflectCharges > 0;
+      const isSasukeCounter = p.heroId === 'sasuke' && p.sasukeCounterMarkTimer > 0;
+      if (!isZoroReflect && !isSasukeCounter) {
+        if (p.rCd > 0) return false;
+        if (p.rMaxCharges > 1 && p.rCharges <= 0) return false;
+      }
+      if (
+        (p.heroId === 'panda' ||
+          p.heroId === 'kakashi' ||
+          p.heroId === 'naruto' ||
+          p.heroId === 'luffy' ||
+          p.heroId === 'sasuke') &&
+        p.rootTimer > 0
+      ) {
+        if (notifyFailure) this.spawnFloatingText(p.x, p.y - 30, 'Định thân!', '#38bdf8', 0.9);
+        return false;
+      }
+    }
+
+    const isZoroReflect = p.heroId === 'zoro' && slot === 'r' && p.reflectCharges > 0;
+    const cost = getRpgEffectiveSkillCost(p, slot);
+    if (!isZoroReflect && p.mana < cost) {
+      if (notifyFailure) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
+      return false;
+    }
+
+    return true;
+  }
+
+  private beginSkillAim(slot: SkillSlot, inputSource: 'keyboard' | 'touch'): boolean {
+    if (!this.canBeginPlayerSkillAim(slot, true)) {
+      return false;
+    }
+    const config = getEffectiveSkillTargetConfig(this.player, slot);
+    this.skillAimStartMs = performance.now();
+    this.skillAimTouchNormX = 0;
+    this.skillAimTouchNormY = 0;
+    this.skillAimState.active = true;
+    this.skillAimState.slot = slot;
+    this.skillAimState.type = config.type;
+    this.skillAimState.castRange = config.castRange;
+    this.skillAimState.width = config.width ?? 72;
+    this.skillAimState.angleDeg = config.angle ?? 60;
+    this.skillAimState.radius = config.radius ?? 120;
+    this.skillAimState.requiresTarget = Boolean(config.requiresTarget);
+    this.skillAimState.isCanceled = false;
+    this.skillAimState.inputSource = inputSource;
+    this.updateSkillAimGeometry();
+    this.syncAimBodyDataset();
+    this.emitHud(true);
+    return true;
+  }
+
+  private updateSkillAimGeometry(): void {
+    const aim = this.skillAimState;
+    if (!aim.active || !aim.slot) return;
+    if (!this.canBeginPlayerSkillAim(aim.slot, false)) {
+      this.cancelSkillAim();
+      return;
+    }
+
+    const p = this.player;
+    const config = getEffectiveSkillTargetConfig(p, aim.slot);
+    aim.type = config.type;
+    aim.castRange = config.castRange;
+    aim.width = config.width ?? 72;
+    aim.angleDeg = config.angle ?? 60;
+    aim.radius = config.radius ?? 120;
+    aim.requiresTarget = Boolean(config.requiresTarget);
+    aim.originX = p.x;
+    aim.originY = p.y;
+
+    if (config.type === 'self') {
+      aim.targetX = p.x;
+      aim.targetY = p.y;
+      aim.aimAngle = p.facingAngle;
+    } else if (aim.inputSource === 'touch') {
+      const resolved = resolveJoystickAimTarget(
+        p.x,
+        p.y,
+        this.skillAimTouchNormX,
+        this.skillAimTouchNormY,
+        config.castRange,
+        p.facingAngle,
+        this.externalCamYaw
+      );
+      aim.targetX = resolved.targetX;
+      aim.targetY = resolved.targetY;
+      aim.aimAngle = resolved.aimAngle;
+    } else {
+      const clamped = clampAimPointToRange(
+        p.x,
+        p.y,
+        this.mouseWorldX,
+        this.mouseWorldY,
+        config.castRange,
+        p.facingAngle
+      );
+      aim.targetX = clamped.targetX;
+      aim.targetY = clamped.targetY;
+      aim.aimAngle = clamped.aimAngle;
+    }
+
+    aim.targetedEnemyIds = findTargetedEnemyIds(aim, this.collectTargetableEnemies());
+  }
+
+  public cancelSkillAim(): void {
+    if (!this.skillAimState.active) return;
+    if (this.skillAimState.inputSource === 'keyboard' && this.skillAimState.slot) {
+      const heldCode = this.getKeyCodeForSkillSlot(this.skillAimState.slot);
+      if (this.keysHeld.has(heldCode)) {
+        this.skillAimSuppressedCodes.add(heldCode);
+      }
+    }
+    this.skillAimState.active = false;
+    this.skillAimState.slot = null;
+    this.skillAimState.isCanceled = false;
+    this.skillAimState.targetedEnemyIds = [];
+    this.skillAimTouchNormX = 0;
+    this.skillAimTouchNormY = 0;
+    this.syncAimBodyDataset();
+    this.emitHud(true);
+  }
+
+  private commitSkillAimCast(slot: SkillSlot, useSmartCast: boolean): void {
+    const aim = this.skillAimState;
+    if (!aim.active || aim.slot !== slot) return;
+    if (aim.isCanceled) {
+      this.cancelSkillAim();
+      return;
+    }
+
+    this.updateSkillAimGeometry();
+    if (!aim.active || aim.slot !== slot) return;
+
+    const p = this.player;
+    const config = getEffectiveSkillTargetConfig(p, slot);
+    let castX = aim.targetX;
+    let castY = aim.targetY;
+    let castAngle = aim.aimAngle;
+
+    if (useSmartCast) {
+      const smart = resolveSmartCastTarget(
+        p.x,
+        p.y,
+        p.facingAngle,
+        config,
+        this.collectTargetableEnemies()
+      );
+      castX = smart.targetX;
+      castY = smart.targetY;
+      castAngle = smart.aimAngle;
+    }
+
+    aim.active = false;
+    aim.slot = null;
+    aim.isCanceled = false;
+    aim.targetedEnemyIds = [];
+    this.skillAimTouchNormX = 0;
+    this.skillAimTouchNormY = 0;
+    this.syncAimBodyDataset();
+
+    if (config.type !== 'self') {
+      p.facingAngle = castAngle;
+    }
+
+    this.executeActorSkillWithRing(p, slot, castX, castY);
+    this.emitHud(true);
+  }
+
+  private resetSkillCastRings(): void {
+    for (let i = 0; i < this.skillCastRingPool.length; i++) {
+      this.skillCastRingPool[i].active = false;
+      this.skillCastRingPool[i].opacity = 0;
+    }
+    if (this.lastCastRingDatasetCount !== 0) {
+      this.lastCastRingDatasetCount = 0;
+      if (typeof document !== 'undefined') {
+        document.body.dataset.castRings = '0';
+      }
+    }
+  }
+
+  private acquireSkillCastRingSlot(): PooledSkillCastRing {
+    let oldest = this.skillCastRingPool[0];
+    for (let i = 0; i < this.skillCastRingPool.length; i++) {
+      const slot = this.skillCastRingPool[i];
+      if (!slot.active) return slot;
+      if (slot.age > oldest.age) oldest = slot;
+    }
+    return oldest;
+  }
+
+  private isActorExecutingSkill(p: Player, slot: SkillSlot | null): boolean {
+    if (p.hp <= 0) return false;
+    if (p.windupTimer > 0 && (slot === null || p.windupSlot === slot)) return true;
+    if (p.forcedMotion !== null) return true;
+    if (p.heroId === 'luffy' && slot === 'e' && p.luffyChannelTimer > 0) return true;
+    if (p.heroId === 'zoro' && slot === 'r' && p.parryTimer > 0) return true;
+    if (p.heroId === 'kakashi' && slot === 'e' && p.kakashiVanishTimer > 0) return true;
+    if (p.heroId === 'sasuke' && slot === 'r' && p.sasukeCounterStanceTimer > 0) return true;
+    if (p.attackTimer > 0.04) return true;
+    return false;
+  }
+
+  private spawnSkillCastRing(
+    p: Player,
+    slot: SkillSlot,
+    aimX: number,
+    aimY: number,
+    configBeforeCast: ReturnType<typeof getEffectiveSkillTargetConfig>,
+    overrides?: Partial<SkillRangeRingOptions>
+  ): void {
+    const base = resolveSkillCastRingOptions(p.heroId, slot, configBeforeCast);
+    const radius = overrides?.radius ?? base.radius;
+    const opacity = overrides?.opacity ?? base.opacity;
+    const color = overrides?.color ?? base.color;
+    const duration = overrides?.duration ?? base.duration;
+    const fadeInDuration = overrides?.fadeInDuration ?? base.fadeInDuration;
+    const fadeOutDuration = overrides?.fadeOutDuration ?? base.fadeOutDuration;
+    const variant = overrides?.variant ?? base.variant;
+    const placement = overrides?.placement ?? base.placement;
+    const rotationSpeed = overrides?.rotationSpeed ?? base.rotationSpeed;
+
+    let rx = p.x;
+    let ry = p.y;
+    let followCaster = placement === 'caster';
+    if (placement === 'target') {
+      const clamped = clampAimPointToRange(
+        p.x,
+        p.y,
+        aimX,
+        aimY,
+        configBeforeCast.castRange,
+        p.facingAngle
+      );
+      rx = clamped.targetX;
+      ry = clamped.targetY;
+      followCaster = false;
+    }
+
+    const ring = this.acquireSkillCastRingSlot();
+    ring.active = true;
+    ring.owner = p.isBot ? 'bot' : 'player';
+    ring.slot = slot;
+    ring.followCaster = followCaster;
+    ring.x = rx;
+    ring.y = ry;
+    ring.radius = radius;
+    ring.baseOpacity = opacity;
+    ring.opacity = 0;
+    ring.scaleMultiplier = 0.94;
+    ring.color = color;
+    ring.variant = variant;
+    ring.age = 0;
+    ring.holdDuration = duration;
+    ring.fadeInDuration = fadeInDuration;
+    ring.fadeOutDuration = fadeOutDuration;
+    ring.rotation = p.facingAngle;
+    ring.rotationSpeed = rotationSpeed;
+    // Immediately sample initial fade-in frame so snapshot reflects ring presence without 1-frame delay
+    const sample = evaluateRingLifecycle(
+      0.016,
+      ring.holdDuration,
+      ring.fadeInDuration,
+      ring.fadeOutDuration,
+      ring.baseOpacity,
+      true
+    );
+    ring.opacity = sample.opacity;
+    ring.scaleMultiplier = sample.scaleMultiplier;
+    this.syncCastRingDataset();
+  }
+
+  /**
+   * Public customizable API to spawn an ornate ground skill range ring at any world coordinate.
+   */
+  public triggerSkillRangeRing(
+    x: number,
+    y: number,
+    options?: Partial<SkillRangeRingOptions>
+  ): void {
+    const ring = this.acquireSkillCastRingSlot();
+    ring.active = true;
+    ring.owner = 'custom';
+    ring.slot = null;
+    ring.followCaster = false;
+    ring.x = x;
+    ring.y = y;
+    ring.radius = Math.max(48, options?.radius ?? 160);
+    ring.baseOpacity = options?.opacity ?? DEFAULT_SILVER_RING_OPACITY;
+    ring.opacity = ring.baseOpacity * 0.25;
+    ring.scaleMultiplier = 0.96;
+    ring.color = options?.color ?? DEFAULT_SILVER_RING_COLOR;
+    ring.variant = options?.variant ?? 0;
+    ring.age = 0;
+    ring.holdDuration = options?.duration ?? 0.6;
+    ring.fadeInDuration = options?.fadeInDuration ?? DEFAULT_RING_FADE_IN_SEC;
+    ring.fadeOutDuration = options?.fadeOutDuration ?? DEFAULT_RING_FADE_OUT_SEC;
+    ring.rotation = 0;
+    ring.rotationSpeed = options?.rotationSpeed ?? 0.2;
+    this.syncCastRingDataset();
+  }
+
+  private executeActorSkillWithRing(
+    p: Player,
+    slot: SkillSlot,
+    aimX: number,
+    aimY: number
+  ): boolean {
+    const configBefore = getEffectiveSkillTargetConfig(p, slot);
+    const casted =
+      slot === 'q'
+        ? this.tryActorCastQ(p, aimX, aimY)
+        : slot === 'e'
+          ? this.tryActorCastE(p, aimX, aimY)
+          : this.tryActorCastR(p, aimX, aimY);
+    if (casted && shouldSpawnCastRingForSkill(p.heroId, slot, Boolean(p.isBot))) {
+      this.spawnSkillCastRing(p, slot, aimX, aimY, configBefore);
+    }
+    return casted;
+  }
+
+  private syncCastRingDataset(): void {
+    let activeCount = 0;
+    for (let i = 0; i < this.skillCastRingPool.length; i++) {
+      if (this.skillCastRingPool[i].active) activeCount++;
+    }
+    if (activeCount !== this.lastCastRingDatasetCount) {
+      this.lastCastRingDatasetCount = activeCount;
+      if (typeof document !== 'undefined') {
+        document.body.dataset.castRings = String(activeCount);
+      }
+    }
+  }
+
+  private updateSkillCastRings(dt: number): void {
+    let activeCount = 0;
+    for (let i = 0; i < this.skillCastRingPool.length; i++) {
+      const ring = this.skillCastRingPool[i];
+      if (!ring.active) continue;
+
+      const actor =
+        ring.owner === 'player' ? this.player : ring.owner === 'bot' ? this.bot : null;
+
+      if (ring.followCaster && actor) {
+        ring.x = actor.x;
+        ring.y = actor.y;
+      }
+
+      ring.age += dt;
+      ring.rotation += ring.rotationSpeed * dt;
+
+      const stillExecuting =
+        actor !== null && ring.age < 4.5 && this.isActorExecutingSkill(actor, ring.slot);
+      if (stillExecuting && ring.age > ring.holdDuration) {
+        // Keep ring synced until the character's skill animation/channel completes
+        ring.holdDuration = ring.age;
+      }
+
+      const sample = evaluateRingLifecycle(
+        ring.age,
+        ring.holdDuration,
+        ring.fadeInDuration,
+        ring.fadeOutDuration,
+        ring.baseOpacity,
+        stillExecuting
+      );
+
+      if (sample.phase === 'done') {
+        ring.active = false;
+        ring.opacity = 0;
+      } else {
+        ring.opacity = sample.opacity;
+        ring.scaleMultiplier = sample.scaleMultiplier;
+        activeCount++;
+      }
+    }
+
+    if (activeCount !== this.lastCastRingDatasetCount) {
+      this.lastCastRingDatasetCount = activeCount;
+      if (typeof document !== 'undefined') {
+        document.body.dataset.castRings = String(activeCount);
+      }
+    }
+  }
+
+  public startTouchSkillAim(slot: SkillSlot): boolean {
+    return this.beginSkillAim(slot, 'touch');
+  }
+
+  public updateTouchSkillAim(
+    slot: SkillSlot,
+    normX: number,
+    normY: number,
+    inCancelZone: boolean
+  ): void {
+    if (!this.skillAimState.active || this.skillAimState.slot !== slot) return;
+    this.skillAimTouchNormX = normX;
+    this.skillAimTouchNormY = normY;
+    const prevCanceled = this.skillAimState.isCanceled;
+    this.skillAimState.isCanceled = inCancelZone;
+    this.updateSkillAimGeometry();
+    if (prevCanceled !== inCancelZone) {
+      this.syncAimBodyDataset();
+      this.emitHud(true);
+    }
+  }
+
+  public releaseTouchSkillAim(slot: SkillSlot, forceSmartCast = false): void {
+    if (!this.skillAimState.active || this.skillAimState.slot !== slot) return;
+    if (this.skillAimState.isCanceled) {
+      this.cancelSkillAim();
+      return;
+    }
+    const heldMs = performance.now() - this.skillAimStartMs;
+    const useSmart = forceSmartCast || heldMs < SMART_CAST_THRESHOLD_MS;
+    this.commitSkillAimCast(slot, useSmart);
   }
 
   private isActionCode(code: string): boolean {
@@ -889,10 +1530,7 @@ export class GameEngine {
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (this.inputPaused) return;
     const code = e.code;
-    if (
-      code === 'Space' ||
-      this.isActionCode(code)
-    ) {
+    if (code === 'Space' || this.isActionCode(code)) {
       e.preventDefault();
     }
 
@@ -900,6 +1538,12 @@ export class GameEngine {
       if (code === 'Enter' || code === 'Space') {
         this.startNewGame();
       }
+      return;
+    }
+
+    if (code === 'Escape' && this.skillAimState.active) {
+      e.preventDefault();
+      this.cancelSkillAim();
       return;
     }
 
@@ -915,6 +1559,16 @@ export class GameEngine {
       return;
     }
 
+    const skillSlot = this.resolveSkillSlotForCode(code);
+    if (skillSlot && this.phase === 'playing') {
+      if (!e.repeat && !this.keysHeld.has(code)) {
+        this.keysHeld.add(code);
+        this.skillAimSuppressedCodes.delete(code);
+        this.beginSkillAim(skillSlot, 'keyboard');
+      }
+      return;
+    }
+
     if (!this.keysHeld.has(code)) {
       this.justPressed.add(code);
     }
@@ -922,7 +1576,23 @@ export class GameEngine {
   };
 
   private handleKeyUp = (e: KeyboardEvent): void => {
-    this.keysHeld.delete(e.code);
+    const code = e.code;
+    this.keysHeld.delete(code);
+
+    if (this.skillAimSuppressedCodes.delete(code)) {
+      return;
+    }
+
+    const skillSlot = this.resolveSkillSlotForCode(code);
+    if (
+      skillSlot &&
+      this.skillAimState.active &&
+      this.skillAimState.slot === skillSlot &&
+      this.skillAimState.inputSource === 'keyboard'
+    ) {
+      const heldMs = performance.now() - this.skillAimStartMs;
+      this.commitSkillAimCast(skillSlot, heldMs < SMART_CAST_THRESHOLD_MS);
+    }
   };
 
   private handleMouseMove = (e: MouseEvent): void => {
@@ -944,10 +1614,22 @@ export class GameEngine {
       this.mouseWorldY = w.y;
     }
 
+    if (e.button === 2 && this.skillAimState.active) {
+      this.cancelSkillAim();
+      return;
+    }
+
     if (e.button === 0) {
+      this.basicAttackMouseHeld = true;
       this.justPressed.add('MouseLeft');
     } else if (e.button === 2) {
       this.justPressed.add('MouseRight');
+    }
+  };
+
+  private handleMouseUp = (e: MouseEvent): void => {
+    if (e.button === 0) {
+      this.basicAttackMouseHeld = false;
     }
   };
 
@@ -1245,6 +1927,7 @@ export class GameEngine {
     this.updateEnemies(dt);
     this.updateZones(dt);
     this.updateProjectiles(dt);
+    this.updateSkillCastRings(dt);
     this.updateVFX(dt);
     this.updateCamera(dt);
     this.updateDirectMeterRefs();
@@ -5255,37 +5938,54 @@ export class GameEngine {
     }
 
     const p = this.player;
-    if (!this.inputPaused && (this.justPressed.has('MouseLeft') || this.justPressed.has(this.keyBindings.basicAttack))) {
+    const basicPressed =
+      !this.inputPaused &&
+      (this.justPressed.has('MouseLeft') || this.justPressed.has(this.keyBindings.basicAttack));
+    const basicHeld =
+      !this.inputPaused &&
+      (this.basicAttackMouseHeld || this.keysHeld.has(this.keyBindings.basicAttack));
+    if (basicPressed) {
       p.attackBuffered = true;
       p.attackBufferTimer = 0.14;
-    } else if (p.attackBufferTimer > 0) {
-      p.attackBufferTimer -= dt;
-      if (p.attackBufferTimer <= 0) p.attackBuffered = false;
+      this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+      this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
+    } else {
+      if (p.attackBufferTimer > 0) {
+        p.attackBufferTimer -= dt;
+        if (p.attackBufferTimer <= 0) p.attackBuffered = false;
+      }
+      if (basicHeld) {
+        this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+        this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
+      } else if (this.basicAttackRingTimer > 0) {
+        this.basicAttackRingTimer = Math.max(0, this.basicAttackRingTimer - dt);
+      }
     }
 
-    const rightWantsR = p.heroId === 'zoro' && p.reflectCharges > 0;
-    const wantsQ = !this.inputPaused && this.justPressed.has(this.keyBindings.skillQ);
-    const wantsE =
-      !this.inputPaused &&
-      (this.justPressed.has(this.keyBindings.skillE) || (this.justPressed.has('MouseRight') && !rightWantsR));
-    const wantsR =
-      !this.inputPaused &&
-      (this.justPressed.has(this.keyBindings.skillR) || (this.justPressed.has('MouseRight') && rightWantsR));
+    // Skill Q/E/R casting is driven by hold-aim-release (keyboard & mobile joystick);
+    // right-click cancels aiming when active and no longer fires mouse-aimed skills.
     const wantsHeal = !this.inputPaused && this.justPressed.has(this.keyBindings.spellHeal);
     const wantsFlash = !this.inputPaused && this.justPressed.has(this.keyBindings.spellFlash);
+
+    const flashAngle = ix !== 0 || iy !== 0 ? Math.atan2(iy, ix) : p.facingAngle;
+    const flashAimX = p.x + Math.cos(flashAngle) * FLASH_SPELL_RANGE;
+    const flashAimY = p.y + Math.sin(flashAngle) * FLASH_SPELL_RANGE;
 
     this.stepActorControlAndMove(p, dt, {
       moveX: ix,
       moveY: iy,
-      aimX: this.mouseWorldX,
-      aimY: this.mouseWorldY,
+      aimX: flashAimX,
+      aimY: flashAimY,
       wantsHeal,
       wantsFlash,
       wantsBasic: false,
-      wantsQ,
-      wantsE,
-      wantsR,
+      wantsQ: false,
+      wantsE: false,
+      wantsR: false,
     });
+
+    // Keep ground indicator anchored to player while moving and refresh targeted enemy highlights
+    this.updateSkillAimGeometry();
   }
 
   private updateBot(dt: number): void {
@@ -5393,7 +6093,7 @@ export class GameEngine {
     const inKamuiStasis = p.hp > 0 && this.isUnitInKamuiStasis(p.x, p.y);
     if (inKamuiStasis) {
       if (p.heroId === 'kakashi' && input.wantsE) {
-        this.tryActorCastE(p, input.aimX, input.aimY);
+        this.executeActorSkillWithRing(p, 'e', input.aimX, input.aimY);
       }
       p.forcedMotion = null;
       p.vx *= Math.pow(0.03, dt);
@@ -5498,18 +6198,39 @@ export class GameEngine {
       const attackRequested = p.attackBuffered || input.wantsBasic;
       if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0) {
         p.attackBuffered = false;
-        const aimAngle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
-        this.performActorBasicAttack(p, aimAngle, input.aimX, input.aimY);
+        if (!p.isBot) {
+          // Smart-target nearest enemy within true basic attack range; otherwise attack along current facingAngle (never mouse)
+          const basicRange = resolveEffectiveBasicAttackRange(p);
+          this.playerBasicAttackDisplayRange = basicRange;
+          this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
+          const nearest = findNearestEnemyInRange(
+            p.x,
+            p.y,
+            basicRange,
+            this.collectTargetableEnemies()
+          );
+          if (nearest) {
+            const aimAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+            this.performActorBasicAttack(p, aimAngle, nearest.x, nearest.y);
+          } else {
+            const fallbackX = p.x + Math.cos(p.facingAngle) * basicRange;
+            const fallbackY = p.y + Math.sin(p.facingAngle) * basicRange;
+            this.performActorBasicAttack(p, p.facingAngle, fallbackX, fallbackY);
+          }
+        } else {
+          const aimAngle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+          this.performActorBasicAttack(p, aimAngle, input.aimX, input.aimY);
+        }
       }
 
       if (input.wantsQ) {
-        this.tryActorCastQ(p, input.aimX, input.aimY);
+        this.executeActorSkillWithRing(p, 'q', input.aimX, input.aimY);
       }
       if (input.wantsE) {
-        this.tryActorCastE(p, input.aimX, input.aimY);
+        this.executeActorSkillWithRing(p, 'e', input.aimX, input.aimY);
       }
       if (input.wantsR) {
-        this.tryActorCastR(p, input.aimX, input.aimY);
+        this.executeActorSkillWithRing(p, 'r', input.aimX, input.aimY);
       }
     } else {
       p.attackBuffered = false;
@@ -8213,13 +8934,15 @@ export class GameEngine {
       sasukeWards: p.sasukeWardCount,
       silenceActive: p.silenceTimer > 0,
       rootActive: p.rootTimer > 0,
+      aimingSlot: this.skillAimState.active ? this.skillAimState.slot : null,
+      aimCanceled: this.skillAimState.active && this.skillAimState.isCanceled,
     };
 
     const botSig = botSnapshot
       ? `${botSnapshot.heroId}|${botSnapshot.hp}|${botSnapshot.shield}|${botSnapshot.mana}|${botSnapshot.stunned}|${botSnapshot.rooted}|${botSnapshot.silenced}|${botSnapshot.auraActive}|${botSnapshot.parryActive}`
       : 'nobot';
 
-    const sig = `${hud.phase}|${hud.mode}|${hud.heroId}|${hud.zoroSkin}|${hud.botHeroId}|${botSig}|${hud.hp}|${hud.shield}|${hud.mana}|${hud.swordLevel}|${hud.wave}|${hud.enemiesRemaining}|${hud.kills}|${hud.chestsOpened}|${hud.elapsedSeconds}|${hud.muted}|${hud.bannerText}|${hud.nearbyChestLabel}|${hud.qCd}|${hud.qCharges}|${hud.eCd}|${hud.eCharges}|${hud.rCd}|${hud.rCharges}|${hud.healCd}|${hud.flashCd}|${hud.scatterShots}|${hud.parryActive}|${hud.reflectCharges}|${hud.apocBurstReady}|${hud.apocCastBurstCount}|${hud.auraActive}|${hud.narutoShots}|${hud.narutoNineTailsActive}|${hud.kakashiQShots}|${hud.kakashiBorrowedHeroId}|${hud.kakashiCopyReady}|${hud.kakashiEmpowerActive}|${hud.kakashiStacks}|${hud.kakashiKamuiActive}|${hud.doraemonFlightActive}|${hud.doraemonPortalActive}|${hud.luffyChanneling}|${hud.sasukeSusanooActive}|${hud.sasukeIndraReady}|${hud.sasukeCounterStanceActive}|${hud.sasukeCounterReady}|${hud.sasukeStealthActive}|${hud.sasukeWards}|${hud.silenceActive}|${hud.rootActive}`;
+    const sig = `${hud.phase}|${hud.mode}|${hud.heroId}|${hud.zoroSkin}|${hud.botHeroId}|${botSig}|${hud.hp}|${hud.shield}|${hud.mana}|${hud.swordLevel}|${hud.wave}|${hud.enemiesRemaining}|${hud.kills}|${hud.chestsOpened}|${hud.elapsedSeconds}|${hud.muted}|${hud.bannerText}|${hud.nearbyChestLabel}|${hud.qCd}|${hud.qCharges}|${hud.eCd}|${hud.eCharges}|${hud.rCd}|${hud.rCharges}|${hud.healCd}|${hud.flashCd}|${hud.scatterShots}|${hud.parryActive}|${hud.reflectCharges}|${hud.apocBurstReady}|${hud.apocCastBurstCount}|${hud.auraActive}|${hud.narutoShots}|${hud.narutoNineTailsActive}|${hud.kakashiQShots}|${hud.kakashiBorrowedHeroId}|${hud.kakashiCopyReady}|${hud.kakashiEmpowerActive}|${hud.kakashiStacks}|${hud.kakashiKamuiActive}|${hud.doraemonFlightActive}|${hud.doraemonPortalActive}|${hud.luffyChanneling}|${hud.sasukeSusanooActive}|${hud.sasukeIndraReady}|${hud.sasukeCounterStanceActive}|${hud.sasukeCounterReady}|${hud.sasukeStealthActive}|${hud.sasukeWards}|${hud.silenceActive}|${hud.rootActive}|${hud.aimingSlot ?? ''}|${hud.aimCanceled}`;
     if (force || sig !== this.lastHudSignature) {
       this.lastHudSignature = sig;
       this.callbacks.onHudChange(hud);
@@ -8262,12 +8985,19 @@ export class GameEngine {
   // 3D HD-2D Bridge API (Read-only Zero-GC Snapshot + External Aim & Colliders)
   // ============================================================================
 
+  public isSkillAiming(): boolean {
+    return this.skillAimState.active;
+  }
+
   public setAimPoint(x2d: number, y2d: number): void {
     this.externalAimActive = true;
     this.externalAimX = x2d;
     this.externalAimY = y2d;
     this.mouseWorldX = x2d;
     this.mouseWorldY = y2d;
+    if (this.skillAimState.active && this.skillAimState.inputSource === 'keyboard') {
+      this.updateSkillAimGeometry();
+    }
   }
 
   public clearAimPoint(): void {
@@ -8288,10 +9018,21 @@ export class GameEngine {
 
   public triggerExternalMouseButton(button: 0 | 2): void {
     if (this.phase !== 'playing') return;
+    if (button === 2 && this.skillAimState.active) {
+      this.cancelSkillAim();
+      return;
+    }
     if (button === 0) {
+      this.basicAttackMouseHeld = true;
       this.justPressed.add('MouseLeft');
     } else if (button === 2) {
       this.justPressed.add('MouseRight');
+    }
+  }
+
+  public releaseExternalMouseButton(button: 0 | 2): void {
+    if (button === 0) {
+      this.basicAttackMouseHeld = false;
     }
   }
 
@@ -8503,6 +9244,14 @@ export class GameEngine {
     dst.squashX = src.squashX;
     dst.squashY = src.squashY;
     dst.swordLevel = src.swordLevel;
+    dst.basicAttackRange =
+      !isBot && this.basicAttackRingTimer > 0
+        ? this.playerBasicAttackDisplayRange
+        : resolveEffectiveBasicAttackRange(src);
+    dst.basicAttackRingAlpha =
+      !isBot && this.phase === 'playing' && src.hp > 0
+        ? computeBasicAttackRingAlpha(this.basicAttackRingTimer)
+        : 0;
   }
 
   public getSnapshot(): Readonly<GameWorldSnapshot> {
@@ -8516,6 +9265,44 @@ export class GameEngine {
     snap.shakeTrauma = this.shakeTrauma;
     snap.mouseWorldX = this.mouseWorldX;
     snap.mouseWorldY = this.mouseWorldY;
+
+    // Sync active skill targeting snapshot (zero-GC)
+    const dstAim = this.snapshotSkillAimObj;
+    const srcAim = this.skillAimState;
+    dstAim.active = srcAim.active;
+    dstAim.slot = srcAim.slot;
+    dstAim.type = srcAim.type;
+    dstAim.castRange = srcAim.castRange;
+    dstAim.width = srcAim.width;
+    dstAim.angleDeg = srcAim.angleDeg;
+    dstAim.radius = srcAim.radius;
+    dstAim.requiresTarget = srcAim.requiresTarget;
+    dstAim.originX = srcAim.originX;
+    dstAim.originY = srcAim.originY;
+    dstAim.targetX = srcAim.targetX;
+    dstAim.targetY = srcAim.targetY;
+    dstAim.aimAngle = srcAim.aimAngle;
+    dstAim.isCanceled = srcAim.isCanceled;
+    dstAim.inputSource = srcAim.inputSource;
+    dstAim.targetedEnemyIds = srcAim.targetedEnemyIds;
+
+    // Sync pooled skill cast rings (zero-GC)
+    this.snapshotCastRingsOut.length = 0;
+    for (let i = 0; i < this.skillCastRingPool.length; i++) {
+      const r = this.skillCastRingPool[i];
+      if (!r.active) continue;
+      const out = this.snapshotCastRingPool[this.snapshotCastRingsOut.length];
+      out.active = true;
+      out.x = r.x;
+      out.y = r.y;
+      out.radius = r.radius;
+      out.opacity = r.opacity;
+      out.scaleMultiplier = r.scaleMultiplier;
+      out.color = r.color;
+      out.variant = r.variant;
+      out.rotation = r.rotation;
+      this.snapshotCastRingsOut.push(out);
+    }
 
     this.fillActorSnapshot(this.player, this.snapshotPlayerObj, false);
     if (this.bot) {
@@ -8753,6 +9540,7 @@ export class GameEngine {
         dst = {
           id: 0,
           kind: 'thorField',
+          owner: 'player',
           x: 0,
           y: 0,
           radius: 0,
@@ -8765,6 +9553,7 @@ export class GameEngine {
       }
       dst.id = zn.id;
       dst.kind = zn.kind;
+      dst.owner = zn.owner;
       dst.x = zn.x;
       dst.y = zn.y;
       dst.facingAngle = zn.facingAngle;

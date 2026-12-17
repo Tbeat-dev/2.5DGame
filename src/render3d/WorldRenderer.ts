@@ -10,6 +10,18 @@ import type {
 import { resolveTankAnim } from '../catalog/tanks/catalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import type { HeroId } from '../game/types';
+import type { SkillAimState } from '../game/skillTargeting';
+import { SkillIndicator3D } from './SkillIndicator3D';
+import { SkillRangeRing3D } from './SkillRangeRing3D';
+import {
+  DEFAULT_SILVER_RING_COLOR,
+  ORNATE_RING_BAND_SCALE_COMPENSATION,
+  UNIFIED_ORNATE_RING_VARIANT,
+  getHeroRingColor,
+  resolveHeroSkillRingVariant,
+  resolveZoneRingVariant,
+  shouldRenderZoneRangeRing,
+} from './ornateRingAtlas';
 import {
   GRID_ARENA_BOUNDS_2D,
   createGridArena,
@@ -24,6 +36,7 @@ import {
   HERO_SPRITE_RENDER_ORDER,
   resolveAdditiveVfxOpacity,
   resolveBillboardSkillRenderOrder,
+  resolvePandaVfxScaleBoost,
 } from './heroSpriteScale';
 import {
   angleToDir8,
@@ -200,6 +213,10 @@ interface ActorVisualRig {
 interface EnemyVisualRig {
   sprite: THREE.Sprite;
   material: THREE.SpriteMaterial;
+  targetOutline: THREE.Sprite;
+  targetOutlineMat: THREE.SpriteMaterial;
+  targetRing: THREE.Mesh;
+  targetRingMat: THREE.MeshBasicMaterial;
   shadow: THREE.Mesh;
   hpBg: THREE.Mesh;
   hpFill: THREE.Mesh;
@@ -484,6 +501,14 @@ export class WorldRenderer {
   private particleInstMesh: THREE.InstancedMesh;
   private aimCursorMesh: THREE.Mesh;
   private aimCursorMat: THREE.MeshBasicMaterial;
+  private skillRangeRings: SkillRangeRing3D;
+  private skillIndicator: SkillIndicator3D;
+  private playerBasicAttackRing: THREE.LineLoop;
+  private playerBasicAttackRingMat: THREE.LineBasicMaterial;
+  private readonly resolveGroundYBound = (x3d: number, z3d: number): number =>
+    this.resolveWalkableGroundY(x3d, z3d);
+  private targetedEnemyIdSet = new Set<number>();
+  private tmp3DTarget = { x: 0, z: 0 };
   private thorStrikeLight: THREE.PointLight;
   private pendingFlashIntensity = 0;
   private pendingFlashX = 0;
@@ -683,6 +708,37 @@ export class WorldRenderer {
     this.aimCursorMesh.visible = false;
     this.vfxGroup.add(this.aimCursorMesh);
 
+    this.skillRangeRings = new SkillRangeRing3D(this.renderer.capabilities.getMaxAnisotropy());
+    this.vfxGroup.add(this.skillRangeRings.root);
+
+    this.skillIndicator = new SkillIndicator3D(this.skillRangeRings);
+    this.vfxGroup.add(this.skillIndicator.root);
+
+    // Simple thin white circular line shared across all heroes for player basic-attack range
+    const basicRingSegments = 96;
+    const basicRingPositions = new Float32Array(basicRingSegments * 3);
+    for (let i = 0; i < basicRingSegments; i++) {
+      const a = (i / basicRingSegments) * Math.PI * 2;
+      basicRingPositions[i * 3] = Math.cos(a);
+      basicRingPositions[i * 3 + 1] = 0;
+      basicRingPositions[i * 3 + 2] = Math.sin(a);
+    }
+    const basicRingGeo = new THREE.BufferGeometry();
+    basicRingGeo.setAttribute('position', new THREE.BufferAttribute(basicRingPositions, 3));
+    this.playerBasicAttackRingMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.46,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    this.playerBasicAttackRing = new THREE.LineLoop(basicRingGeo, this.playerBasicAttackRingMat);
+    this.playerBasicAttackRing.renderOrder = 3;
+    this.playerBasicAttackRing.frustumCulled = false;
+    this.playerBasicAttackRing.visible = false;
+    this.vfxGroup.add(this.playerBasicAttackRing);
+
     this.thorStrikeLight = new THREE.PointLight(0xbae6fd, 0, 26, 1.5);
     this.thorStrikeLight.visible = false;
     this.vfxGroup.add(this.thorStrikeLight);
@@ -787,6 +843,9 @@ export class WorldRenderer {
     this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.hasPointer = true;
+    if (this.engineRef?.isSkillAiming()) {
+      this.syncAimPoint();
+    }
   };
 
   private handleWindowPointerMove = (e: PointerEvent): void => {
@@ -805,6 +864,9 @@ export class WorldRenderer {
   };
 
   private handleWindowMouseUp = (e: MouseEvent): void => {
+    if (e.button === 0 || e.button === 2) {
+      this.engineRef?.releaseExternalMouseButton(e.button);
+    }
     if (this.isOrbitDragging && (this.orbitButton === null || e.button === this.orbitButton)) {
       this.isOrbitDragging = false;
       this.orbitButton = null;
@@ -962,8 +1024,21 @@ export class WorldRenderer {
     const scheduleNext = () => {
       if (cancelled || this.disposed) return;
       const snap = this.engineRef?.getSnapshot();
+      const aimKey = snap?.skillAim.active
+        ? `${snap.skillAim.slot}|${snap.skillAim.isCanceled ? 1 : 0}|${Math.round(snap.skillAim.aimAngle * 10)}|${Math.round(snap.skillAim.targetX)}|${Math.round(snap.skillAim.targetY)}`
+        : '';
+      let playerZoneCount = 0;
+      if (snap) {
+        for (let i = 0; i < snap.zones.length; i++) {
+          if (shouldRenderZoneRangeRing(snap.zones[i].owner)) playerZoneCount++;
+        }
+      }
+      const ringKey =
+        snap && (snap.castRings.length > 0 || playerZoneCount > 0)
+          ? `${snap.castRings.length}:${snap.castRings[0] ? Math.round(snap.castRings[0].opacity * 10) : 0}:${playerZoneCount}`
+          : '';
       const currentStateKey = snap
-        ? `${snap.phase}|${snap.player.heroId}|${snap.bot?.heroId ?? ''}`
+        ? `${snap.phase}|${snap.player.heroId}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`
         : this.lastRenderedStateKey;
       const urgent = this.prioritizeNextSoftwareFrame || currentStateKey !== this.lastRenderedStateKey;
       this.prioritizeNextSoftwareFrame = false;
@@ -1297,7 +1372,8 @@ export class WorldRenderer {
     rig: ActorVisualRig,
     actor: ActorSnapshot | null,
     camYaw: number,
-    showTeamRing: boolean
+    showTeamRing: boolean,
+    isSkillTargeted = false
   ): void {
     if (!actor || actor.hp <= 0 || actor.kakashiVanishActive) {
       rig.sprite.visible = false;
@@ -1334,6 +1410,8 @@ export class WorldRenderer {
       rig.material.color.setHex(0x7dd3fc);
     } else if (actor.sasukeStealthActive) {
       rig.material.color.setHex(0xc4b5fd);
+    } else if (isSkillTargeted) {
+      rig.material.color.setHex(0xe0f2fe);
     } else {
       rig.material.color.setHex(0xffffff);
     }
@@ -1368,6 +1446,7 @@ export class WorldRenderer {
       actor.heroId === 'doraemon' && actor.iframeTimer > 0 && !actor.doraemonPortalActive && !actor.doraemonFlightActive;
 
     if (
+      isSkillTargeted ||
       showTeamRing ||
       actor.parryActive ||
       actor.shield > 0 ||
@@ -1387,7 +1466,11 @@ export class WorldRenderer {
       rig.ring.visible = true;
       const ringY = groundY + 0.04;
       rig.ring.position.set(this.tmp3D.x, ringY, this.tmp3D.z);
-      if (actor.parryActive) {
+      if (isSkillTargeted) {
+        rig.ringMaterial.color.setHex(0xfef08a);
+        rig.ringMaterial.opacity = 0.88 + 0.12 * Math.sin(this.simTime * 14);
+        rig.ring.scale.setScalar(2.05 + 0.1 * Math.sin(this.simTime * 10));
+      } else if (actor.parryActive) {
         rig.ringMaterial.color.setHex(0xfbbf24);
         rig.ringMaterial.opacity = 0.85;
         rig.ring.scale.setScalar(1.75);
@@ -1484,6 +1567,35 @@ export class WorldRenderer {
     sprite.renderOrder = 4;
     this.entitiesGroup.add(sprite);
 
+    const targetOutlineMat = new THREE.SpriteMaterial({
+      map: this.spriteBank.getFallbackTexture(),
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      alphaTest: 0.08,
+      toneMapped: false,
+    });
+    const targetOutline = new THREE.Sprite(targetOutlineMat);
+    targetOutline.center.set(0.5, 12 / 64);
+    targetOutline.renderOrder = 3;
+    targetOutline.visible = false;
+    this.entitiesGroup.add(targetOutline);
+
+    const targetRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const targetRing = new THREE.Mesh(this.ringGeo, targetRingMat);
+    targetRing.renderOrder = 5;
+    targetRing.visible = false;
+    this.entitiesGroup.add(targetRing);
+
     const shadow = new THREE.Mesh(
       this.shadowGeo,
       new THREE.MeshBasicMaterial({
@@ -1510,12 +1622,26 @@ export class WorldRenderer {
     hpFill.renderOrder = 7;
     this.entitiesGroup.add(hpFill);
 
-    rig = { sprite, material, shadow, hpBg, hpFill, hpFillMat };
+    rig = {
+      sprite,
+      material,
+      targetOutline,
+      targetOutlineMat,
+      targetRing,
+      targetRingMat,
+      shadow,
+      hpBg,
+      hpFill,
+      hpFillMat,
+    };
     this.enemyPool[index] = rig;
     return rig;
   }
 
-  private updateEnemies(enemies: readonly EnemySnapshot[]): void {
+  private updateEnemies(
+    enemies: readonly EnemySnapshot[],
+    targetedIds: ReadonlySet<number>
+  ): void {
     for (let i = 0; i < enemies.length; i++) {
       const en = enemies[i];
       const rig = this.getOrCreateEnemyRig(i);
@@ -1523,6 +1649,8 @@ export class WorldRenderer {
 
       if (!this.isInScene(this.tmp3D.x, this.camFocusPos.y, this.tmp3D.z, 10)) {
         rig.sprite.visible = false;
+        rig.targetOutline.visible = false;
+        rig.targetRing.visible = false;
         rig.shadow.visible = false;
         rig.hpBg.visible = false;
         rig.hpFill.visible = false;
@@ -1544,7 +1672,9 @@ export class WorldRenderer {
             ? Math.floor((en.walkDist / 18) % 2)
             : Math.floor(this.simTime * 4) % 2;
 
-      rig.material.map = this.spriteBank.getEnemyTexture(en.kind, anim, frameIndex);
+      const isTargeted = en.animState !== 'ko' && en.hp > 0 && targetedIds.has(en.id);
+      const tex = this.spriteBank.getEnemyTexture(en.kind, anim, frameIndex);
+      rig.material.map = tex;
       if (en.flashTimer > 0) {
         rig.material.color.setHex(0xff4d6d);
       } else if (en.stasisActive) {
@@ -1553,6 +1683,8 @@ export class WorldRenderer {
         rig.material.color.setHex(0x93c5fd);
       } else if (en.rootTimer > 0) {
         rig.material.color.setHex(0x67e8f9);
+      } else if (isTargeted) {
+        rig.material.color.setHex(0xfffbeb);
       } else {
         rig.material.color.setHex(0xffffff);
       }
@@ -1564,6 +1696,30 @@ export class WorldRenderer {
       rig.sprite.visible = koFade > 0.01;
       rig.sprite.position.set(this.tmp3D.x, groundY, this.tmp3D.z);
       rig.sprite.scale.set(size * en.squashX, size * en.squashY * (0.4 + 0.6 * koFade), 1);
+
+      if (isTargeted) {
+        const pulse = 1 + 0.06 * Math.sin(this.simTime * 14);
+        rig.targetOutline.visible = true;
+        rig.targetOutlineMat.map = tex;
+        rig.targetOutlineMat.color.setHex(0x7dd3fc);
+        rig.targetOutlineMat.opacity = 0.78 + 0.18 * Math.sin(this.simTime * 14);
+        rig.targetOutline.position.set(this.tmp3D.x, groundY, this.tmp3D.z);
+        rig.targetOutline.scale.set(
+          size * en.squashX * 1.15 * pulse,
+          size * en.squashY * 1.13 * pulse,
+          1
+        );
+
+        rig.targetRing.visible = true;
+        rig.targetRing.position.set(this.tmp3D.x, groundY + 0.06, this.tmp3D.z);
+        const ringScale = Math.max(1.45, (en.radius * 2.15) / WORLD_SCALE_K) * pulse;
+        rig.targetRing.scale.setScalar(ringScale);
+        rig.targetRingMat.color.setHex(0xfef08a);
+        rig.targetRingMat.opacity = 0.85 + 0.15 * Math.sin(this.simTime * 14);
+      } else {
+        rig.targetOutline.visible = false;
+        rig.targetRing.visible = false;
+      }
 
       rig.shadow.visible = en.animState !== 'ko';
       rig.shadow.position.set(this.tmp3D.x, groundY + 0.03, this.tmp3D.z);
@@ -1589,6 +1745,8 @@ export class WorldRenderer {
     for (let i = enemies.length; i < this.enemyPool.length; i++) {
       const rig = this.enemyPool[i];
       rig.sprite.visible = false;
+      rig.targetOutline.visible = false;
+      rig.targetRing.visible = false;
       rig.shadow.visible = false;
       rig.hpBg.visible = false;
       rig.hpFill.visible = false;
@@ -1977,45 +2135,64 @@ export class WorldRenderer {
     if (rig) return rig;
 
     const material = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      map: this.skillRangeRings.getAtlasTexture(),
+      color: DEFAULT_SILVER_RING_COLOR,
       transparent: true,
-      opacity: 0.65,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.78,
+      blending: THREE.NormalBlending,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       toneMapped: false,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
       side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(this.ringGeo, material);
-    mesh.renderOrder = 2;
+    const mesh = new THREE.Mesh(
+      this.skillRangeRings.getVariantGeometry(UNIFIED_ORNATE_RING_VARIANT),
+      material
+    );
+    mesh.renderOrder = 4;
+    mesh.frustumCulled = false;
     this.vfxGroup.add(mesh);
 
     const innerMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: DEFAULT_SILVER_RING_COLOR,
       transparent: true,
-      opacity: 0.2,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.08,
+      blending: THREE.NormalBlending,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       toneMapped: false,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
       side: THREE.DoubleSide,
     });
     const innerMesh = new THREE.Mesh(this.discGeo, innerMat);
-    innerMesh.renderOrder = 2;
+    innerMesh.renderOrder = 3;
+    innerMesh.frustumCulled = false;
     this.vfxGroup.add(innerMesh);
 
     const pulseMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
+      color: DEFAULT_SILVER_RING_COLOR,
       transparent: true,
-      opacity: 0.6,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.35,
+      blending: THREE.NormalBlending,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       toneMapped: false,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
       side: THREE.DoubleSide,
     });
-    const pulseMesh = new THREE.Mesh(this.ringGeo, pulseMat);
-    pulseMesh.renderOrder = 2;
+    const pulseMesh = new THREE.Mesh(this.crispRingGeo, pulseMat);
+    pulseMesh.renderOrder = 3;
+    pulseMesh.frustumCulled = false;
     this.vfxGroup.add(pulseMesh);
 
     rig = { mesh, material, innerMesh, innerMat, pulseMesh, pulseMat };
@@ -2029,6 +2206,7 @@ export class WorldRenderer {
     let bestFlashX = 0;
     let bestFlashY = 0;
     let bestFlashZ = 0;
+    let visiblePlayerZones = 0;
 
     const hideKamuiMeshes = (r: ZoneVisualRig) => {
       if (r.kamuiDome) r.kamuiDome.visible = false;
@@ -2036,9 +2214,21 @@ export class WorldRenderer {
       if (r.kamuiRingB) r.kamuiRingB.visible = false;
     };
 
+    const playerHeroId = snap.player.heroId;
+    const playerHeroColor = getHeroRingColor(playerHeroId);
+
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
       const rig = this.getOrCreateZoneRig(i);
+
+      // Player-only skill range rings: never display enemy/bot range rings on the ground
+      if (!shouldRenderZoneRangeRing(z.owner)) {
+        rig.mesh.visible = false;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        hideKamuiMeshes(rig);
+        continue;
+      }
 
       world2DTo3D(z.x, z.y, this.tmp3D);
       const r3d = z.radius / WORLD_SCALE_K;
@@ -2054,56 +2244,49 @@ export class WorldRenderer {
       }
 
       const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z);
-      rig.mesh.visible = true;
-      rig.innerMesh.visible = true;
-      rig.pulseMesh.visible = true;
-      rig.mesh.position.set(this.tmp3D.x, groundY + 0.14, this.tmp3D.z);
-      rig.innerMesh.position.set(this.tmp3D.x, groundY + 0.12, this.tmp3D.z);
-      rig.pulseMesh.position.set(this.tmp3D.x, groundY + 0.16, this.tmp3D.z);
+      const ornateR3d = Math.max(0.5, r3d) * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      const shimmer = 0.94 + 0.06 * Math.sin(this.simTime * 5.0 + z.id * 1.1);
+      const fadeIn =
+        z.delay > 0
+          ? 1
+          : THREE.MathUtils.clamp((z.maxLife - z.life) / 0.14, 0.15, 1);
 
-      rig.material.blending = THREE.AdditiveBlending;
-      const useThinRing =
-        z.kind === 'narutoVortex' ||
-        z.kind === 'doraemonTrap' ||
-        z.kind === 'doraemonSpaceCue' ||
-        z.kind === 'doraemonPortal' ||
-        z.kind === 'sasukeDecoy';
-      rig.mesh.geometry =
-        z.kind === 'sasukeSusanooRing'
-          ? this.crispRingGeo
-          : useThinRing
-            ? this.thinRingGeo
-            : this.ringGeo;
-      rig.pulseMesh.geometry = useThinRing ? this.thinRingGeo : this.ringGeo;
+      const zoneVariant = resolveZoneRingVariant(z.kind, playerHeroId);
+      rig.mesh.geometry = this.skillRangeRings.getVariantGeometry(zoneVariant);
+      rig.material.blending = THREE.NormalBlending;
+      rig.material.color.setHex(playerHeroColor);
+      rig.mesh.position.set(this.tmp3D.x, groundY + 0.068, this.tmp3D.z);
+      rig.mesh.rotation.set(0, this.simTime * 0.18 + z.id * 0.7, 0);
+      rig.innerMesh.position.set(this.tmp3D.x, groundY + 0.055, this.tmp3D.z);
+      rig.pulseMesh.geometry = this.crispRingGeo;
+      rig.pulseMesh.position.set(this.tmp3D.x, groundY + 0.062, this.tmp3D.z);
 
       if (z.kind === 'thorStrikeCue' && !z.detonated) {
         const prog = THREE.MathUtils.clamp(1 - z.delay / 0.6, 0, 1);
-        const pulse = 0.72 + 0.28 * Math.sin(this.simTime * 22);
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(prog > 0.7 ? 0xfef08a : 0x38bdf8);
-        rig.material.opacity = 0.78 * pulse;
+        rig.mesh.visible = true;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = (0.72 + 0.14 * prog) * shimmer;
 
+        rig.innerMesh.visible = true;
         rig.innerMesh.scale.setScalar(Math.max(0.05, r3d * prog));
-        rig.innerMat.color.setHex(0xfde047);
-        rig.innerMat.opacity = 0.16 + prog * 0.28;
+        rig.innerMat.color.setHex(playerHeroColor);
+        rig.innerMat.opacity = 0.06 + prog * 0.08;
 
-        rig.pulseMesh.scale.setScalar(r3d * (1.06 - prog * 0.48));
-        rig.pulseMat.color.setHex(0xe0f2fe);
-        rig.pulseMat.opacity = 0.55 + prog * 0.4;
+        rig.pulseMesh.visible = true;
+        rig.pulseMesh.scale.setScalar(r3d * (1.02 - prog * 0.48));
+        rig.pulseMat.color.setHex(playerHeroColor);
+        rig.pulseMat.opacity = 0.25 + prog * 0.22;
+        visiblePlayerZones++;
       } else if (z.kind === 'thorStrikeCue' && z.detonated) {
         const detProg = THREE.MathUtils.clamp(1 - z.life / Math.max(0.001, z.maxLife), 0, 1);
         const fade = Math.pow(1 - detProg, 1.4);
-        rig.mesh.scale.setScalar(r3d * (1.0 + detProg * 0.22));
-        rig.material.color.setHex(0xbae6fd);
-        rig.material.opacity = 0.9 * fade;
+        const expScale = ornateR3d * (1.0 + detProg * 0.08);
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(expScale, 1, expScale);
+        rig.material.opacity = 0.84 * fade;
 
-        rig.innerMesh.scale.setScalar(r3d * (0.95 + detProg * 0.18));
-        rig.innerMat.color.setHex(0x38bdf8);
-        rig.innerMat.opacity = 0.42 * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (0.52 + detProg * 0.85));
-        rig.pulseMat.color.setHex(0xfef08a);
-        rig.pulseMat.opacity = 0.95 * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
 
         const flash = 8.5 * fade;
         if (flash > bestFlashIntensity) {
@@ -2112,34 +2295,23 @@ export class WorldRenderer {
           bestFlashY = groundY + 2.6;
           bestFlashZ = this.tmp3D.z;
         }
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'chopperAura') {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
-        const ripple = (this.simTime * 0.85) % 1;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0x4ade80);
-        rig.material.opacity = (0.62 + 0.14 * Math.sin(this.simTime * 7 + z.id)) * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * 0.99);
-        rig.innerMat.color.setHex(0x22c55e);
-        rig.innerMat.opacity = (0.1 + 0.04 * Math.sin(this.simTime * 5 + z.id)) * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (0.28 + ripple * 0.72));
-        rig.pulseMat.color.setHex(0x86efac);
-        rig.pulseMat.opacity = (1 - ripple) * 0.55 * fade;
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.8 * shimmer * fadeIn * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'narutoVortex') {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
-        const ripple = (this.simTime * 1.45) % 1;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0xf97316);
-        rig.material.opacity = (0.38 + 0.1 * Math.sin(this.simTime * 11 + z.id)) * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * 0.98);
-        rig.innerMat.color.setHex(0xea580c);
-        rig.innerMat.opacity = (0.05 + 0.02 * Math.sin(this.simTime * 8 + z.id)) * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (1 - ripple * 0.65));
-        rig.pulseMat.color.setHex(0xfef08a);
-        rig.pulseMat.opacity = (1 - ripple) * 0.44 * fade;
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.72 * shimmer * fadeIn * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'kakashiKamui') {
         if (!rig.kamuiDome) {
           rig.kamuiDomeMat = new THREE.MeshBasicMaterial({
@@ -2183,31 +2355,19 @@ export class WorldRenderer {
         if (z.delay > 0) {
           hideKamuiMeshes(rig);
           const prog = THREE.MathUtils.clamp(1 - z.delay / 0.25, 0, 1);
-          rig.mesh.scale.setScalar(r3d);
-          rig.material.color.setHex(0x818cf8);
-          rig.material.opacity = 0.52 + prog * 0.3;
-
-          rig.innerMesh.scale.setScalar(r3d * (0.25 + prog * 0.7));
-          rig.innerMat.color.setHex(0x4f46e5);
-          rig.innerMat.opacity = 0.14 + prog * 0.14;
-
-          rig.pulseMesh.scale.setScalar(r3d * (1.05 - prog * 0.6));
-          rig.pulseMat.color.setHex(0x38bdf8);
-          rig.pulseMat.opacity = 0.45 + prog * 0.35;
+          rig.mesh.visible = true;
+          rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+          rig.material.opacity = (0.55 + prog * 0.25) * shimmer;
+          rig.innerMesh.visible = false;
+          rig.pulseMesh.visible = false;
+          visiblePlayerZones++;
         } else {
           const fade = THREE.MathUtils.clamp(z.life / 0.35, 0, 1);
-          const ripple = (this.simTime * 1.55) % 1;
-          rig.mesh.scale.setScalar(r3d);
-          rig.material.color.setHex(0x818cf8);
-          rig.material.opacity = (0.48 + 0.12 * Math.sin(this.simTime * 12 + z.id)) * fade;
-
-          rig.innerMesh.scale.setScalar(r3d * 0.98);
-          rig.innerMat.color.setHex(0x312e81);
-          rig.innerMat.opacity = (0.1 + 0.03 * Math.sin(this.simTime * 9 + z.id)) * fade;
-
-          rig.pulseMesh.scale.setScalar(r3d * (1 - ripple * 0.65));
-          rig.pulseMat.color.setHex(0x38bdf8);
-          rig.pulseMat.opacity = (1 - ripple) * 0.54 * fade;
+          rig.mesh.visible = fade > 0.01;
+          rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+          rig.material.opacity = 0.76 * shimmer * fade;
+          rig.innerMesh.visible = false;
+          rig.pulseMesh.visible = false;
 
           rig.kamuiDome.visible = true;
           rig.kamuiDome.position.set(this.tmp3D.x, groundY + 0.04, this.tmp3D.z);
@@ -2232,6 +2392,7 @@ export class WorldRenderer {
             rig.kamuiRingB.rotation.set(-0.85, -this.simTime * 2.7, 0.65);
             rig.kamuiRingBMat.opacity = 0.68 * fade;
           }
+          if (rig.mesh.visible) visiblePlayerZones++;
         }
       } else if (z.kind === 'doraemonTrap') {
         // Rendered strictly as a single 3D straight-line electric barrier in updateDoraemonBarriers()
@@ -2240,60 +2401,45 @@ export class WorldRenderer {
         rig.pulseMesh.visible = false;
       } else if (z.kind === 'doraemonSpaceCue') {
         const fade = THREE.MathUtils.clamp(z.life / 0.35, 0, 1);
-        const ripple = (this.simTime * 2.1) % 1;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0x818cf8);
-        rig.material.opacity = 0.46 * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * 0.96);
-        rig.innerMat.color.setHex(0x4c1d95);
-        rig.innerMat.opacity = 0.06 * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (1 - ripple * 0.72));
-        rig.pulseMat.color.setHex(0x38bdf8);
-        rig.pulseMat.opacity = (1 - ripple) * 0.52 * fade;
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.78 * shimmer * fadeIn * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'doraemonPortal') {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
-        const ripple = (this.simTime * 1.35) % 1;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0x38bdf8);
-        rig.material.opacity = (0.48 + 0.12 * Math.sin(this.simTime * 9 + z.id)) * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * 0.96);
-        rig.innerMat.color.setHex(0x6366f1);
-        rig.innerMat.opacity = 0.08 * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (0.35 + ripple * 0.65));
-        rig.pulseMat.color.setHex(0xbae6fd);
-        rig.pulseMat.opacity = (1 - ripple) * 0.46 * fade;
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.74 * shimmer * fadeIn * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'sasukeIndraCue' && !z.detonated) {
         const prog = THREE.MathUtils.clamp(1 - z.delay / 0.45, 0, 1);
-        const pulse = 0.75 + 0.25 * Math.sin(this.simTime * 24);
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0xa855f7);
-        rig.material.opacity = 0.76 * pulse;
+        rig.mesh.visible = true;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = (0.7 + 0.14 * prog) * shimmer;
 
+        rig.innerMesh.visible = true;
         rig.innerMesh.scale.setScalar(Math.max(0.05, r3d * prog));
-        rig.innerMat.color.setHex(0x9333ea);
-        rig.innerMat.opacity = 0.18 + prog * 0.24;
+        rig.innerMat.color.setHex(playerHeroColor);
+        rig.innerMat.opacity = 0.06 + prog * 0.08;
 
-        rig.pulseMesh.scale.setScalar(r3d * (1.06 - prog * 0.52));
-        rig.pulseMat.color.setHex(0xe879f9);
-        rig.pulseMat.opacity = 0.52 + prog * 0.4;
+        rig.pulseMesh.visible = true;
+        rig.pulseMesh.scale.setScalar(r3d * (1.02 - prog * 0.5));
+        rig.pulseMat.color.setHex(playerHeroColor);
+        rig.pulseMat.opacity = 0.25 + prog * 0.22;
+        visiblePlayerZones++;
       } else if (z.kind === 'sasukeIndraCue' && z.detonated) {
         const detProg = THREE.MathUtils.clamp(1 - z.life / Math.max(0.001, z.maxLife), 0, 1);
         const fade = Math.pow(1 - detProg, 1.4);
-        rig.mesh.scale.setScalar(r3d * (1 + detProg * 0.22));
-        rig.material.color.setHex(0xc084fc);
-        rig.material.opacity = 0.9 * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * (0.95 + detProg * 0.18));
-        rig.innerMat.color.setHex(0x7e22ce);
-        rig.innerMat.opacity = 0.36 * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (0.5 + detProg * 0.8));
-        rig.pulseMat.color.setHex(0xf5d0fe);
-        rig.pulseMat.opacity = 0.9 * fade;
+        const expScale = ornateR3d * (1 + detProg * 0.08);
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(expScale, 1, expScale);
+        rig.material.opacity = 0.84 * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
 
         const flash = 8.4 * fade;
         if (flash > bestFlashIntensity) {
@@ -2302,35 +2448,30 @@ export class WorldRenderer {
           bestFlashY = groundY + 2.6;
           bestFlashZ = this.tmp3D.z;
         }
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'sasukeSusanooRing') {
         const prog = THREE.MathUtils.clamp(1 - z.life / Math.max(0.001, z.maxLife), 0, 1);
         const fade = Math.pow(Math.max(0, 1 - prog), 0.55);
-        rig.material.blending = THREE.NormalBlending;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0xf056f5);
-        rig.material.opacity = 0.96 * fade;
-
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.82 * shimmer * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       } else if (z.kind === 'sasukeDecoy' || z.kind === 'kakashiWood') {
         // Decoy visual is rendered cleanly in 3D via updateSasukeDecoys / updateKakashiWoodDecoys
         rig.mesh.visible = false;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
       } else {
+        // thorField and any other player area field
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
-        const ripple = (this.simTime * 1.15) % 1;
-        rig.mesh.scale.setScalar(r3d);
-        rig.material.color.setHex(0x38bdf8);
-        rig.material.opacity = (0.58 + 0.14 * Math.sin(this.simTime * 10 + z.id)) * fade;
-
-        rig.innerMesh.scale.setScalar(r3d * 0.98);
-        rig.innerMat.color.setHex(0x0ea5e9);
-        rig.innerMat.opacity = (0.14 + 0.05 * Math.sin(this.simTime * 8 + z.id)) * fade;
-
-        rig.pulseMesh.scale.setScalar(r3d * (0.38 + ripple * 0.62));
-        rig.pulseMat.color.setHex(0xbae6fd);
-        rig.pulseMat.opacity = (1 - ripple) * 0.65 * fade;
+        rig.mesh.visible = fade > 0.01;
+        rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
+        rig.material.opacity = 0.78 * shimmer * fadeIn * fade;
+        rig.innerMesh.visible = false;
+        rig.pulseMesh.visible = false;
+        if (rig.mesh.visible) visiblePlayerZones++;
       }
     }
 
@@ -2339,48 +2480,48 @@ export class WorldRenderer {
       world2DTo3D(tx, ty, this.tmp3D);
       if (!this.isInScene(this.tmp3D.x, this.camFocusPos.y, this.tmp3D.z, 12)) return;
       const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z);
+      const markOuterGeo = this.skillRangeRings.getVariantGeometry(
+        resolveHeroSkillRingVariant(playerHeroId, 'r')
+      );
+      const markInnerGeo = this.skillRangeRings.getVariantGeometry(
+        resolveHeroSkillRingVariant(playerHeroId, 'q')
+      );
 
       const outerRig = this.getOrCreateZoneRig(extraZoneIdx++);
       outerRig.mesh.visible = true;
       outerRig.innerMesh.visible = false;
       outerRig.pulseMesh.visible = false;
-      outerRig.mesh.geometry = this.crispRingGeo;
+      outerRig.mesh.geometry = markOuterGeo;
       outerRig.material.blending = THREE.NormalBlending;
-      outerRig.mesh.position.set(this.tmp3D.x, groundY + 0.14, this.tmp3D.z);
-      outerRig.mesh.scale.setScalar(185 / WORLD_SCALE_K);
-      outerRig.material.color.setHex(0xf056f5);
-      outerRig.material.opacity = 0.95;
+      outerRig.mesh.position.set(this.tmp3D.x, groundY + 0.068, this.tmp3D.z);
+      outerRig.mesh.rotation.set(0, this.simTime * 0.22, 0);
+      const outerScale = (185 / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      outerRig.mesh.scale.set(outerScale, 1, outerScale);
+      outerRig.material.color.setHex(playerHeroColor);
+      outerRig.material.opacity = 0.82;
 
       const innerRig = this.getOrCreateZoneRig(extraZoneIdx++);
       innerRig.mesh.visible = true;
-      innerRig.innerMesh.visible = true;
-      innerRig.pulseMesh.visible = true;
-      innerRig.mesh.geometry = this.ringGeo;
-      innerRig.pulseMesh.geometry = this.thinRingGeo;
-      innerRig.material.blending = THREE.AdditiveBlending;
-      const innerR = (radius + 18) / WORLD_SCALE_K;
-      innerRig.mesh.position.set(this.tmp3D.x, groundY + 0.16, this.tmp3D.z);
-      innerRig.innerMesh.position.set(this.tmp3D.x, groundY + 0.14, this.tmp3D.z);
-      innerRig.pulseMesh.position.set(this.tmp3D.x, groundY + 0.17, this.tmp3D.z);
-      innerRig.mesh.scale.setScalar(innerR);
-      innerRig.material.color.setHex(0xa855f7);
-      innerRig.material.opacity = 0.88;
-      innerRig.innerMesh.scale.setScalar(innerR * 0.92);
-      innerRig.innerMat.color.setHex(0x581c87);
-      innerRig.innerMat.opacity = 0.22;
-      innerRig.pulseMesh.scale.setScalar(innerR * (1.16 + 0.06 * Math.sin(this.simTime * 10)));
-      innerRig.pulseMat.color.setHex(0xf97316);
-      innerRig.pulseMat.opacity = 0.92;
+      innerRig.innerMesh.visible = false;
+      innerRig.pulseMesh.visible = false;
+      innerRig.mesh.geometry = markInnerGeo;
+      innerRig.material.blending = THREE.NormalBlending;
+      const innerScale = ((radius + 18) / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      innerRig.mesh.position.set(this.tmp3D.x, groundY + 0.072, this.tmp3D.z);
+      innerRig.mesh.rotation.set(0, -this.simTime * 0.3, 0);
+      innerRig.mesh.scale.set(innerScale, 1, innerScale);
+      innerRig.material.color.setHex(playerHeroColor);
+      innerRig.material.opacity = 0.78;
     };
 
     const collectCounterTargets = (caster: ActorSnapshot | null) => {
-      if (!caster || caster.hp <= 0 || caster.sasukeCounterMarkTimer <= 0) return;
+      if (!caster || caster.isBot || caster.hp <= 0 || caster.sasukeCounterMarkTimer <= 0) return;
       if (snap.mode === 'pvp') {
-        const opp = caster.isBot ? snap.player : snap.bot;
+        const opp = snap.bot;
         if (opp && opp.hp > 0 && (caster.sasukeCounterTargetId === 0 || opp.id === caster.sasukeCounterTargetId)) {
           renderMarkedTargetRings(opp.x, opp.y, opp.radius);
         }
-      } else if (!caster.isBot) {
+      } else {
         let target = snap.enemies.find((e) => e.animState !== 'ko' && e.id === caster.sasukeCounterTargetId);
         if (!target) {
           let bestDist = 720;
@@ -2399,7 +2540,13 @@ export class WorldRenderer {
       }
     };
     collectCounterTargets(snap.player);
-    collectCounterTargets(snap.bot);
+
+    if (typeof document !== 'undefined') {
+      const nextZoneAttr = String(visiblePlayerZones);
+      if (document.body.dataset.playerZones !== nextZoneAttr) {
+        document.body.dataset.playerZones = nextZoneAttr;
+      }
+    }
 
     this.pendingFlashIntensity = bestFlashIntensity;
     this.pendingFlashX = bestFlashX;
@@ -2712,12 +2859,6 @@ export class WorldRenderer {
           fx.anim === 'skill_suolong03' ||
           fx.anim === 'skill_suolong04' ||
           fx.anim === 'skill_suolong05');
-      const isPandaShield = fx.tankId === '10000003' && fx.anim === 'buff_xiongmao01';
-      const isPandaAura = fx.tankId === '10000003' && fx.anim === 'buff_xiongmao02';
-      const isPandaRoll = fx.tankId === '10000003' && fx.anim === 'buff_xiongmao03';
-      const isPandaSkill =
-        fx.tankId === '10000003' &&
-        (fx.anim === 'skill_xiongmao01' || fx.anim === 'blow_xiongmao_k');
       const isLuffyBig =
         fx.tankId === '10000046' &&
         (fx.anim === 'fxstart_xiangpijuquan' || fx.anim === 'fxstart_xiangpijiguanqiang');
@@ -2734,15 +2875,7 @@ export class WorldRenderer {
               ? 1.34
               : 1.22
             : fx.tankId === '10000003'
-              ? isPandaShield
-                ? 4.4
-                : isPandaAura
-                  ? 2.15
-                  : isPandaRoll
-                    ? 2.35
-                    : isPandaSkill
-                      ? 1.75
-                      : 1.45
+              ? resolvePandaVfxScaleBoost(fx.anim)
               : fx.tankId === '10000072'
                 ? isApocRail
                   ? 1.55
@@ -4601,10 +4734,71 @@ export class WorldRenderer {
     if (this.aimRaycaster.ray.intersectPlane(this.aimPlane, this.aimHitVec)) {
       world3DTo2D(this.aimHitVec.x, this.aimHitVec.z, this.tmp2D);
       engine.setAimPoint(this.tmp2D.x, this.tmp2D.y);
-
-      this.aimCursorMesh.visible = true;
-      this.aimCursorMesh.position.set(this.aimHitVec.x, 0.04, this.aimHitVec.z);
     }
+    // Liên Quân Mobile targeting: permanent mouse reticle is hidden; indicators appear only when holding a skill.
+    this.aimCursorMesh.visible = false;
+  }
+
+  private updateSkillIndicator(aim: Readonly<SkillAimState>, heroId: HeroId): void {
+    this.targetedEnemyIdSet.clear();
+    if (!aim.active) {
+      this.skillIndicator.sync(aim, WORLD_SCALE_K, 0, 0, 0, 0, 0, 0, this.simTime, heroId);
+      return;
+    }
+    for (let i = 0; i < aim.targetedEnemyIds.length; i++) {
+      this.targetedEnemyIdSet.add(aim.targetedEnemyIds[i]);
+    }
+    world2DTo3D(aim.originX, aim.originY, this.tmp3D);
+    const originGroundY = this.resolveWalkableGroundY(this.tmp3D.x, this.tmp3D.z);
+    world2DTo3D(aim.targetX, aim.targetY, this.tmp3DTarget);
+    const targetGroundY = this.resolveWalkableGroundY(this.tmp3DTarget.x, this.tmp3DTarget.z);
+    this.skillIndicator.sync(
+      aim,
+      WORLD_SCALE_K,
+      this.tmp3D.x,
+      this.tmp3D.z,
+      originGroundY,
+      this.tmp3DTarget.x,
+      this.tmp3DTarget.z,
+      targetGroundY,
+      this.simTime,
+      heroId
+    );
+  }
+
+  private updatePlayerBasicAttackRing(
+    player: ActorSnapshot,
+    phase: GameWorldSnapshot['phase'],
+    aimActive: boolean
+  ): void {
+    const visible =
+      phase === 'playing' &&
+      !player.isBot &&
+      player.hp > 0 &&
+      !player.kakashiVanishActive &&
+      player.basicAttackRange > 0 &&
+      player.basicAttackRingAlpha > 0.01;
+    this.playerBasicAttackRing.visible = visible;
+
+    if (typeof document !== 'undefined') {
+      const nextVis = visible ? '1' : '0';
+      if (document.body.dataset.basicAttackRingVisible !== nextVis) {
+        document.body.dataset.basicAttackRingVisible = nextVis;
+      }
+      const nextVal = visible ? String(Math.round(player.basicAttackRange)) : '0';
+      if (document.body.dataset.basicAttackRange !== nextVal) {
+        document.body.dataset.basicAttackRange = nextVal;
+      }
+    }
+
+    if (!visible) return;
+
+    world2DTo3D(player.x, player.y, this.tmp3D);
+    const groundY = this.resolveWalkableGroundY(this.tmp3D.x, this.tmp3D.z);
+    const r3d = Math.max(0.5, player.basicAttackRange / WORLD_SCALE_K);
+    this.playerBasicAttackRing.position.set(this.tmp3D.x, groundY + 0.048, this.tmp3D.z);
+    this.playerBasicAttackRing.scale.set(r3d, 1, r3d);
+    this.playerBasicAttackRingMat.opacity = (aimActive ? 0.25 : 0.66) * player.basicAttackRingAlpha;
   }
 
   public renderFrameFromEngine(engine: GameEngine, dt: number): void {
@@ -4614,6 +4808,7 @@ export class WorldRenderer {
     const clampedDt = Math.min(Math.max(dt, 0.0001), 0.05);
     this.simTime += clampedDt;
 
+    this.syncAimPoint();
     const snap = engine.getSnapshot();
     if (!this.preloadedHeroIds.has(snap.player.heroId)) {
       this.preloadedHeroIds.add(snap.player.heroId);
@@ -4623,17 +4818,41 @@ export class WorldRenderer {
       this.preloadedHeroIds.add(snap.bot.heroId);
       this.spriteBank.preloadHeroSkills(snap.bot.heroId);
     }
-    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${snap.bot?.heroId ?? ''}`;
+    const aimKey = snap.skillAim.active
+      ? `${snap.skillAim.slot}|${snap.skillAim.isCanceled ? 1 : 0}|${Math.round(snap.skillAim.aimAngle * 10)}|${Math.round(snap.skillAim.targetX)}|${Math.round(snap.skillAim.targetY)}`
+      : '';
+    let playerZoneCount = 0;
+    for (let i = 0; i < snap.zones.length; i++) {
+      if (shouldRenderZoneRangeRing(snap.zones[i].owner)) playerZoneCount++;
+    }
+    const ringKey =
+      snap.castRings.length > 0 || playerZoneCount > 0
+        ? `${snap.castRings.length}:${snap.castRings[0] ? Math.round(snap.castRings[0].opacity * 10) : 0}:${playerZoneCount}`
+        : '';
+    const basicRingKey =
+      snap.player.basicAttackRingAlpha > 0.01
+        ? `${Math.round(snap.player.basicAttackRange)}:${Math.round(snap.player.basicAttackRingAlpha * 10)}`
+        : '0';
+    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`;
     const camYaw = this.getActiveCamYaw();
 
     this.updateCameraRig(snap, clampedDt);
-    this.syncAimPoint();
+    this.updatePlayerBasicAttackRing(snap.player, snap.phase, snap.skillAim.active);
+    this.updateSkillIndicator(snap.skillAim, snap.player.heroId);
+    this.skillRangeRings.sync(
+      snap.castRings,
+      WORLD_SCALE_K,
+      world2DTo3D,
+      this.resolveGroundYBound,
+      this.simTime
+    );
 
-    this.updateActorRig(this.playerRig, snap.player, camYaw, Boolean(snap.bot));
-    this.updateActorRig(this.botRig, snap.bot, camYaw, true);
+    this.updateActorRig(this.playerRig, snap.player, camYaw, Boolean(snap.bot), false);
+    const botTargeted = Boolean(snap.bot && this.targetedEnemyIdSet.has(snap.bot.id));
+    this.updateActorRig(this.botRig, snap.bot, camYaw, true, botTargeted);
     this.updateSasukeDecoys(snap, camYaw);
     this.updateKakashiWoodDecoys(snap);
-    this.updateEnemies(snap.enemies);
+    this.updateEnemies(snap.enemies, this.targetedEnemyIdSet);
     this.updateChests(snap);
     this.updateProjectiles(snap);
     this.updateSlashes(snap);
@@ -4685,11 +4904,16 @@ export class WorldRenderer {
     this.engineRef?.setExternalRenderMode(false);
     this.engineRef = null;
 
+    this.vfxGroup.remove(this.skillIndicator.root);
+    this.skillIndicator.dispose();
+    this.vfxGroup.remove(this.skillRangeRings.root);
+    this.skillRangeRings.dispose();
+
     const disposedGeos = new Set<THREE.BufferGeometry>();
     const disposedMats = new Set<THREE.Material>();
 
     this.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh || obj instanceof THREE.LineSegments) {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Line) {
         if (obj.geometry && !disposedGeos.has(obj.geometry)) {
           disposedGeos.add(obj.geometry);
           obj.geometry.dispose();
