@@ -151,7 +151,7 @@ export interface ForcedMotion {
   vx: number;
   vy: number;
   remaining: number;
-  kind: 'pandaRoll' | 'narutoDash' | 'narutoRetreat' | 'kakashiDash' | 'luffyPush' | 'sasukeDash';
+  kind: 'pandaRoll' | 'narutoDash' | 'narutoRetreat' | 'kakashiDash' | 'luffyPush' | 'sasukeDash' | 'assassinDash';
   power: number;
   hitIds: Set<number>;
 }
@@ -207,6 +207,8 @@ export interface Projectile {
   appliesAmaterasu?: boolean;
   amaterasuForm?: boolean;
   isBasicAttack?: boolean;
+  isCrit?: boolean;
+  maxRange?: number;
   isSkill?: boolean;
   zoroSkin?: ZoroSkinId;
   tankId?: TankId;

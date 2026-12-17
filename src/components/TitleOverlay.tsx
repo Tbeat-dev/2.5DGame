@@ -4,6 +4,7 @@ import { getRpgSkillCost } from '../game/rules';
 import { getHeroSpec, PLAYABLE_HERO_ORDER } from '../catalog/tanks/registry';
 import { ZORO_SKINS, ZORO_SKIN_LIST } from '../catalog/zoroCatalog';
 import { HeroPortrait } from './HeroPortrait';
+import { AtlasDivider, AtlasEmblem, NavigationBar } from './NavigationBar';
 
 interface TitleOverlayProps {
   selectedHero: HeroId;
@@ -46,8 +47,8 @@ export function TitleOverlay({
         {/* Bespoke SVG Title Crest & Lockup */}
         <div className="mb-3">
           <svg
-            viewBox="0 0 420 116"
-            className="w-full max-w-[390px] h-auto overflow-visible"
+            viewBox="0 0 460 116"
+            className="w-full max-w-[430px] h-auto"
             role="img"
             aria-label="Sylvan Sanctum — Đấu Trường Lưới 3D"
           >
@@ -107,38 +108,45 @@ export function TitleOverlay({
           </svg>
         </div>
 
-        {/* Mode Toggle: PvE Wave RPG vs PvP 1v1 Solo vs Bot */}
+        {/* Mode Toggle: PvE Wave RPG vs PvP 1v1 Solo vs Bot (Atlas NavigationBar) */}
         <div className="mb-4 max-w-3xl">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#88a4bd] mb-1.5">
-            Chế Độ Chơi
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#b8cce0] mb-1.5">
+            <AtlasEmblem emblem="icon_compass" size={14} />
+            <span>Chế Độ Chơi</span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 max-w-xl">
-            <button
-              type="button"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl">
+            <NavigationBar
+              variant={selectedMode === 'pve' ? 'capsule_glow' : 'capsule_ornate'}
+              selected={selectedMode === 'pve'}
+              tone="arcane"
+              barHeight={52}
               data-mode="pve"
               onClick={() => onSelectMode('pve')}
-              className={`px-3.5 py-2.5 rounded-md border text-left transition-all cursor-pointer ${
-                selectedMode === 'pve'
-                  ? 'bg-[#132535]/95 border-[#3bf0e4] shadow-[0_0_14px_rgba(59,240,228,0.22)]'
-                  : 'bg-[#0e1724]/85 border-white/12 hover:border-white/30'
-              }`}
+              leftSlot={<AtlasEmblem emblem="icon_vortex" size={22} />}
+              contentClassName="justify-start px-5"
+              className="w-full text-left"
             >
-              <div className="text-xs font-bold text-[#f1f6fb]">Chinh Chiến PvE</div>
-              <div className="text-[10px] text-[#94adc4]">Vượt 3 đợt quái vật bảo vệ đền cổ</div>
-            </button>
-            <button
-              type="button"
+              <div className="flex flex-col text-left leading-tight">
+                <span className="text-xs font-bold text-[#f3f8ff]">Chinh Chiến PvE</span>
+                <span className="text-[10px] text-[#b4c9de]">Vượt 3 đợt quái vật bảo vệ đền cổ</span>
+              </div>
+            </NavigationBar>
+            <NavigationBar
+              variant={selectedMode === 'pvp' ? 'capsule_glow' : 'capsule_ornate'}
+              selected={selectedMode === 'pvp'}
+              tone="crimson"
+              barHeight={52}
               data-mode="pvp"
               onClick={() => onSelectMode('pvp')}
-              className={`px-3.5 py-2.5 rounded-md border text-left transition-all cursor-pointer ${
-                selectedMode === 'pvp'
-                  ? 'bg-[#2a1420]/95 border-[#ff4769] shadow-[0_0_16px_rgba(255,71,105,0.28)]'
-                  : 'bg-[#0e1724]/85 border-white/12 hover:border-white/30'
-              }`}
+              leftSlot={<AtlasEmblem emblem="icon_flame" size={22} />}
+              contentClassName="justify-start px-5"
+              className="w-full text-left"
             >
-              <div className="text-xs font-bold text-[#f1f6fb]">Đấu Trường PvP 1v1</div>
-              <div className="text-[10px] text-[#fda4af]">Solo đối kháng trực tiếp vs Bot</div>
-            </button>
+              <div className="flex flex-col text-left leading-tight">
+                <span className="text-xs font-bold text-[#f3f8ff]">Đấu Trường PvP 1v1</span>
+                <span className="text-[10px] text-[#fda4af]">Solo đối kháng trực tiếp vs Bot</span>
+              </div>
+            </NavigationBar>
           </div>
         </div>
 
@@ -181,32 +189,35 @@ export function TitleOverlay({
         {/* Bot Opponent Selector when PvP Mode is selected */}
         {selectedMode === 'pvp' && (
           <div className="mb-3.5 max-w-4xl">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-[#fda4af] mb-1.5">
-              Chọn Đối Thủ Bot (PvP 1v1)
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#fda4af] mb-1.5">
+              <AtlasEmblem emblem="icon_diamond" size={14} />
+              <span>Chọn Đối Thủ Bot (PvP 1v1)</span>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-5 gap-2">
               {PLAYABLE_HERO_ORDER.map((id) => {
                 const spec = getHeroSpec(id);
                 const isBotSelected = id === selectedBotHero;
                 return (
-                  <button
+                  <NavigationBar
                     key={id}
-                    type="button"
+                    variant={isBotSelected ? 'capsule_glow' : 'capsule_sm'}
+                    selected={isBotSelected}
+                    tone="crimson"
+                    barHeight={38}
                     data-bot-hero-id={id}
                     onClick={() => onSelectBotHero(id)}
-                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-left transition-all cursor-pointer ${
-                      isBotSelected
-                        ? 'bg-[#2a1420]/95 border-[#ff4769] shadow-[0_0_14px_rgba(255,71,105,0.26)]'
-                        : 'bg-[#0e1724]/80 border-white/10 hover:border-white/25'
-                    }`}
+                    contentClassName="justify-start px-3"
+                    className="w-full"
+                    leftSlot={
+                      <HeroPortrait
+                        heroId={id}
+                        zoroSkin={id === 'zoro' ? '10642' : '593'}
+                        className="w-6 h-6 rounded border border-white/25 shrink-0"
+                      />
+                    }
                   >
-                    <HeroPortrait
-                      heroId={id}
-                      zoroSkin={id === 'zoro' ? '10642' : '593'}
-                      className="w-7 h-7 rounded border border-white/20 shrink-0"
-                    />
                     <span className="text-[11px] font-bold text-[#f1f6fb] truncate">{spec.name}</span>
-                  </button>
+                  </NavigationBar>
                 );
               })}
             </div>
@@ -272,39 +283,43 @@ export function TitleOverlay({
             <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold text-[#9fb7cd]">Ngoại hình Zoro:</span>
               {ZORO_SKIN_LIST.map((skin) => (
-                <button
+                <NavigationBar
                   key={skin.id}
-                  type="button"
+                  variant={selectedSkin === skin.id ? 'capsule_glow' : 'capsule_wide'}
+                  selected={selectedSkin === skin.id}
+                  tone="emerald"
+                  barHeight={34}
                   onClick={() => onSelectHero('zoro', skin.id)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    selectedSkin === skin.id
-                      ? 'bg-[#173026] border-[#4ade80] text-[#dcfce7]'
-                      : 'bg-[#0b121c] border-white/10 text-[#9ab1c6] hover:border-white/25'
+                  contentClassName="px-4"
+                  className={`text-[11px] font-semibold whitespace-nowrap ${
+                    selectedSkin === skin.id ? 'text-[#dcfce7]' : 'text-[#b7c9dc]'
                   }`}
                 >
                   {skin.name}
-                </button>
+                </NavigationBar>
               ))}
             </div>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
+          <NavigationBar
+            variant="winged"
+            selected
+            tone={selectedMode === 'pvp' ? 'crimson' : 'arcane'}
+            barHeight={56}
             data-start="true"
             onClick={onStart}
-            className={`px-7 py-3 text-sm md:text-base font-semibold active:scale-[0.98] rounded-md transition-[transform,background-color] duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-              selectedMode === 'pvp'
-                ? 'text-white bg-[#ff4769] hover:bg-[#ff6582] shadow-[0_8px_28px_rgba(255,71,105,0.32)]'
-                : 'text-[#081218] bg-[#3bf0e4] hover:bg-[#6ff7ee] shadow-[0_8px_28px_rgba(59,240,228,0.28)]'
-            }`}
+            contentClassName="px-8 sm:px-10"
+            className="min-w-[290px] sm:min-w-[380px] text-sm md:text-base font-bold text-[#f8fcff] whitespace-nowrap shrink-0"
           >
             {selectedMode === 'pvp'
               ? `Vào Đấu PvP 1v1 (${activeSpec.name} vs Bot ${botSpec.name})`
               : `Bắt Đầu Chơi (${activeSpec.name})`}
-          </button>
+          </NavigationBar>
         </div>
+
+        <AtlasDivider variant="divider_lotus" height={16} className="mt-3 max-w-md justify-start" />
       </div>
 
       <div className="relative z-10 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-[#9cb2c9] tracking-wide">
@@ -315,7 +330,11 @@ export function TitleOverlay({
           {formatKeyCodeLabel(keyBindings.moveRight)} Di chuyển
         </span>
         <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>Chuột trái / {formatKeyCodeLabel(keyBindings.basicAttack)} Đánh thường</span>
+        <span>Giữ {formatKeyCodeLabel(keyBindings.basicAttack)} Đánh thường</span>
+        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
+        <span>1-4 Đổi tướng</span>
+        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
+        <span>` Vùng đánh</span>
         <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
         <span>
           {formatKeyCodeLabel(keyBindings.skillQ)} / {formatKeyCodeLabel(keyBindings.skillE)} /{' '}

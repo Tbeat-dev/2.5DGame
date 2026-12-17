@@ -1,4 +1,5 @@
 import type { WorldLoadProgress } from '../render3d/WorldRenderer';
+import { AtlasDivider, NavigationBar } from './NavigationBar';
 
 interface WorldLoadOverlayProps {
   progress: WorldLoadProgress;
@@ -67,20 +68,24 @@ export function WorldLoadOverlay({
         <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8ba5bd]">
           Đấu Trường Lưới 3D · HD-2D
         </p>
+        <AtlasDivider variant="divider_star" height={16} className="mt-2" />
 
         {error ? (
-          <div className="mt-6 rounded-md border border-rose-400/40 bg-[#1c0f16] p-4 text-left">
+          <div className="mt-5 rounded-md border border-rose-400/40 bg-[#1c0f16] p-4 text-left">
             <div className="text-xs font-bold text-rose-300 mb-1">
               Không tải được tài nguyên 3D
             </div>
             <p className="text-xs text-rose-200/85 leading-relaxed mb-4">{error}</p>
-            <button
-              type="button"
+            <NavigationBar
+              variant="capsule_glow"
+              selected
+              tone="arcane"
+              barHeight={42}
               onClick={onRetry}
-              className="w-full py-2.5 rounded-md bg-[#3bf0e4] hover:bg-[#6ff7ee] text-[#081218] text-xs font-bold transition-colors cursor-pointer"
+              className="w-full text-xs font-bold text-[#f4fbff]"
             >
               Thử Lại
-            </button>
+            </NavigationBar>
           </div>
         ) : (
           <div className="mt-6">

@@ -8,6 +8,14 @@ import {
   getHeroRingColor,
   resolveHeroSkillRingVariant,
 } from './ornateRingAtlas';
+import {
+  DIRECTION_ATLAS_HEIGHT,
+  DIRECTION_ATLAS_URL,
+  DIRECTION_ATLAS_WIDTH,
+  buildDirectionBarGeometry3D,
+  renderNormalizedDirectionAtlasToCanvas,
+  resolveHeroDirectionBarSpec,
+} from './directionBarAtlas';
 import type { SkillRangeRing3D } from './SkillRangeRing3D';
 
 const CANCEL_FILL_HEX = 0xef4444;
@@ -203,6 +211,11 @@ export class SkillIndicator3D {
   private readonly chevronMat: THREE.LineBasicMaterial;
   private readonly ornateRangeMat: THREE.MeshBasicMaterial | null;
   private readonly ornateShapeMat: THREE.MeshBasicMaterial | null;
+  private readonly directionAtlasCanvas: HTMLCanvasElement;
+  private readonly directionAtlasTex: THREE.CanvasTexture;
+  private readonly directionAtlasMat: THREE.MeshBasicMaterial;
+  private directionAtlasReady = false;
+  private disposed = false;
 
   private readonly rangeGroup: THREE.Group;
   private readonly rangeFillMesh: THREE.Mesh;
@@ -227,7 +240,9 @@ export class SkillIndicator3D {
   private readonly directionFillMesh: THREE.Mesh;
   private readonly directionOutlineLine: THREE.Line;
   private readonly directionChevrons: THREE.LineSegments;
+  private readonly directionAtlasMesh: THREE.Mesh;
   private lastDirKey = '';
+  private lastDirAtlasKey = '';
 
   private readonly coneGroup: THREE.Group;
   private readonly coneFillMesh: THREE.Mesh;
@@ -429,7 +444,43 @@ export class SkillIndicator3D {
     }
     this.root.add(this.areaGroup);
 
-    // 4. Direction arrow
+    // Shared directional navigation bar atlas texture (loaded once, normalized for hero tinting)
+    this.directionAtlasCanvas = document.createElement('canvas');
+    this.directionAtlasCanvas.width = DIRECTION_ATLAS_WIDTH;
+    this.directionAtlasCanvas.height = DIRECTION_ATLAS_HEIGHT;
+
+    this.directionAtlasTex = new THREE.CanvasTexture(this.directionAtlasCanvas);
+    this.directionAtlasTex.colorSpace = THREE.SRGBColorSpace;
+    this.directionAtlasTex.wrapS = THREE.ClampToEdgeWrapping;
+    this.directionAtlasTex.wrapT = THREE.ClampToEdgeWrapping;
+    this.directionAtlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.directionAtlasTex.magFilter = THREE.LinearFilter;
+    this.directionAtlasTex.anisotropy = 4;
+
+    this.directionAtlasMat = new THREE.MeshBasicMaterial({
+      map: this.directionAtlasTex,
+      color: DEFAULT_SILVER_RING_COLOR,
+      opacity: 0.92,
+      ...commonMeshOpts,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+
+    const dirAtlasImg = new Image();
+    dirAtlasImg.decoding = 'async';
+    dirAtlasImg.onload = () => {
+      if (this.disposed) return;
+      renderNormalizedDirectionAtlasToCanvas(dirAtlasImg, this.directionAtlasCanvas);
+      this.directionAtlasTex.needsUpdate = true;
+      this.directionAtlasReady = true;
+      this.directionAtlasMesh.visible = true;
+      this.directionFillMesh.visible = false;
+      this.directionOutlineLine.visible = false;
+      this.directionChevrons.visible = false;
+    };
+    dirAtlasImg.src = DIRECTION_ATLAS_URL;
+
+    // 4. Direction arrow (atlas sprite primary, geometric fallback until image loads)
     this.directionGroup = new THREE.Group();
     const initDir = buildDirectionArrowGeometry(10, 2);
     this.directionFillMesh = new THREE.Mesh(initDir.fillGeo, this.shapeFillMat);
@@ -443,10 +494,22 @@ export class SkillIndicator3D {
     this.directionChevrons.position.y = 0.016;
     this.directionChevrons.renderOrder = 5;
     this.directionChevrons.frustumCulled = false;
+
+    const initDirSpec = resolveHeroDirectionBarSpec('zoro', 'q');
+    this.directionAtlasMesh = new THREE.Mesh(
+      buildDirectionBarGeometry3D(initDirSpec, 10, 2),
+      this.directionAtlasMat
+    );
+    this.directionAtlasMesh.position.y = 0.02;
+    this.directionAtlasMesh.renderOrder = 6;
+    this.directionAtlasMesh.frustumCulled = false;
+    this.directionAtlasMesh.visible = false;
+
     this.directionGroup.add(
       this.directionFillMesh,
       this.directionOutlineLine,
-      this.directionChevrons
+      this.directionChevrons,
+      this.directionAtlasMesh
     );
     this.root.add(this.directionGroup);
 
@@ -480,6 +543,7 @@ export class SkillIndicator3D {
       this.chevronMat.color.setHex(CANCEL_BORDER_HEX);
       this.ornateRangeMat?.color.setHex(CANCEL_ORNATE_HEX);
       this.ornateShapeMat?.color.setHex(CANCEL_ORNATE_HEX);
+      this.directionAtlasMat.color.setHex(CANCEL_FILL_HEX);
     } else {
       this.rangeFillMat.color.setHex(heroColor);
       this.rangeRingMat.color.setHex(heroColor);
@@ -490,6 +554,7 @@ export class SkillIndicator3D {
       this.chevronMat.color.setHex(heroColor);
       this.ornateRangeMat?.color.setHex(heroColor);
       this.ornateShapeMat?.color.setHex(heroColor);
+      this.directionAtlasMat.color.setHex(heroColor);
     }
   }
 
@@ -552,16 +617,31 @@ export class SkillIndicator3D {
 
     if (aim.type === 'direction') {
       const width3D = Math.max(0.4, aim.width / worldScaleK);
-      const dirKey = `${castRange3D.toFixed(2)}|${width3D.toFixed(2)}`;
-      if (dirKey !== this.lastDirKey) {
-        this.lastDirKey = dirKey;
-        const next = buildDirectionArrowGeometry(castRange3D, width3D);
-        this.directionFillMesh.geometry.dispose();
-        this.directionOutlineLine.geometry.dispose();
-        this.directionChevrons.geometry.dispose();
-        this.directionFillMesh.geometry = next.fillGeo;
-        this.directionOutlineLine.geometry = next.outlineGeo;
-        this.directionChevrons.geometry = next.chevronGeo;
+      const dirSpec = resolveHeroDirectionBarSpec(heroId, aim.slot);
+      const dirAtlasKey = `${dirSpec.name}|${castRange3D.toFixed(2)}|${width3D.toFixed(2)}`;
+      if (dirAtlasKey !== this.lastDirAtlasKey) {
+        this.lastDirAtlasKey = dirAtlasKey;
+        this.directionAtlasMesh.geometry.dispose();
+        this.directionAtlasMesh.geometry = buildDirectionBarGeometry3D(
+          dirSpec,
+          castRange3D,
+          width3D
+        );
+      }
+      if (!this.directionAtlasReady) {
+        const dirKey = `${castRange3D.toFixed(2)}|${width3D.toFixed(2)}`;
+        if (dirKey !== this.lastDirKey) {
+          this.lastDirKey = dirKey;
+          const next = buildDirectionArrowGeometry(castRange3D, width3D);
+          this.directionFillMesh.geometry.dispose();
+          this.directionOutlineLine.geometry.dispose();
+          this.directionChevrons.geometry.dispose();
+          this.directionFillMesh.geometry = next.fillGeo;
+          this.directionOutlineLine.geometry = next.outlineGeo;
+          this.directionChevrons.geometry = next.chevronGeo;
+        }
+      } else {
+        this.directionAtlasMat.opacity = 0.88 + 0.08 * Math.sin(simTime * 5.2);
       }
       this.directionGroup.position.set(origin3DX, originGroundY + GROUND_LIFT_SHAPE, origin3DZ);
       this.directionGroup.rotation.set(0, aimAngleToThreeRotY(aim.aimAngle), 0);
@@ -594,6 +674,7 @@ export class SkillIndicator3D {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.unitCircleGeo.dispose();
     this.thinRingGeo.dispose();
     this.areaRingGeo.dispose();
@@ -601,6 +682,7 @@ export class SkillIndicator3D {
     this.directionFillMesh.geometry.dispose();
     this.directionOutlineLine.geometry.dispose();
     this.directionChevrons.geometry.dispose();
+    this.directionAtlasMesh.geometry.dispose();
     this.coneFillMesh.geometry.dispose();
     this.coneOutlineLine.geometry.dispose();
 
@@ -611,6 +693,8 @@ export class SkillIndicator3D {
     this.shapeRingMat.dispose();
     this.shapeBorderMat.dispose();
     this.chevronMat.dispose();
+    this.directionAtlasMat.dispose();
+    this.directionAtlasTex.dispose();
     this.ornateRangeMat?.dispose();
     this.ornateShapeMat?.dispose();
   }

@@ -1,0 +1,916 @@
+<!DOCTYPE html><html lang="vi" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>In-Game HUD (16:9) — Resonant Arena HUD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gold-accent': '#E6C875',
+        'hp-green': '#34D399',
+        'on-hp-green': '#052E16',
+        'mp-cyan': '#38BDF8',
+        'on-mp-cyan': '#082F49',
+        'mp-depleted': '#4A5E78',
+        'danger-red': '#F87171',
+        'on-danger-red': '#450A0A',
+        'dark-primary': '#FFE5A0',
+        'dark-on-primary': '#3D2F00',
+        'dark-primary-container': '#E6C875',
+        'dark-on-primary-container': '#685308',
+        'dark-secondary': '#7BD0FF',
+        'dark-on-secondary': '#00354A',
+        'dark-secondary-container': '#00A6E0',
+        'dark-on-secondary-container': '#00374D',
+        'dark-tertiary': '#E3E5FF',
+        'dark-on-tertiary': '#242D5A',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-background': '#10131B',
+        'dark-on-background': '#DFE2ED',
+        'dark-surface': '#10131B',
+        'dark-surface-dim': '#0A0E15',
+        'dark-surface-container-lowest': '#0A0E15',
+        'dark-surface-container-low': '#181C23',
+        'dark-surface-container': '#1C2027',
+        'dark-surface-container-high': '#262A32',
+        'dark-surface-container-highest': '#31353D',
+        'dark-on-surface': '#DFE2ED',
+        'dark-on-surface-variant': '#CFC5B3',
+        'dark-outline': '#98907F',
+        'dark-outline-variant': '#4C4638',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'safe-inset': '16px',
+      },
+      fontFamily: {
+        'display': ['"Schibsted Grotesk"', 'sans-serif'],
+        'headline': ['"Schibsted Grotesk"', 'sans-serif'],
+        'title': ['"Schibsted Grotesk"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '18px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-stat': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'skill-press': '90ms',
+        'panel-collapse': '180ms',
+        'ulti-pulse': '2400ms',
+      },
+      transitionDelay: {
+        'skill-press': '0ms',
+        'panel-collapse': '0ms',
+        'ulti-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'skill-press': 'ease-out',
+        'panel-collapse': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ulti-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+
+    @keyframes ultiPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(230, 200, 117, 0.75), 0 0 14px rgba(230, 200, 117, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 0 2px rgba(255, 229, 160, 0.95), 0 0 26px rgba(230, 200, 117, 0.65);
+      }
+    }
+    .ulti-ready-glow {
+      animation: ultiPulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes groundPing {
+      0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
+      100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+    }
+    .arena-tap-ping {
+      animation: groundPing 550ms ease-out forwards;
+    }
+
+    .hud-safe-pad {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+    .hud-notch-sim {
+      padding-left: 40px !important;
+      padding-right: 40px !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface-dim text-dark-on-background min-h-[1024px] flex flex-col items-center justify-center p-gutter-md font-body select-none" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Main 16:9 Game Viewport -->
+  <main id="game-stage" class="relative w-full max-w-[1280px] aspect-video rounded-md overflow-hidden border border-dark-on-surface/20 bg-dark-surface-container-lowest">
+    <!-- Battlefield Backdrop -->
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrCKDcWLcylaLeCheF_bJ7_hXnNTiv-4cQI0kP8UJkORWQC6JnE4zYayxXwcp4apElnFWn1ZNGeB7wS76WDzkzf4LmKrSbmVAeY19XjdHCssjLHhXzBLknBGuXO2EO1xz2Q6leL0n7Sj45JXzsuWFV3phfBnKVjk3VbvIohFWIU6iAO97Mw1pNMJ4R8lZsxoGWvK9erhj6fMpRP5GWYObG6tsK0wXRvadnpLxJONF_fv688n08ww2GE4Vw" alt="Chiến trường giả tưởng 3D" class="absolute inset-0 w-full h-full object-cover pointer-events-none">
+    <!-- Subtle vignette for perimeter HUD legibility without darkening center -->
+    <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 48%, rgba(10,14,21,0) 42%, rgba(10,14,21,0.52) 100%);"></div>
+
+    <!-- Simulated Notch Cutout (visible when Mobile Notch mode is active) -->
+    <div id="notch-cutout" class="hidden absolute left-0 top-1/2 -translate-y-1/2 w-5 h-32 rounded-r-lg bg-dark-surface-dim border-r border-y border-dark-on-surface/15 z-30 pointer-events-none"></div>
+
+    <!-- Interactive Arena Layer (only receives clicks that miss HUD) -->
+    <div id="arena-hitbox" class="absolute inset-0 z-10 cursor-crosshair">
+      <!-- Range Indicator (shown while holding a skill) -->
+      <div id="range-indicator" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 rounded-full border border-gold-accent/80 pointer-events-none" style="background: radial-gradient(circle, rgba(230,200,117,0.14) 0%, rgba(230,200,117,0.03) 70%, rgba(230,200,117,0.22) 100%);">
+        <div class="absolute inset-6 rounded-full border border-dashed border-dark-on-surface/35"></div>
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-gold-accent"></div>
+      </div>
+
+      <!-- Arena Tap Feedback Container -->
+      <div id="arena-pings" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <!-- HUD Overlay Layer (pointer-events-none so center stays unobstructed; children re-enable pointer-events-auto) -->
+    <div id="hud-layer" class="relative z-20 w-full h-full hud-safe-pad pointer-events-none flex flex-col justify-between">
+
+      <!-- TOP ROW: Minimap (Left) | Score & Timer (Center) | Settings & Ping (Right) -->
+      <div class="flex items-start justify-between gap-gutter-md">
+
+        <!-- TOP-LEFT: Minimap + Collapsible Quest Panel -->
+        <div class="flex flex-col gap-gutter-sm pointer-events-auto" data-hud-control="true">
+          <!-- Minimap -->
+          <div class="relative w-32 h-32 md:w-36 md:h-36 rounded bg-dark-surface/75 backdrop-blur-md border border-dark-on-surface/25 overflow-hidden">
+            <!-- Geometric corner ticks -->
+            <span class="absolute top-1 left-1 w-2 h-2 border-t border-l border-gold-accent/80 pointer-events-none"></span>
+            <span class="absolute top-1 right-1 w-2 h-2 border-t border-r border-gold-accent/80 pointer-events-none"></span>
+            <span class="absolute bottom-1 left-1 w-2 h-2 border-b border-l border-gold-accent/80 pointer-events-none"></span>
+            <span class="absolute bottom-1 right-1 w-2 h-2 border-b border-r border-gold-accent/80 pointer-events-none"></span>
+
+            <!-- Custom SVG Tactical Minimap -->
+            <svg class="w-full h-full" viewBox="0 0 120 120" fill="none" aria-label="Bản đồ nhỏ">
+              <!-- Lanes -->
+              <path d="M16 104 L16 20 Q16 16 20 16 L104 16" stroke="rgba(223,226,237,0.22)" stroke-width="5" stroke-linecap="round"></path>
+              <path d="M16 104 L104 16" stroke="rgba(223,226,237,0.22)" stroke-width="5" stroke-linecap="round"></path>
+              <path d="M16 104 L100 104 Q104 104 104 100 L104 16" stroke="rgba(223,226,237,0.22)" stroke-width="5" stroke-linecap="round"></path>
+              <!-- River -->
+              <path d="M18 22 Q60 60 102 98" stroke="rgba(56,189,248,0.22)" stroke-width="6" stroke-linecap="round"></path>
+              <!-- Ally Towers -->
+              <circle cx="16" cy="64" r="3" fill="#34D399"></circle>
+              <circle cx="44" cy="76" r="3" fill="#34D399"></circle>
+              <circle cx="60" cy="104" r="3" fill="#34D399"></circle>
+              <!-- Enemy Towers -->
+              <circle cx="60" cy="16" r="3" fill="#F87171"></circle>
+              <circle cx="76" cy="44" r="3" fill="#F87171"></circle>
+              <circle cx="104" cy="60" r="3" fill="#F87171"></circle>
+              <!-- Player Marker -->
+              <circle cx="56" cy="62" r="6" fill="rgba(230,200,117,0.28)"></circle>
+              <circle cx="56" cy="62" r="3.5" fill="#FFE5A0" stroke="#10131B" stroke-width="1"></circle>
+              <!-- Allies -->
+              <circle cx="24" cy="48" r="2.8" fill="#7BD0FF"></circle>
+              <circle cx="82" cy="96" r="2.8" fill="#7BD0FF"></circle>
+              <!-- Enemy spotted -->
+              <circle cx="72" cy="36" r="2.8" fill="#F87171"></circle>
+            </svg>
+          </div>
+
+          <!-- Collapsible Quest Panel -->
+          <div data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-44 md:w-48 rounded bg-dark-surface/75 backdrop-blur-md border border-dark-on-surface/20 overflow-hidden">
+            <button id="quest-toggle-btn" type="button" aria-expanded="true" class="w-full min-h-[36px] px-gutter-sm py-gutter-xs flex items-center justify-between text-left hover:bg-dark-surface-container/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold-accent">
+              <span class="flex items-center gap-gutter-xs">
+                <svg class="w-3.5 h-3.5 text-gold-accent shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M8 1.5l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5L1.5 8 6 6l2-4.5z"></path>
+                </svg>
+                <span data-design-text-token="title-sm" class="font-title text-title-sm text-dark-primary">Nhiệm vụ</span>
+              </span>
+              <svg id="quest-chevron" class="w-3.5 h-3.5 text-dark-on-surface-variant transition-transform duration-panel-collapse" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M4 10l4-4 4 4"></path>
+              </svg>
+            </button>
+            <div id="quest-body" class="px-gutter-sm pb-gutter-sm pt-gutter-xs border-t border-dark-on-surface/10 flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface">Hạ Rồng Cộng Hưởng</span>
+                <span data-design-text-token="label-sm" class="font-mono text-label-sm text-gold-accent tabular-nums">0/1</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Phá trụ đường giữa</span>
+                <span data-design-text-token="label-sm" class="font-mono text-label-sm text-hp-green tabular-nums">1/1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP-CENTER: Match Score & Time -->
+        <div data-hud-control="true" class="pointer-events-auto flex items-center gap-gutter-md px-gutter-lg py-gutter-xs rounded-full bg-dark-surface/75 backdrop-blur-md border border-dark-on-surface/25">
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-mp-cyan tabular-nums">14</span>
+          <div class="flex flex-col items-center px-gutter-sm border-x border-dark-on-surface/15">
+            <span id="match-timer" data-design-text-token="mono-stat" class="font-mono text-mono-stat text-dark-primary tabular-nums">12:48</span>
+          </div>
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-danger-red tabular-nums">11</span>
+        </div>
+
+        <!-- TOP-RIGHT: Ping & Settings + Cancel Zone -->
+        <div class="flex flex-col items-end gap-gutter-sm pointer-events-auto" data-hud-control="true">
+          <div class="flex items-center gap-gutter-sm">
+            <!-- Ping Pill -->
+            <div class="h-12 px-gutter-md rounded-full bg-dark-surface/75 backdrop-blur-md border border-dark-on-surface/20 flex items-center gap-gutter-xs">
+              <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" class="w-2 h-2 rounded-full bg-hp-green"></span>
+              <span id="ping-value" data-design-text-token="mono-stat" class="font-mono text-mono-stat text-dark-on-surface tabular-nums">24ms</span>
+            </div>
+
+            <!-- Settings Button (>= 48px) -->
+            <button id="settings-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Cài đặt" class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-dark-surface/75 backdrop-blur-md border border-dark-on-surface/25 text-dark-on-surface flex items-center justify-center hover:border-gold-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-accent">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.84 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Skill Cancel Drop Zone (visible only while holding a skill) -->
+          <div id="cancel-zone" class="hidden w-16 h-16 rounded-full bg-danger-red/25 backdrop-blur-md border-2 border-danger-red flex flex-col items-center justify-center text-dark-on-surface transition-transform duration-skill-press">
+            <svg class="w-4 h-4 text-danger-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12"></path>
+            </svg>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface">Hủy</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MIDDLE-RIGHT: Ally Avatars + Thin HP Bars -->
+      <div class="flex justify-end items-center my-auto">
+        <aside aria-label="Đồng đội" class="pointer-events-auto flex flex-col gap-gutter-sm" data-hud-control="true">
+          <!-- Ally 1 -->
+          <div class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded bg-dark-surface/60 backdrop-blur-md border border-dark-on-surface/15">
+            <div class="relative w-10 h-10 rounded-full overflow-hidden border border-dark-on-surface/40">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDRfEs46nQXj7yybSXXpjNjfHw_7d5Tkq-tRfp2mZERSz2BzvFcl8qAzHyRgbyUIwm2wOOIH-LmeA_IzX7ZNUn5vVPra8W1ePwV1HeR2UHNzlJ2mhPV6IiiW75DLNkLaZutltvmb1J-klW0vM8wl233giOie_CqFDKi-zqDHwabkg00GxBMjSXmTZCCTCJYYloUMvSh3gnyljeQ2HjwkrZppiC3uWhS0srglOgtNJr6" alt="Đồng đội 1" class="w-full h-full object-cover">
+              <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-gold-accent border border-dark-surface" title="Ulti sẵn sàng"></span>
+            </div>
+            <div class="w-10 h-1 rounded-full bg-dark-surface-container-highest overflow-hidden">
+              <div class="h-full bg-hp-green" style="width: 88%;"></div>
+            </div>
+          </div>
+          <!-- Ally 2 -->
+          <div class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded bg-dark-surface/60 backdrop-blur-md border border-dark-on-surface/15">
+            <div class="relative w-10 h-10 rounded-full overflow-hidden border border-dark-on-surface/40">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBx8BNj46Ag875YCoFJtGmBJJRPDg8A6pyCtde2_xE3foG5lEMbb2JfDqPfjGDLch2or0TzyjZt5PPGHp5d6tQVxnloXzKgH5IVL-LSkah493FyHYeQtuuzYSS6fZb_TSegqwtfMkupg_sBYiwf0WBRhgsl4t2U9lTVXxzR1jFts8pHEg52MPyGlKodjLnvKoGOBi2A5Qd66s2sBKIJqKSK94bu2oOymSk7tIgm_Nmzkg" alt="Đồng đội 2" class="w-full h-full object-cover">
+            </div>
+            <div class="w-10 h-1 rounded-full bg-dark-surface-container-highest overflow-hidden">
+              <div class="h-full bg-hp-green" style="width: 54%;"></div>
+            </div>
+          </div>
+          <!-- Ally 3 -->
+          <div class="flex flex-col items-center gap-gutter-xs p-gutter-xs rounded bg-dark-surface/60 backdrop-blur-md border border-dark-on-surface/15">
+            <div class="relative w-10 h-10 rounded-full overflow-hidden border border-danger-red/70">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAnXVeL063UcVlNiMmkCT7wxnOO36J7mplj4hiczNyUzhTeVcpvSasqPBwN8gZ558-XdBbl0uB41S-ZWXnhiyfsgtb4z01iEQubeBldOpCEAJGSgaurqJ9nzl9NST3N5D1oC21W0PTsChxVmA22-mA7ikbDDxr-dus_wfbhLwakUNt8JdUC7ZeXvepRQ5L5w01VZY2ULPWF5agQ47jGzLvU0v2IZ8blvjJD9f0-AMGS5Q" alt="Đồng đội 3" class="w-full h-full object-cover">
+            </div>
+            <div class="w-10 h-1 rounded-full bg-dark-surface-container-highest overflow-hidden">
+              <div class="h-full bg-danger-red" style="width: 24%;"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- BOTTOM ROW: Virtual Joystick (Left) | True-Centered Health Hub | Heal/Recall + Combat Cluster (Right) -->
+      <div class="relative flex items-end justify-between gap-gutter-md">
+
+        <!-- BOTTOM-LEFT: Virtual Joystick (hidden in PC mode) -->
+        <div id="joystick-container" class="pointer-events-auto flex items-center justify-center w-36 h-36" data-hud-control="true">
+          <div id="joystick-base" class="relative w-32 h-32 rounded-full bg-dark-surface/55 backdrop-blur-md border border-dark-on-surface/25 flex items-center justify-center touch-none">
+            <!-- Thin geometric ticks -->
+            <span class="absolute top-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2 bg-dark-on-surface/35"></span>
+            <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2 bg-dark-on-surface/35"></span>
+            <span class="absolute left-1.5 top-1/2 -translate-y-1/2 w-2 h-0.5 bg-dark-on-surface/35"></span>
+            <span class="absolute right-1.5 top-1/2 -translate-y-1/2 w-2 h-0.5 bg-dark-on-surface/35"></span>
+            <!-- Draggable Thumb -->
+            <div id="joystick-thumb" class="w-12 h-12 rounded-full bg-dark-surface-container/90 border border-gold-accent/80 flex items-center justify-center shadow-sm">
+              <div class="w-3 h-3 rounded-full bg-gold-accent"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM-CENTER: True-Centered Health Hub (Resonance Emblem + Segmented MP & Pointed HP + Lv.) -->
+        <div data-hud-control="true" class="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-0 flex items-center gap-gutter-md">
+          <!-- Core Resonance Emblem (double geometric ring matching reference) -->
+          <div class="relative w-12 h-12 rounded-full border border-dark-on-surface/40 bg-dark-surface/55 backdrop-blur-sm flex items-center justify-center shrink-0">
+            <span class="absolute inset-1 rounded-full border border-gold-accent/55 pointer-events-none"></span>
+            <svg class="w-6 h-6 text-mp-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 12c0-1.5 1.5-2.5 2.5-2.5 2 0 3 2 2.5 4-.6 2.5-3.2 4-5.5 3.5-3-.6-4.5-3.8-3.8-6.8.9-3.5 4.6-5.4 8-4.5"></path>
+            </svg>
+          </div>
+
+          <!-- Segmented MP Bar + Pointed Hex HP Bar -->
+          <div class="w-56 md:w-64 flex flex-col gap-gutter-xs">
+            <!-- Segmented MP Gauge -->
+            <div class="flex flex-col gap-0.5 px-1">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">MP</span>
+                <span id="mp-text" data-design-text-token="label-sm" class="font-mono text-label-sm text-mp-cyan tabular-nums">420/600</span>
+              </div>
+              <div class="relative w-full h-2.5 border-b border-dark-on-surface/35 pb-0.5">
+                <!-- Background Dim Segments -->
+                <div class="w-full h-full opacity-30" style="background-image: repeating-linear-gradient(90deg, #DFE2ED 0px, #DFE2ED 4px, transparent 4px, transparent 7px);"></div>
+                <!-- Active Cyan Segments -->
+                <div id="mp-fill" class="absolute top-0 left-0 h-2 transition-all duration-skill-press" style="width: 70%; background-image: repeating-linear-gradient(90deg, #38BDF8 0px, #38BDF8 4px, transparent 4px, transparent 7px);"></div>
+              </div>
+            </div>
+
+            <!-- Pointed Hexagonal HP Bar with Centered Value -->
+            <div class="relative w-full h-5 flex items-center">
+              <!-- Outer hairline diamond-tip frame -->
+              <div class="absolute inset-0 bg-dark-on-surface/30" style="clip-path: polygon(9px 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0% 50%);"></div>
+              <!-- Inner dark track -->
+              <div class="relative w-full h-4 mx-1 bg-dark-surface-container-highest/95 overflow-hidden flex items-center justify-center" style="clip-path: polygon(8px 0%, calc(100% - 8px) 0%, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0% 50%);">
+                <!-- Luminous HP Fill -->
+                <div id="hp-fill" class="absolute inset-y-0 left-0 bg-dark-on-surface transition-all duration-skill-press" style="width: 88%;"></div>
+                <!-- Centered Tabular HP Text -->
+                <span id="hp-text" data-design-text-token="mono-stat" class="relative z-10 font-mono text-mono-stat text-dark-surface-dim tabular-nums leading-none">2480/2800</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Level Label (Right of pointed HP bar) -->
+          <div class="shrink-0 flex items-baseline gap-1 self-end pb-0.5">
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface drop-shadow">Lv. 12</span>
+          </div>
+        </div>
+
+        <!-- BOTTOM-RIGHT GROUP: Heal & Recall (Right) + MMORPG Combat Cluster -->
+        <div class="ml-auto flex items-end gap-gutter-sm shrink-0">
+          <!-- Heal & Recall Buttons (>= 48px, positioned on the right side) -->
+          <div class="pointer-events-auto flex items-center gap-gutter-sm pb-3" data-hud-control="true">
+            <button id="btn-heal" type="button" aria-label="Hồi máu" style="background: radial-gradient(circle at 35% 28%, rgba(52,211,153,0.16), rgba(16,19,27,0.82) 72%);" class="relative w-12 h-12 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border border-hp-green/50 text-hp-green flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-hp-green hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-accent">
+              <span class="absolute inset-1 rounded-full border border-dark-on-surface/15 pointer-events-none"></span>
+              <span class="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-hp-green/80 pointer-events-none"></span>
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v16M4 12h16"></path>
+                <circle cx="12" cy="12" r="6" stroke-opacity="0.45" stroke-width="1.25"></circle>
+              </svg>
+              <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center bg-dark-surface/85 font-mono text-label-sm text-dark-on-surface tabular-nums"></span>
+            </button>
+
+            <button id="btn-recall" type="button" aria-label="Biến về" style="background: radial-gradient(circle at 35% 28%, rgba(56,189,248,0.16), rgba(16,19,27,0.82) 72%);" class="relative w-12 h-12 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border border-mp-cyan/50 text-mp-cyan flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-mp-cyan hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-accent">
+              <span class="absolute inset-1 rounded-full border border-dark-on-surface/15 pointer-events-none"></span>
+              <span class="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-mp-cyan/80 pointer-events-none"></span>
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2.5 19.5 12 12 21.5 4.5 12 12 2.5"></polygon>
+                <polygon points="12 7 15.5 12 12 17 8.5 12 12 7" stroke-opacity="0.55" stroke-width="1.25"></polygon>
+                <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+              </svg>
+              <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center bg-dark-surface/85 font-mono text-label-sm text-dark-primary tabular-nums"></span>
+            </button>
+          </div>
+
+        <!-- BOTTOM-RIGHT: MMORPG Combat Cluster (Basic Attack + Q/W/E Arc + Ulti R) -->
+        <div id="combat-cluster" class="relative pointer-events-auto w-64 h-56 shrink-0" data-hud-control="true">
+          <!-- Thin geometric decorative concentric arc with cardinal nodes -->
+          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 256 224" fill="none" aria-hidden="true">
+            <path d="M84 180 A 106 106 0 0 1 196 50" stroke="rgba(230,200,117,0.28)" stroke-width="1" stroke-dasharray="3 4"></path>
+            <path d="M74 184 A 116 116 0 0 1 200 40" stroke="rgba(255,255,255,0.10)" stroke-width="1"></path>
+          </svg>
+
+          <!-- Q Skill (Kiếm Khí / Slash) -->
+          <button id="skill-q" data-skill="Q" data-cost="60" data-cd="5" type="button" aria-label="Chiêu Q" style="left: 58px; bottom: 14px; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.12), rgba(16,19,27,0.84) 72%);" class="skill-btn absolute w-14 h-14 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border border-dark-on-surface/45 text-dark-on-surface flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-gold-accent">
+            <span class="absolute inset-1 rounded-full border border-dark-on-surface/15 pointer-events-none"></span>
+            <span class="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-dark-on-surface/60 pointer-events-none"></span>
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19c4-6 9-11 15-14-2 5-6 9-11 12" stroke="#FFE5A0" stroke-opacity="0.75"></path>
+              <path d="M5 17L17 5M13 5h4v4M6 16l2 2"></path>
+            </svg>
+            <span class="key-badge hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-dark-surface-container-highest border border-gold-accent/60 font-mono text-label-sm text-dark-primary">Q</span>
+            <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center font-mono text-mono-stat text-dark-on-surface tabular-nums"></span>
+          </button>
+
+          <!-- W Skill (Hộ Thuẫn / Runic Aegis) -->
+          <button id="skill-w" data-skill="W" data-cost="80" data-cd="8" type="button" aria-label="Chiêu W" style="left: 52px; bottom: 82px; background: radial-gradient(circle at 32% 28%, rgba(123,208,255,0.14), rgba(16,19,27,0.84) 72%);" class="skill-btn absolute w-14 h-14 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border border-dark-on-surface/45 text-dark-on-surface flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-gold-accent">
+            <span class="absolute inset-1 rounded-full border border-dark-on-surface/15 pointer-events-none"></span>
+            <span class="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-mp-cyan/75 pointer-events-none"></span>
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5l7.5 3.5v5.5c0 4.8-3.2 8.2-7.5 10-4.3-1.8-7.5-5.2-7.5-10V6L12 2.5z"></path>
+              <polygon points="12 7 15 11 12 15 9 11 12 7" stroke="#7BD0FF"></polygon>
+            </svg>
+            <span class="key-badge hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-dark-surface-container-highest border border-gold-accent/60 font-mono text-label-sm text-dark-primary">W</span>
+            <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center font-mono text-mono-stat text-dark-on-surface tabular-nums"></span>
+          </button>
+
+          <!-- E Skill (Lôi Kích / Arcane Surge) -->
+          <button id="skill-e" data-skill="E" data-cost="90" data-cd="10" type="button" aria-label="Chiêu E" style="left: 102px; bottom: 134px; background: radial-gradient(circle at 32% 28%, rgba(255,229,160,0.14), rgba(16,19,27,0.84) 72%);" class="skill-btn absolute w-14 h-14 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border border-dark-on-surface/45 text-dark-on-surface flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-gold-accent">
+            <span class="absolute inset-1 rounded-full border border-dark-on-surface/15 pointer-events-none"></span>
+            <span class="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-gold-accent/80 pointer-events-none"></span>
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13.5 2L5 13.5h6.5L10 22l9-12h-6.5L13.5 2z"></path>
+              <circle cx="12" cy="12" r="8.5" stroke="#FFE5A0" stroke-opacity="0.35" stroke-dasharray="3 3"></circle>
+            </svg>
+            <span class="key-badge hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-dark-surface-container-highest border border-gold-accent/60 font-mono text-label-sm text-dark-primary">E</span>
+            <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center font-mono text-mono-stat text-dark-on-surface tabular-nums"></span>
+          </button>
+
+          <!-- Ulti (R) Ornate Double-Ringed Celestial Medallion -->
+          <button id="skill-r" data-skill="R" data-cost="120" data-cd="18" type="button" aria-label="Tuyệt chiêu R" style="right: 28px; bottom: 138px; background: radial-gradient(circle at 35% 25%, rgba(255,229,160,0.24), rgba(16,19,27,0.88) 72%);" class="skill-btn ulti-ready-glow absolute w-16 h-16 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border-2 border-gold-accent text-dark-primary flex items-center justify-center transition-transform duration-skill-press ease-skill-press">
+            <span class="absolute inset-1 rounded-full border border-dark-primary/60 pointer-events-none"></span>
+            <!-- 4 Cardinal Diamond Pips -->
+            <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-dark-primary border border-dark-surface pointer-events-none"></span>
+            <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-gold-accent pointer-events-none"></span>
+            <span class="absolute -left-1 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rotate-45 bg-gold-accent pointer-events-none"></span>
+            <span class="absolute -right-1 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rotate-45 bg-gold-accent pointer-events-none"></span>
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2z"></path>
+              <path d="M12 5.5l1.4 3.6 3.6 1.4-3.6 1.4L12 15.5l-1.4-3.6L7 10.5l3.6-1.4L12 5.5z" stroke="#FFFFFF" stroke-opacity="0.7"></path>
+              <circle cx="12" cy="11" r="1.5" fill="currentColor"></circle>
+            </svg>
+            <span class="key-badge hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-dark-primary text-dark-on-primary font-mono text-label-sm">R</span>
+            <span class="cd-overlay hidden absolute inset-0 rounded-full flex items-center justify-center font-mono text-mono-stat text-dark-on-surface tabular-nums"></span>
+          </button>
+
+          <!-- Basic Attack (Large MMORPG Astrolabe Medallion) -->
+          <div style="right: 22px; bottom: 20px;" class="absolute w-24 h-24 flex items-center justify-center pointer-events-none">
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+              <polygon points="48,3 93,48 48,93 3,48" stroke="rgba(230,200,117,0.38)" stroke-width="1"></polygon>
+              <polygon points="48,10 86,48 48,86 10,48" stroke="rgba(255,255,255,0.16)" stroke-width="1"></polygon>
+              <line x1="48" y1="0" x2="48" y2="96" stroke="rgba(255,255,255,0.18)" stroke-width="1"></line>
+              <line x1="0" y1="48" x2="96" y2="48" stroke="rgba(255,255,255,0.18)" stroke-width="1"></line>
+            </svg>
+            <button id="btn-basic-attack" type="button" aria-label="Đánh thường" style="background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.16), rgba(16,19,27,0.86) 74%);" class="pointer-events-auto relative w-20 h-20 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border-2 border-dark-on-surface/55 text-dark-on-surface flex items-center justify-center transition-transform duration-skill-press ease-skill-press hover:border-gold-accent active:scale-95">
+              <span class="absolute inset-1.5 rounded-full border border-gold-accent/35 pointer-events-none"></span>
+              <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 3l2 2-10 10-2-2L19 3z"></path>
+                <path d="M7 13l4 4M4.5 19.5l3.5-3.5"></path>
+                <path d="M15 4l-1.5 1.5M19.5 8.5L18 10" stroke="#FFE5A0"></path>
+                <path d="M6 7l1 1.5L8.5 9 7 9.5 6 11 5.5 9.5 4 9l1.5-.5L6 7z" stroke="#FFE5A0" stroke-width="1.2"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal Overlay -->
+    <div id="settings-modal" class="hidden absolute inset-0 z-40 bg-dark-surface-dim/70 backdrop-blur-sm flex items-center justify-center p-gutter-lg" data-hud-control="true">
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full max-w-sm rounded-md bg-dark-surface/95 border border-dark-on-surface/25 p-gutter-lg text-dark-on-surface">
+        <header class="mb-gutter-md flex items-center justify-between">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-primary">Cài đặt HUD</h2>
+          <button id="settings-close-x" type="button" aria-label="Đóng" class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center text-dark-on-surface-variant hover:text-dark-on-surface">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </header>
+        <div class="flex flex-col gap-gutter-md mb-gutter-lg">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md">Chế độ điều khiển</span>
+            <span id="modal-platform-label" data-design-text-token="title-sm" class="font-title text-title-sm text-gold-accent">Cảm ứng (Mobile)</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md">Chừa vùng tai thỏ</span>
+            <span id="modal-notch-label" data-design-text-token="title-sm" class="font-title text-title-sm text-hp-green">Đang bật</span>
+          </div>
+        </div>
+        <footer class="flex justify-end">
+          <button id="settings-close-btn" type="button" class="min-h-[48px] px-gutter-lg rounded-full border border-gold-accent text-dark-primary font-title text-title-sm hover:bg-dark-surface-container">
+            <span data-design-text-token="title-sm">Đóng</span>
+          </button>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <!-- Compact HUD Verification & State Simulator Bar (below the 16:9 viewport) -->
+  <section aria-label="Kiểm tra trạng thái HUD" class="w-full max-w-[1280px] mt-gutter-md px-gutter-md py-gutter-sm rounded bg-dark-surface-container/90 border border-dark-on-surface/15 flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <button id="toggle-platform" type="button" class="min-h-[48px] px-gutter-md rounded-full border border-dark-on-surface/25 text-dark-on-surface font-title text-title-sm hover:border-gold-accent">
+        Nền tảng: Mobile
+      </button>
+      <button id="toggle-notch" type="button" class="min-h-[48px] px-gutter-md rounded-full border border-dark-on-surface/25 text-dark-on-surface font-title text-title-sm hover:border-gold-accent">
+        Tai thỏ: Bật
+      </button>
+      <button id="demo-damage" type="button" class="min-h-[48px] px-gutter-md rounded-full border border-dark-on-surface/25 text-danger-red font-title text-title-sm hover:border-danger-red">
+        Nhận sát thương (-520 HP)
+      </button>
+      <button id="toggle-low-mp" type="button" class="min-h-[48px] px-gutter-md rounded-full border border-dark-on-surface/25 text-dark-on-surface font-title text-title-sm hover:border-mp-cyan">
+        Thử thiếu MP
+      </button>
+      <button id="trigger-cd-demo" type="button" class="min-h-[48px] px-gutter-md rounded-full border border-dark-on-surface/25 text-dark-on-surface font-title text-title-sm hover:border-gold-accent">
+        Thử hồi chiêu Q/W
+      </button>
+    </div>
+    <div class="flex items-center gap-gutter-sm">
+      <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Trạng thái:</span>
+      <span id="hud-event-log" data-design-text-token="label-sm" class="font-mono text-label-sm text-gold-accent">Sẵn sàng — Giữ chiêu để ngắm &amp; kéo vào Hủy</span>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const hudLayer = document.getElementById('hud-layer');
+      const arenaHitbox = document.getElementById('arena-hitbox');
+      const arenaPings = document.getElementById('arena-pings');
+      const rangeIndicator = document.getElementById('range-indicator');
+      const cancelZone = document.getElementById('cancel-zone');
+      const eventLog = document.getElementById('hud-event-log');
+
+      let isPcMode = false;
+      let notchEnabled = true;
+      let currentHp = 2480;
+      const maxHp = 2800;
+      let currentMp = 420;
+      const maxMp = 600;
+      let healCdLeft = 0;
+      const healMaxCd = 12;
+      let recallLeft = 0;
+      const recallMaxTime = 4.0;
+
+      // Prevent HUD clicks from bubbling to arena
+      document.querySelectorAll('[data-hud-control="true"]').forEach(function (el) {
+        el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        el.addEventListener('click', function (e) { e.stopPropagation(); });
+      });
+
+      // Arena click -> Move / Basic Attack ping
+      arenaHitbox.addEventListener('pointerdown', function (e) {
+        const rect = arenaHitbox.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const ping = document.createElement('div');
+        ping.className = 'arena-tap-ping absolute w-10 h-10 rounded-full border-2 border-gold-accent/80 pointer-events-none';
+        ping.style.left = x + 'px';
+        ping.style.top = y + 'px';
+        arenaPings.appendChild(ping);
+        setTimeout(function () { ping.remove(); }, 580);
+        eventLog.textContent = 'Nhân vật di chuyển / đánh tại (' + Math.round(x) + ', ' + Math.round(y) + ')';
+      });
+
+      // Match timer live tick
+      let matchSeconds = 12 * 60 + 48;
+      const timerEl = document.getElementById('match-timer');
+      setInterval(function () {
+        matchSeconds += 1;
+        const m = String(Math.floor(matchSeconds / 60)).padStart(2, '0');
+        const s = String(matchSeconds % 60).padStart(2, '0');
+        timerEl.textContent = m + ':' + s;
+      }, 1000);
+
+      // Collapsible Quest Panel
+      const questBtn = document.getElementById('quest-toggle-btn');
+      const questBody = document.getElementById('quest-body');
+      const questChevron = document.getElementById('quest-chevron');
+      questBtn.addEventListener('click', function () {
+        const expanded = questBtn.getAttribute('aria-expanded') === 'true';
+        questBtn.setAttribute('aria-expanded', String(!expanded));
+        questBody.hidden = expanded;
+        questChevron.style.transform = expanded ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+
+      // Settings Modal
+      const settingsModal = document.getElementById('settings-modal');
+      document.getElementById('settings-btn').addEventListener('click', function () {
+        settingsModal.classList.remove('hidden');
+      });
+      document.getElementById('settings-close-btn').addEventListener('click', function () {
+        settingsModal.classList.add('hidden');
+      });
+      document.getElementById('settings-close-x').addEventListener('click', function () {
+        settingsModal.classList.add('hidden');
+      });
+
+      // Virtual Joystick Drag
+      const joyBase = document.getElementById('joystick-base');
+      const joyThumb = document.getElementById('joystick-thumb');
+      let joyActive = false;
+      const maxRadius = 38;
+
+      joyBase.addEventListener('pointerdown', function (e) {
+        e.stopPropagation();
+        joyActive = true;
+        joyBase.setPointerCapture(e.pointerId);
+        updateJoystick(e);
+      });
+      joyBase.addEventListener('pointermove', function (e) {
+        if (!joyActive) return;
+        updateJoystick(e);
+      });
+      joyBase.addEventListener('pointerup', resetJoystick);
+      joyBase.addEventListener('pointercancel', resetJoystick);
+
+      function updateJoystick(e) {
+        const rect = joyBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+        joyThumb.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+        eventLog.textContent = 'Joystick di chuyển (HUD độc lập)';
+      }
+      function resetJoystick() {
+        joyActive = false;
+        joyThumb.style.transform = 'translate(0px, 0px)';
+      }
+
+      // Skill State Management (Ready, Holding + Range + Cancel, Cooldown sweep, Low MP, Ulti Pulse)
+      const skillState = {
+        Q: { cdLeft: 0, maxCd: 5, cost: 60 },
+        W: { cdLeft: 0, maxCd: 8, cost: 80 },
+        E: { cdLeft: 0, maxCd: 10, cost: 90 },
+        R: { cdLeft: 0, maxCd: 18, cost: 120 }
+      };
+
+      function refreshSkillVisuals() {
+        document.querySelectorAll('.skill-btn').forEach(function (btn) {
+          const id = btn.dataset.skill;
+          const st = skillState[id];
+          const overlay = btn.querySelector('.cd-overlay');
+          const lowMp = currentMp < st.cost;
+
+          if (st.cdLeft > 0) {
+            const pct = (st.cdLeft / st.maxCd) * 360;
+            overlay.classList.remove('hidden');
+            overlay.style.background = 'conic-gradient(rgba(10,14,21,0.86) ' + pct + 'deg, rgba(10,14,21,0.28) 0deg)';
+            overlay.textContent = st.cdLeft.toFixed(1);
+            btn.classList.remove('ulti-ready-glow');
+          } else {
+            overlay.classList.add('hidden');
+            overlay.textContent = '';
+            if (id === 'R' && !lowMp) {
+              btn.classList.add('ulti-ready-glow');
+            } else {
+              btn.classList.remove('ulti-ready-glow');
+            }
+          }
+
+          if (lowMp && st.cdLeft <= 0) {
+            btn.classList.add('bg-mp-depleted/75', 'border-mp-depleted', 'text-dark-on-surface/45');
+            btn.classList.remove('bg-dark-surface/80', 'bg-dark-surface/85', 'border-gold-accent');
+          } else {
+            btn.classList.remove('bg-mp-depleted/75', 'border-mp-depleted', 'text-dark-on-surface/45');
+            btn.classList.add(id === 'R' ? 'bg-dark-surface/85' : 'bg-dark-surface/80');
+            if (id === 'R') btn.classList.add('border-gold-accent');
+          }
+        });
+      }
+
+      // Cooldown ticker (100ms)
+      setInterval(function () {
+        let changed = false;
+        Object.keys(skillState).forEach(function (k) {
+          if (skillState[k].cdLeft > 0) {
+            skillState[k].cdLeft = Math.max(0, skillState[k].cdLeft - 0.1);
+            changed = true;
+          }
+        });
+        if (changed) refreshSkillVisuals();
+      }, 100);
+
+      // Hold-to-aim & Cancel zone
+      let holdingBtn = null;
+      document.querySelectorAll('.skill-btn').forEach(function (btn) {
+        btn.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+          const id = btn.dataset.skill;
+          const st = skillState[id];
+          if (st.cdLeft > 0 || currentMp < st.cost) {
+            eventLog.textContent = currentMp < st.cost ? ('Chiêu ' + id + ': Thiếu MP') : ('Chiêu ' + id + ': Đang hồi chiêu');
+            return;
+          }
+          holdingBtn = btn;
+          btn.setPointerCapture(e.pointerId);
+          btn.style.transform = 'scale(1.12)';
+          rangeIndicator.classList.remove('hidden');
+          cancelZone.classList.remove('hidden');
+          eventLog.textContent = 'Đang giữ chiêu ' + id + ' — Kéo lên "Hủy" hoặc thả để tung chiêu';
+        });
+
+        btn.addEventListener('pointermove', function (e) {
+          if (holdingBtn !== btn) return;
+          const cz = cancelZone.getBoundingClientRect();
+          const overCancel = e.clientX >= cz.left && e.clientX <= cz.right && e.clientY >= cz.top && e.clientY <= cz.bottom;
+          cancelZone.style.transform = overCancel ? 'scale(1.14)' : 'scale(1)';
+        });
+
+        btn.addEventListener('pointerup', function (e) {
+          if (holdingBtn !== btn) return;
+          const id = btn.dataset.skill;
+          const cz = cancelZone.getBoundingClientRect();
+          const overCancel = e.clientX >= cz.left && e.clientX <= cz.right && e.clientY >= cz.top && e.clientY <= cz.bottom;
+
+          btn.style.transform = '';
+          cancelZone.style.transform = '';
+          rangeIndicator.classList.add('hidden');
+          cancelZone.classList.add('hidden');
+          holdingBtn = null;
+
+          if (overCancel) {
+            eventLog.textContent = 'Đã hủy chiêu ' + id + ' (không tốn hồi chiêu)';
+          } else {
+            skillState[id].cdLeft = skillState[id].maxCd;
+            currentMp = Math.max(0, currentMp - skillState[id].cost);
+            updateBars();
+            refreshSkillVisuals();
+            eventLog.textContent = 'Đã tung chiêu ' + id + ' — Bắt đầu hồi chiêu ' + skillState[id].maxCd + 's';
+          }
+        });
+      });
+
+      // Basic attack button
+      document.getElementById('btn-basic-attack').addEventListener('click', function () {
+        eventLog.textContent = 'Đánh thường (HUD nút phải)';
+      });
+
+      // Heal & Recall buttons (Interactive HP & MP)
+      const healBtn = document.getElementById('btn-heal');
+      const healOverlay = healBtn.querySelector('.cd-overlay');
+      const recallBtn = document.getElementById('btn-recall');
+      const recallOverlay = recallBtn.querySelector('.cd-overlay');
+
+      healBtn.addEventListener('click', function () {
+        if (healCdLeft > 0) {
+          eventLog.textContent = 'Hồi máu đang hồi chiêu (' + healCdLeft.toFixed(1) + 's)';
+          return;
+        }
+        const before = currentHp;
+        currentHp = Math.min(maxHp, currentHp + 450);
+        healCdLeft = healMaxCd;
+        updateBars();
+        eventLog.textContent = 'Hồi máu +' + (currentHp - before) + ' HP (' + currentHp + '/' + maxHp + ')';
+      });
+
+      recallBtn.addEventListener('click', function () {
+        if (recallLeft > 0) {
+          recallLeft = 0;
+          recallOverlay.classList.add('hidden');
+          eventLog.textContent = 'Đã hủy Biến về';
+          return;
+        }
+        recallLeft = recallMaxTime;
+        eventLog.textContent = 'Đang Biến về (4.0s)...';
+      });
+
+      // Update HP & MP bars (including low-HP danger warning)
+      function updateBars() {
+        const hpPct = Math.round((currentHp / maxHp) * 100);
+        const mpPct = Math.round((currentMp / maxMp) * 100);
+        const hpFill = document.getElementById('hp-fill');
+        const hpText = document.getElementById('hp-text');
+
+        hpText.textContent = currentHp + '/' + maxHp;
+        hpFill.style.width = hpPct + '%';
+
+        if (hpPct <= 28) {
+          hpFill.classList.remove('bg-dark-on-surface');
+          hpFill.classList.add('bg-danger-red');
+          hpText.classList.remove('text-dark-surface-dim');
+          hpText.classList.add('text-dark-on-surface');
+        } else {
+          hpFill.classList.add('bg-dark-on-surface');
+          hpFill.classList.remove('bg-danger-red');
+          hpText.classList.add('text-dark-surface-dim');
+          hpText.classList.remove('text-dark-on-surface');
+        }
+
+        document.getElementById('mp-text').textContent = currentMp + '/' + maxMp;
+        document.getElementById('mp-fill').style.width = mpPct + '%';
+      }
+
+      // Heal cooldown, Recall channel, and passive MP regen ticker (100ms)
+      let regenTick = 0;
+      setInterval(function () {
+        if (healCdLeft > 0) {
+          healCdLeft = Math.max(0, healCdLeft - 0.1);
+          if (healCdLeft > 0) {
+            const deg = (healCdLeft / healMaxCd) * 360;
+            healOverlay.classList.remove('hidden');
+            healOverlay.style.background = 'conic-gradient(rgba(10,14,21,0.86) ' + deg + 'deg, rgba(10,14,21,0.28) 0deg)';
+            healOverlay.textContent = healCdLeft.toFixed(1);
+          } else {
+            healOverlay.classList.add('hidden');
+          }
+        }
+
+        if (recallLeft > 0) {
+          recallLeft = Math.max(0, recallLeft - 0.1);
+          if (recallLeft > 0) {
+            const deg = ((recallMaxTime - recallLeft) / recallMaxTime) * 360;
+            recallOverlay.classList.remove('hidden');
+            recallOverlay.style.background = 'conic-gradient(rgba(56,189,248,0.45) ' + deg + 'deg, rgba(10,14,21,0.72) 0deg)';
+            recallOverlay.textContent = recallLeft.toFixed(1);
+          } else {
+            recallOverlay.classList.add('hidden');
+            currentHp = maxHp;
+            currentMp = maxMp;
+            updateBars();
+            refreshSkillVisuals();
+            eventLog.textContent = 'Biến về thành công — Đã hồi đầy 100% HP & MP';
+          }
+        }
+
+        regenTick += 1;
+        if (regenTick >= 5) {
+          regenTick = 0;
+          if (currentMp < maxMp) {
+            currentMp = Math.min(maxMp, currentMp + 6);
+            updateBars();
+            refreshSkillVisuals();
+          }
+        }
+      }, 100);
+
+      // Simulator Bar Controls
+      document.getElementById('demo-damage').addEventListener('click', function () {
+        currentHp = Math.max(120, currentHp - 520);
+        updateBars();
+        eventLog.textContent = 'Nhận 520 sát thương — HP còn ' + currentHp + '/' + maxHp;
+      });
+
+      const togglePlatformBtn = document.getElementById('toggle-platform');
+      togglePlatformBtn.addEventListener('click', function () {
+        isPcMode = !isPcMode;
+        document.getElementById('joystick-container').classList.toggle('hidden', isPcMode);
+        document.querySelectorAll('.key-badge').forEach(function (kb) {
+          kb.classList.toggle('hidden', !isPcMode);
+        });
+        togglePlatformBtn.textContent = isPcMode ? 'Nền tảng: PC (Q/W/E/R)' : 'Nền tảng: Mobile';
+        document.getElementById('modal-platform-label').textContent = isPcMode ? 'PC (Phím Q/W/E/R)' : 'Cảm ứng (Mobile)';
+        eventLog.textContent = isPcMode ? 'Chế độ PC: Ẩn joystick, hiện nhãn phím Q/W/E/R' : 'Chế độ Mobile: Hiện joystick ảo';
+      });
+
+      const toggleNotchBtn = document.getElementById('toggle-notch');
+      toggleNotchBtn.addEventListener('click', function () {
+        notchEnabled = !notchEnabled;
+        hudLayer.classList.toggle('hud-notch-sim', notchEnabled);
+        document.getElementById('notch-cutout').classList.toggle('hidden', !notchEnabled);
+        toggleNotchBtn.textContent = notchEnabled ? 'Tai thỏ: Bật' : 'Tai thỏ: Tắt';
+        document.getElementById('modal-notch-label').textContent = notchEnabled ? 'Đang bật' : 'Đang tắt';
+      });
+      // Enable notch safe-area simulation by default on mobile
+      hudLayer.classList.add('hud-notch-sim');
+      document.getElementById('notch-cutout').classList.remove('hidden');
+
+      const toggleLowMpBtn = document.getElementById('toggle-low-mp');
+      toggleLowMpBtn.addEventListener('click', function () {
+        currentMp = currentMp < 100 ? 420 : 40;
+        updateBars();
+        refreshSkillVisuals();
+        toggleLowMpBtn.textContent = currentMp < 100 ? 'Khôi phục MP' : 'Thử thiếu MP';
+        eventLog.textContent = currentMp < 100 ? 'MP thấp: Các chiêu không đủ năng lượng ngả xanh xám' : 'MP đầy đủ';
+      });
+
+      document.getElementById('trigger-cd-demo').addEventListener('click', function () {
+        skillState.Q.cdLeft = 3.5;
+        skillState.W.cdLeft = 6.2;
+        refreshSkillVisuals();
+        eventLog.textContent = 'Đang chạy hồi chiêu Q & W (quét vòng + số giây)';
+      });
+
+      // PC Keyboard Shortcuts (Q/W/E/R)
+      window.addEventListener('keydown', function (e) {
+        if (!isPcMode) return;
+        const key = e.key.toUpperCase();
+        if (['Q', 'W', 'E', 'R'].includes(key)) {
+          const st = skillState[key];
+          if (st.cdLeft <= 0 && currentMp >= st.cost) {
+            st.cdLeft = st.maxCd;
+            currentMp = Math.max(0, currentMp - st.cost);
+            updateBars();
+            refreshSkillVisuals();
+            eventLog.textContent = 'Phím ' + key + ': Đã tung chiêu';
+          }
+        }
+      });
+
+      refreshSkillVisuals();
+    })();
+  </script>
+
+
+</body></html>

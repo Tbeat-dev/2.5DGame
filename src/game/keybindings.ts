@@ -13,8 +13,8 @@ export type KeyAction =
 
 export type KeyBindings = Record<KeyAction, string>;
 
-export const KEYBIND_STORAGE_KEY = 'sylvan-sanctum-keybinds-v2';
-const LEGACY_KEYBIND_STORAGE_KEY = 'sylvan-sanctum-keybinds-v1';
+export const KEYBIND_STORAGE_KEY = 'sylvan-sanctum-keybinds-v3';
+const LEGACY_KEYBIND_STORAGE_KEY = 'sylvan-sanctum-keybinds-v2';
 
 export const HEAL_SPELL_COOLDOWN = 60;
 export const FLASH_SPELL_COOLDOWN = 120;
@@ -25,25 +25,25 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   moveDown: 'KeyS',
   moveLeft: 'KeyA',
   moveRight: 'KeyD',
+  basicAttack: 'Space',
+  skillQ: 'KeyQ',
+  skillE: 'KeyR',
+  skillR: 'KeyE',
+  spellHeal: 'KeyC',
+  spellFlash: 'KeyF',
+  openChest: 'KeyG',
+};
+
+const LEGACY_DEFAULT_KEY_BINDINGS: KeyBindings = {
+  moveUp: 'KeyW',
+  moveDown: 'KeyS',
+  moveLeft: 'KeyA',
+  moveRight: 'KeyD',
   basicAttack: 'KeyJ',
   skillQ: 'KeyQ',
   skillE: 'KeyR',
   skillR: 'KeyE',
   spellHeal: 'Digit1',
-  spellFlash: 'KeyF',
-  openChest: 'Space',
-};
-
-const LEGACY_DEFAULT_KEY_BINDINGS: KeyBindings = {
-  moveUp: 'ArrowUp',
-  moveDown: 'ArrowDown',
-  moveLeft: 'ArrowLeft',
-  moveRight: 'ArrowRight',
-  basicAttack: 'KeyJ',
-  skillQ: 'KeyQ',
-  skillE: 'KeyE',
-  skillR: 'KeyR',
-  spellHeal: 'KeyD',
   spellFlash: 'KeyF',
   openChest: 'Space',
 };
@@ -61,7 +61,7 @@ export const KEYBIND_ACTION_LIST: KeyActionMeta[] = [
   { action: 'skillQ', label: 'Chiêu Q', hint: 'Kỹ năng Q của tướng', group: 'combat' },
   { action: 'skillE', label: 'Chiêu E', hint: 'Kỹ năng E của tướng (hỗ trợ Chuột phải)', group: 'combat' },
   { action: 'skillR', label: 'Chiêu R (Tuyệt Chiêu)', hint: 'Tuyệt chiêu R của tướng', group: 'combat' },
-  { action: 'basicAttack', label: 'Đánh Thường (Phím Phụ)', hint: 'Dùng thêm ngoài Chuột trái', group: 'combat' },
+  { action: 'basicAttack', label: 'Đánh Thường', hint: 'Giữ Space (hoặc nút đánh trên mobile) để hiện tầm & đánh liên tục', group: 'combat' },
   { action: 'openChest', label: 'Mở Rương', hint: 'Mở rương báu khi đứng gần', group: 'combat' },
   { action: 'moveUp', label: 'Di Chuyển Lên', hint: 'Đi về phía Bắc', group: 'move' },
   { action: 'moveDown', label: 'Di Chuyển Xuống', hint: 'Đi về phía Nam', group: 'move' },
@@ -165,11 +165,11 @@ export function sanitizeKeyBindings(raw: Partial<Record<KeyAction, unknown>> | n
     'KeyW',
     'KeyA',
     'KeyS',
-    'Digit1',
-    'Digit2',
-    'Digit3',
     'KeyG',
     'KeyC',
+    'KeyV',
+    'KeyB',
+    'KeyX',
   ];
   for (const action of KEYBIND_ORDER) {
     let code = result[action];

@@ -8,6 +8,8 @@ import {
   rebindKeyAction,
 } from '../game/keybindings';
 import {
+  CAMERA_PRESETS,
+  type CameraPresetId,
   GRAPHICS_PRESETS,
   type GraphicsQualityPreset,
   type GraphicsSettings,
@@ -19,11 +21,14 @@ import {
   MIN_RENDER_DISTANCE_M,
   type ShadowQuality,
 } from '../render3d/WorldRenderer';
+import { AtlasDivider, NavigationBar } from './NavigationBar';
 
 interface GraphicsSettingsModalProps {
   open: boolean;
   settings: GraphicsSettings;
   keyBindings: KeyBindings;
+  cameraPreset?: CameraPresetId;
+  onChangeCameraPreset?: (preset: CameraPresetId) => void;
   onChange: (next: GraphicsSettings) => void;
   onChangeKeyBindings: (next: KeyBindings) => void;
   onClose: () => void;
@@ -47,13 +52,13 @@ const WASD_PRESET_BINDINGS: KeyBindings = {
   moveDown: 'KeyS',
   moveLeft: 'KeyA',
   moveRight: 'KeyD',
-  basicAttack: 'KeyJ',
+  basicAttack: 'Space',
   skillQ: 'KeyQ',
-  skillE: 'KeyR',
-  skillR: 'KeyE',
-  spellHeal: 'Digit1',
-  spellFlash: 'Digit2',
-  openChest: 'KeyF',
+  skillE: 'KeyE',
+  skillR: 'KeyR',
+  spellHeal: 'KeyC',
+  spellFlash: 'KeyF',
+  openChest: 'KeyG',
 };
 
 const PRESET_OPTIONS: { id: GraphicsQualityPreset; label: string; meta: string }[] = [
@@ -82,6 +87,8 @@ export function GraphicsSettingsModal({
   open,
   settings,
   keyBindings,
+  cameraPreset,
+  onChangeCameraPreset,
   onChange,
   onChangeKeyBindings,
   onClose,
@@ -223,23 +230,32 @@ export function GraphicsSettingsModal({
               Tùy chỉnh đồ họa 3D và phím điều khiển theo thói quen
             </p>
           </div>
-          <button
-            type="button"
+          <NavigationBar
+            variant="capsule_sm"
+            tone="silver"
+            barHeight={34}
             tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
               onClose();
             }}
-            className="px-2.5 py-1 rounded text-xs font-semibold text-[#9bb1c7] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            contentClassName="px-4"
+            className="text-xs font-semibold text-[#cbd8e6]"
           >
             Đóng
-          </button>
+          </NavigationBar>
         </div>
 
+        <AtlasDivider variant="divider_lotus" height={16} className="mt-2" />
+
         {/* Settings Tab Switcher */}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <NavigationBar
+            variant={activeTab === 'graphics' ? 'capsule_glow' : 'capsule_wide'}
+            selected={activeTab === 'graphics'}
+            emblem="icon_compass"
+            tone="arcane"
+            barHeight={40}
             tabIndex={-1}
             data-testid="settings-tab-graphics"
             onClick={(e) => {
@@ -247,30 +263,26 @@ export function GraphicsSettingsModal({
               setCapturingAction(null);
               setActiveTab('graphics');
             }}
-            className={`py-2 rounded-md border text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'graphics'
-                ? 'bg-[#132836] border-[#3bf0e4] text-[#f2f8fc]'
-                : 'bg-[#0a1019] border-white/10 text-[#9db3c9] hover:border-white/25'
-            }`}
+            className="w-full text-xs font-bold text-[#f2f8fc]"
           >
             Đồ Họa 3D
-          </button>
-          <button
-            type="button"
+          </NavigationBar>
+          <NavigationBar
+            variant={activeTab === 'controls' ? 'capsule_glow' : 'capsule_wide'}
+            selected={activeTab === 'controls'}
+            emblem="icon_lightning"
+            tone="arcane"
+            barHeight={40}
             tabIndex={-1}
             data-testid="settings-tab-controls"
             onClick={(e) => {
               e.currentTarget.blur();
               setActiveTab('controls');
             }}
-            className={`py-2 rounded-md border text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'controls'
-                ? 'bg-[#132836] border-[#3bf0e4] text-[#f2f8fc]'
-                : 'bg-[#0a1019] border-white/10 text-[#9db3c9] hover:border-white/25'
-            }`}
+            className="w-full text-xs font-bold text-[#f2f8fc]"
           >
             Điều Khiển & Phím Tắt
-          </button>
+          </NavigationBar>
         </div>
 
         {activeTab === 'controls' ? (
@@ -280,20 +292,25 @@ export function GraphicsSettingsModal({
                 Bấm vào ô phím rồi nhấn phím mới để đổi (tự hoán đổi nếu trùng).
               </div>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
+                <NavigationBar
+                  variant="capsule_sm"
+                  tone="gold"
+                  barHeight={32}
                   tabIndex={-1}
                   onClick={(e) => {
                     e.currentTarget.blur();
                     setCapturingAction(null);
                     onChangeKeyBindings({ ...WASD_PRESET_BINDINGS });
                   }}
-                  className="px-2.5 py-1 rounded border border-white/15 bg-[#0a1019] hover:border-[#ffd166]/60 text-[11px] font-semibold text-[#ffd166] transition-colors cursor-pointer"
+                  contentClassName="px-3.5"
+                  className="text-[11px] font-semibold text-[#ffd166]"
                 >
                   Mẫu WASD (1/2)
-                </button>
-                <button
-                  type="button"
+                </NavigationBar>
+                <NavigationBar
+                  variant="capsule_sm"
+                  tone="arcane"
+                  barHeight={32}
                   tabIndex={-1}
                   data-testid="reset-keybindings"
                   onClick={(e) => {
@@ -301,10 +318,11 @@ export function GraphicsSettingsModal({
                     setCapturingAction(null);
                     onChangeKeyBindings({ ...DEFAULT_KEY_BINDINGS });
                   }}
-                  className="px-2.5 py-1 rounded border border-white/15 bg-[#0a1019] hover:border-[#3bf0e4]/60 text-[11px] font-semibold text-[#9dece5] transition-colors cursor-pointer"
+                  contentClassName="px-3.5"
+                  className="text-[11px] font-semibold text-[#9dece5]"
                 >
                   Mặc Định (1/F)
-                </button>
+                </NavigationBar>
               </div>
             </div>
 
@@ -331,6 +349,39 @@ export function GraphicsSettingsModal({
           </div>
         ) : (
         <div className="mt-4 space-y-5">
+          {cameraPreset && onChangeCameraPreset && (
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#8ba4bd] mb-2">
+                Góc Camera
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['hd2d', 'close', 'iso'] as const).map((presetId) => {
+                  const active = cameraPreset === presetId;
+                  const shortLabel = presetId === 'hd2d' ? 'HD-2D' : CAMERA_PRESETS[presetId].label;
+                  return (
+                    <NavigationBar
+                      key={presetId}
+                      variant={active ? 'capsule_glow' : 'capsule_sm'}
+                      selected={active}
+                      tone="gold"
+                      barHeight={38}
+                      tabIndex={-1}
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onChangeCameraPreset(presetId);
+                      }}
+                      className={`w-full text-xs font-bold ${
+                        active ? 'text-[#fff7d6]' : 'text-[#cbd8e6]'
+                      }`}
+                    >
+                      {shortLabel}
+                    </NavigationBar>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Quality Presets */}
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#8ba4bd] mb-2">
@@ -345,24 +396,25 @@ export function GraphicsSettingsModal({
                   Math.abs(settings.resolutionScale - GRAPHICS_PRESETS[opt.id].resolutionScale) < 0.02 &&
                   settings.brazierLights === GRAPHICS_PRESETS[opt.id].brazierLights;
                 return (
-                  <button
+                  <NavigationBar
                     key={opt.id}
-                    type="button"
+                    variant={isMatched ? 'capsule_glow' : 'capsule_sm'}
+                    selected={isMatched}
+                    tone="arcane"
+                    barHeight={46}
                     tabIndex={-1}
                     data-testid={`gfx-preset-${opt.id}`}
                     onClick={(e) => {
                       e.currentTarget.blur();
                       applyPreset(opt.id);
                     }}
-                    className={`px-3 py-2 rounded-md border text-center transition-colors cursor-pointer ${
-                      isMatched
-                        ? 'bg-[#132836] border-[#3bf0e4] text-[#f2f8fc]'
-                        : 'bg-[#0a1019] border-white/10 text-[#9db3c9] hover:border-white/25'
-                    }`}
+                    className="w-full text-center text-[#f2f8fc]"
                   >
-                    <div className="text-xs font-bold">{opt.label}</div>
-                    <div className="text-[10px] text-[#7ea1bc] tabular-nums">{opt.meta}</div>
-                  </button>
+                    <div className="flex flex-col items-center leading-tight">
+                      <span className="text-xs font-bold">{opt.label}</span>
+                      <span className="text-[10px] text-[#9cc2dc] tabular-nums">{opt.meta}</span>
+                    </div>
+                  </NavigationBar>
                 );
               })}
             </div>
@@ -429,22 +481,23 @@ export function GraphicsSettingsModal({
             </div>
             <div className="grid grid-cols-3 gap-2">
               {SHADOW_OPTIONS.map((opt) => (
-                <button
+                <NavigationBar
                   key={opt.id}
-                  type="button"
+                  variant={settings.shadows === opt.id ? 'capsule_glow' : 'capsule_sm'}
+                  selected={settings.shadows === opt.id}
+                  tone="gold"
+                  barHeight={36}
                   tabIndex={-1}
                   onClick={(e) => {
                     e.currentTarget.blur();
                     updatePartial({ shadows: opt.id });
                   }}
-                  className={`py-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
-                    settings.shadows === opt.id
-                      ? 'bg-[#1a2938] border-[#ffd166] text-[#ffd166]'
-                      : 'bg-[#0a1019] border-white/10 text-[#9db3c9] hover:border-white/25'
+                  className={`w-full text-xs font-semibold ${
+                    settings.shadows === opt.id ? 'text-[#ffd166]' : 'text-[#b7c9dc]'
                   }`}
                 >
                   {opt.label}
-                </button>
+                </NavigationBar>
               ))}
             </div>
           </div>
@@ -458,22 +511,23 @@ export function GraphicsSettingsModal({
               {RESOLUTION_OPTIONS.map((opt) => {
                 const active = Math.abs(settings.resolutionScale - opt.value) < 0.02;
                 return (
-                  <button
+                  <NavigationBar
                     key={opt.value}
-                    type="button"
+                    variant={active ? 'capsule_glow' : 'capsule_sm'}
+                    selected={active}
+                    tone="arcane"
+                    barHeight={36}
                     tabIndex={-1}
                     onClick={(e) => {
                       e.currentTarget.blur();
                       updatePartial({ resolutionScale: opt.value });
                     }}
-                    className={`py-1.5 rounded-md border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#132836] border-[#3bf0e4] text-[#3bf0e4]'
-                        : 'bg-[#0a1019] border-white/10 text-[#9db3c9] hover:border-white/25'
+                    className={`w-full text-xs font-semibold tabular-nums ${
+                      active ? 'text-[#a6fff8]' : 'text-[#b7c9dc]'
                     }`}
                   >
                     {opt.label}
-                  </button>
+                  </NavigationBar>
                 );
               })}
             </div>
@@ -489,21 +543,22 @@ export function GraphicsSettingsModal({
                 Bật vòng tâm đấu trường và phản chiếu bề mặt
               </div>
             </div>
-            <button
-              type="button"
+            <NavigationBar
+              variant={settings.brazierLights ? 'capsule_glow' : 'capsule_sm'}
+              selected={settings.brazierLights}
+              tone="arcane"
+              barHeight={34}
               tabIndex={-1}
               onClick={(e) => {
                 e.currentTarget.blur();
                 updatePartial({ brazierLights: !settings.brazierLights });
               }}
-              className={`px-3.5 py-1.5 rounded-md border text-xs font-bold transition-colors cursor-pointer ${
-                settings.brazierLights
-                  ? 'bg-[#132836] border-[#3bf0e4] text-[#3bf0e4]'
-                  : 'bg-[#0a1019] border-white/15 text-[#9db3c9]'
+              className={`min-w-[104px] text-xs font-bold ${
+                settings.brazierLights ? 'text-[#a6fff8]' : 'text-[#9db3c9]'
               }`}
             >
               {settings.brazierLights ? 'Đang Bật' : 'Đang Tắt'}
-            </button>
+            </NavigationBar>
           </div>
 
           {/* Unlock Camera Y-Axis */}
@@ -517,22 +572,23 @@ export function GraphicsSettingsModal({
                   Kéo chuột giữa, Alt+Chuột trái hoặc phím [ ] để xoay trục Y camera
                 </div>
               </div>
-              <button
-                type="button"
+              <NavigationBar
+                variant={settings.unlockYAxis ? 'capsule_glow' : 'capsule_sm'}
+                selected={settings.unlockYAxis}
+                tone="gold"
+                barHeight={34}
                 tabIndex={-1}
                 data-testid="toggle-unlock-y-axis"
                 onClick={(e) => {
                   e.currentTarget.blur();
                   updatePartial({ unlockYAxis: !settings.unlockYAxis });
                 }}
-                className={`shrink-0 px-3.5 py-1.5 rounded-md border text-xs font-bold transition-colors cursor-pointer ${
-                  settings.unlockYAxis
-                    ? 'bg-[#2a2210] border-[#ffd166] text-[#ffd166]'
-                    : 'bg-[#0a1019] border-white/15 text-[#9db3c9]'
+                className={`shrink-0 min-w-[108px] text-xs font-bold ${
+                  settings.unlockYAxis ? 'text-[#ffd166]' : 'text-[#9db3c9]'
                 }`}
               >
                 {settings.unlockYAxis ? 'Đang Mở' : 'Đang Khóa'}
-              </button>
+              </NavigationBar>
             </div>
 
             {settings.unlockYAxis && (
@@ -655,17 +711,21 @@ export function GraphicsSettingsModal({
         )}
 
         <div className="mt-6 pt-3 border-t border-white/10 flex justify-end">
-          <button
-            type="button"
+          <NavigationBar
+            variant="capsule_glow"
+            selected
+            tone="arcane"
+            barHeight={40}
             tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
               onClose();
             }}
-            className="px-5 py-2 rounded-md bg-[#3bf0e4] hover:bg-[#6ff7ee] text-[#081218] text-xs font-bold transition-colors cursor-pointer"
+            contentClassName="px-7"
+            className="min-w-[132px] text-xs font-bold text-[#f4fbff]"
           >
             Xong
-          </button>
+          </NavigationBar>
         </div>
       </div>
     </div>

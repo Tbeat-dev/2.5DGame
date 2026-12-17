@@ -10,7 +10,7 @@ import type {
 import { resolveTankAnim } from '../catalog/tanks/catalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import type { HeroId } from '../game/types';
-import type { SkillAimState } from '../game/skillTargeting';
+import { aimAngleToThreeRotY, type SkillAimState } from '../game/skillTargeting';
 import { SkillIndicator3D } from './SkillIndicator3D';
 import { SkillRangeRing3D } from './SkillRangeRing3D';
 import {
@@ -505,6 +505,15 @@ export class WorldRenderer {
   private skillIndicator: SkillIndicator3D;
   private playerBasicAttackRing: THREE.LineLoop;
   private playerBasicAttackRingMat: THREE.LineBasicMaterial;
+  private attackZoneDebugEnabled = false;
+  private attackZoneDebugGroup: THREE.Group;
+  private attackZoneRangeRing: THREE.LineLoop;
+  private attackZoneDashRing: THREE.LineLoop;
+  private attackZoneConeMesh: THREE.Mesh;
+  private attackZoneConeOutline: THREE.LineLoop;
+  private attackZoneConeDeg = -1;
+  private attackZoneProjMesh: THREE.Mesh;
+  private attackZoneProjOutline: THREE.LineLoop;
   private readonly resolveGroundYBound = (x3d: number, z3d: number): number =>
     this.resolveWalkableGroundY(x3d, z3d);
   private targetedEnemyIdSet = new Set<number>();
@@ -738,6 +747,104 @@ export class WorldRenderer {
     this.playerBasicAttackRing.frustumCulled = false;
     this.playerBasicAttackRing.visible = false;
     this.vfxGroup.add(this.playerBasicAttackRing);
+
+    this.attackZoneDebugGroup = new THREE.Group();
+    this.attackZoneDebugGroup.visible = false;
+    this.attackZoneDebugGroup.renderOrder = 3;
+
+    const azRangeMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    this.attackZoneRangeRing = new THREE.LineLoop(basicRingGeo, azRangeMat);
+    this.attackZoneRangeRing.frustumCulled = false;
+    this.attackZoneRangeRing.renderOrder = 3;
+    this.attackZoneDebugGroup.add(this.attackZoneRangeRing);
+
+    const azDashMat = new THREE.LineBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    this.attackZoneDashRing = new THREE.LineLoop(basicRingGeo, azDashMat);
+    this.attackZoneDashRing.frustumCulled = false;
+    this.attackZoneDashRing.renderOrder = 3;
+    this.attackZoneDashRing.visible = false;
+    this.attackZoneDebugGroup.add(this.attackZoneDashRing);
+
+    const azConeFillMat = new THREE.MeshBasicMaterial({
+      color: 0x22d3ee,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: false,
+    });
+    const azConeOutlineMat = new THREE.LineBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    this.attackZoneConeMesh = new THREE.Mesh(new THREE.BufferGeometry(), azConeFillMat);
+    this.attackZoneConeMesh.frustumCulled = false;
+    this.attackZoneConeMesh.renderOrder = 3;
+    this.attackZoneConeOutline = new THREE.LineLoop(new THREE.BufferGeometry(), azConeOutlineMat);
+    this.attackZoneConeOutline.frustumCulled = false;
+    this.attackZoneConeOutline.renderOrder = 3;
+    this.attackZoneDebugGroup.add(this.attackZoneConeMesh, this.attackZoneConeOutline);
+
+    // Unit-length projectile corridor along +X from x=0..1, z=-0.5..0.5
+    const projFillGeo = new THREE.PlaneGeometry(1, 1);
+    projFillGeo.rotateX(-Math.PI / 2);
+    projFillGeo.translate(0.5, 0, 0);
+    const projOutlineVerts = new Float32Array([
+      0, 0, -0.5,
+      1, 0, -0.5,
+      1, 0, 0.5,
+      0, 0, 0.5,
+    ]);
+    const projOutlineGeo = new THREE.BufferGeometry();
+    projOutlineGeo.setAttribute('position', new THREE.BufferAttribute(projOutlineVerts, 3));
+    this.attackZoneProjMesh = new THREE.Mesh(
+      projFillGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+        fog: false,
+      })
+    );
+    this.attackZoneProjMesh.frustumCulled = false;
+    this.attackZoneProjMesh.renderOrder = 3;
+    this.attackZoneProjOutline = new THREE.LineLoop(
+      projOutlineGeo,
+      new THREE.LineBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      })
+    );
+    this.attackZoneProjOutline.frustumCulled = false;
+    this.attackZoneProjOutline.renderOrder = 3;
+    this.attackZoneDebugGroup.add(this.attackZoneProjMesh, this.attackZoneProjOutline);
+    this.vfxGroup.add(this.attackZoneDebugGroup);
 
     this.thorStrikeLight = new THREE.PointLight(0xbae6fd, 0, 26, 1.5);
     this.thorStrikeLight.visible = false;
@@ -1037,8 +1144,12 @@ export class WorldRenderer {
         snap && (snap.castRings.length > 0 || playerZoneCount > 0)
           ? `${snap.castRings.length}:${snap.castRings[0] ? Math.round(snap.castRings[0].opacity * 10) : 0}:${playerZoneCount}`
           : '';
+      const basicRingKey =
+        snap && snap.player.basicAttackRingAlpha > 0.01
+          ? `${Math.round(snap.player.basicAttackRange)}:${Math.round(snap.player.basicAttackRingAlpha * 10)}`
+          : '0';
       const currentStateKey = snap
-        ? `${snap.phase}|${snap.player.heroId}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`
+        ? `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${this.attackZoneDebugEnabled ? 1 : 0}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`
         : this.lastRenderedStateKey;
       const urgent = this.prioritizeNextSoftwareFrame || currentStateKey !== this.lastRenderedStateKey;
       this.prioritizeNextSoftwareFrame = false;
@@ -1183,6 +1294,20 @@ export class WorldRenderer {
 
   public isChunkDebugEnabled(): boolean {
     return this.chunkDebugEnabled;
+  }
+
+  public setAttackZoneDebugEnabled(enabled: boolean): void {
+    this.attackZoneDebugEnabled = enabled;
+    this.prioritizeNextSoftwareFrame = true;
+  }
+
+  public toggleAttackZoneDebug(): boolean {
+    this.setAttackZoneDebugEnabled(!this.attackZoneDebugEnabled);
+    return this.attackZoneDebugEnabled;
+  }
+
+  public isAttackZoneDebugEnabled(): boolean {
+    return this.attackZoneDebugEnabled;
   }
 
   public setChunkCullingEnabled(_enabled: boolean, _bypassFrustum = false): void {
@@ -4801,6 +4926,105 @@ export class WorldRenderer {
     this.playerBasicAttackRingMat.opacity = (aimActive ? 0.25 : 0.66) * player.basicAttackRingAlpha;
   }
 
+  private ensureAttackZoneConeGeometry(coneDeg: number): void {
+    const safeDeg = Math.max(8, Math.min(350, Math.round(coneDeg)));
+    if (this.attackZoneConeDeg === safeDeg) return;
+    this.attackZoneConeDeg = safeDeg;
+
+    const segments = 28;
+    const halfRad = THREE.MathUtils.degToRad(safeDeg * 0.5);
+    const fillVerts = new Float32Array((segments + 2) * 3);
+    fillVerts[0] = 0;
+    fillVerts[1] = 0;
+    fillVerts[2] = 0;
+    for (let i = 0; i <= segments; i++) {
+      const a = -halfRad + (i / segments) * halfRad * 2;
+      const idx = (i + 1) * 3;
+      fillVerts[idx] = Math.cos(a);
+      fillVerts[idx + 1] = 0;
+      fillVerts[idx + 2] = Math.sin(a);
+    }
+    const indices = new Uint16Array(segments * 3);
+    for (let i = 0; i < segments; i++) {
+      indices[i * 3] = 0;
+      indices[i * 3 + 1] = i + 1;
+      indices[i * 3 + 2] = i + 2;
+    }
+    const nextFill = new THREE.BufferGeometry();
+    nextFill.setAttribute('position', new THREE.BufferAttribute(fillVerts, 3));
+    nextFill.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    const outlineVerts = new Float32Array((segments + 2) * 3);
+    outlineVerts.set(fillVerts);
+    const nextOutline = new THREE.BufferGeometry();
+    nextOutline.setAttribute('position', new THREE.BufferAttribute(outlineVerts, 3));
+
+    this.attackZoneConeMesh.geometry.dispose();
+    this.attackZoneConeMesh.geometry = nextFill;
+    this.attackZoneConeOutline.geometry.dispose();
+    this.attackZoneConeOutline.geometry = nextOutline;
+  }
+
+  private updateAttackZoneDebug(
+    player: ActorSnapshot,
+    phase: GameWorldSnapshot['phase']
+  ): void {
+    if (typeof document !== 'undefined') {
+      const dbgFlag = this.attackZoneDebugEnabled ? '1' : '0';
+      if (document.body.dataset.attackZoneDebug !== dbgFlag) {
+        document.body.dataset.attackZoneDebug = dbgFlag;
+      }
+      if (document.body.dataset.heroArchetype !== player.basicAttackArchetype) {
+        document.body.dataset.heroArchetype = player.basicAttackArchetype;
+      }
+    }
+
+    const visible = this.attackZoneDebugEnabled && phase === 'playing' && !player.isBot && player.hp > 0;
+    this.attackZoneDebugGroup.visible = visible;
+    if (!visible) return;
+
+    world2DTo3D(player.x, player.y, this.tmp3D);
+    const groundY = this.resolveWalkableGroundY(this.tmp3D.x, this.tmp3D.z);
+    const range3d = Math.max(0.5, player.basicAttackRange / WORLD_SCALE_K);
+    const dashRange3d =
+      player.basicAttackDashRange > 0
+        ? (player.basicAttackRange + player.basicAttackDashRange) / WORLD_SCALE_K
+        : 0;
+    const rotY = aimAngleToThreeRotY(player.facingAngle);
+
+    this.attackZoneDebugGroup.position.set(this.tmp3D.x, groundY + 0.06, this.tmp3D.z);
+    this.attackZoneRangeRing.scale.set(range3d, 1, range3d);
+
+    if (dashRange3d > range3d) {
+      this.attackZoneDashRing.visible = true;
+      this.attackZoneDashRing.scale.set(dashRange3d, 1, dashRange3d);
+    } else {
+      this.attackZoneDashRing.visible = false;
+    }
+
+    if (player.basicAttackType === 'cone') {
+      this.ensureAttackZoneConeGeometry(player.basicAttackConeDeg || 90);
+      this.attackZoneConeMesh.visible = true;
+      this.attackZoneConeOutline.visible = true;
+      this.attackZoneConeMesh.scale.set(range3d, 1, range3d);
+      this.attackZoneConeOutline.scale.set(range3d, 1, range3d);
+      this.attackZoneConeMesh.rotation.set(0, rotY, 0);
+      this.attackZoneConeOutline.rotation.set(0, rotY, 0);
+      this.attackZoneProjMesh.visible = false;
+      this.attackZoneProjOutline.visible = false;
+    } else {
+      const width3d = Math.max(0.25, player.basicAttackWidth / WORLD_SCALE_K);
+      this.attackZoneConeMesh.visible = false;
+      this.attackZoneConeOutline.visible = false;
+      this.attackZoneProjMesh.visible = true;
+      this.attackZoneProjOutline.visible = true;
+      this.attackZoneProjMesh.scale.set(range3d, 1, width3d);
+      this.attackZoneProjOutline.scale.set(range3d, 1, width3d);
+      this.attackZoneProjMesh.rotation.set(0, rotY, 0);
+      this.attackZoneProjOutline.rotation.set(0, rotY, 0);
+    }
+  }
+
   public renderFrameFromEngine(engine: GameEngine, dt: number): void {
     if (this.disposed) return;
     this.engineRef = engine;
@@ -4833,11 +5057,12 @@ export class WorldRenderer {
       snap.player.basicAttackRingAlpha > 0.01
         ? `${Math.round(snap.player.basicAttackRange)}:${Math.round(snap.player.basicAttackRingAlpha * 10)}`
         : '0';
-    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`;
+    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${this.attackZoneDebugEnabled ? 1 : 0}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`;
     const camYaw = this.getActiveCamYaw();
 
     this.updateCameraRig(snap, clampedDt);
     this.updatePlayerBasicAttackRing(snap.player, snap.phase, snap.skillAim.active);
+    this.updateAttackZoneDebug(snap.player, snap.phase);
     this.updateSkillIndicator(snap.skillAim, snap.player.heroId);
     this.skillRangeRings.sync(
       snap.castRings,

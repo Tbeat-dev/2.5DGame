@@ -37,11 +37,11 @@ import {
   breakSasukeStealthToWards,
   buildWorldData,
   clamp,
+  combineMovementInputs,
   computeApocMissileDamage,
   computeBlinkDestination,
   computeKakashiSkillPassiveTrueDamage,
   computeLuffyPushCollisionDamage,
-  computeMeleeDamage,
   computeNarutoEnhancedShotDamage,
   computeObstacleSafeDestination,
   consumeSasukeWard,
@@ -50,9 +50,7 @@ import {
   createPvpBot,
   createWaveEnemies,
   endDoraemonFlight,
-  getComboStepStats,
   getDoraemonTrapLineAngle,
-  getHeroBasicAttackCooldown,
   getKakashiBasicComboSpec,
   getKakashiEffectivePower,
   getKakashiSkillMultiplier,
@@ -93,10 +91,8 @@ import {
   clampAimPointToRange,
   computeBasicAttackRingAlpha,
   createEmptySkillAimState,
-  findNearestEnemyInRange,
   findTargetedEnemyIds,
   getEffectiveSkillTargetConfig,
-  resolveEffectiveBasicAttackRange,
   resolveJoystickAimTarget,
   resolveSmartCastTarget,
   SMART_CAST_THRESHOLD_MS,
@@ -104,6 +100,18 @@ import {
   type SkillSlot,
   type TargetableUnit,
 } from './skillTargeting';
+import {
+  computeAssassinDashDistance,
+  resolveHeroBasicAttackStats,
+  resolveHeroIdForSwitchHotkey,
+  rollBasicAttackDamage,
+  selectBasicAttackTarget,
+  selectConeHitTargets,
+  shouldAssassinDash,
+  type BasicAttackTargetCandidate,
+  type HeroArchetypeId,
+  type ResolvedBasicAttackStats,
+} from './basicAttack';
 import type {
   AfterImage,
   Chest,
@@ -194,6 +202,11 @@ export interface ActorSnapshot {
   swordLevel: number;
   basicAttackRange: number;
   basicAttackRingAlpha: number;
+  basicAttackArchetype: HeroArchetypeId;
+  basicAttackType: 'projectile' | 'cone';
+  basicAttackConeDeg: number;
+  basicAttackDashRange: number;
+  basicAttackWidth: number;
 }
 
 const VOICE_AUDIBLE_DISTANCE = 820;
@@ -392,6 +405,20 @@ export interface External3DCollisionConfig {
   isWaterAt2D?: (x2d: number, y2d: number) => boolean;
 }
 
+export interface MinimapMarker {
+  nx: number;
+  ny: number;
+}
+
+export interface MinimapState {
+  playerX: number;
+  playerY: number;
+  playerFacing: number;
+  bot: MinimapMarker | null;
+  enemies: MinimapMarker[];
+  chests: MinimapMarker[];
+}
+
 export class GameEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -476,9 +503,22 @@ export class GameEngine {
   private idleStillTime = 0;
   private nextIdleVoiceDelay = 8.0;
   private voiceVariantCounters = new Map<string, number>();
-  private basicAttackMouseHeld = false;
+  private mobileBasicAttackHeld = false;
+  private mobileMoveX = 0;
+  private mobileMoveY = 0;
+  private hudWantsHeal = false;
+  private hudWantsFlash = false;
   private basicAttackRingTimer = 0;
-  private playerBasicAttackDisplayRange = 92;
+  private playerBasicAttackDisplayRange = 109.2;
+  private pendingBasicAttacks: Array<{
+    id: number;
+    owner: 'player' | 'bot';
+    remaining: number;
+    heroId: HeroId;
+    angle: number;
+    targetId: number | null;
+    stats: ResolvedBasicAttackStats;
+  }> = [];
 
   private readonly snapshotPlayerObj: ActorSnapshot = {
     id: 1,
@@ -528,8 +568,13 @@ export class GameEngine {
     squashX: 1,
     squashY: 1,
     swordLevel: 1,
-    basicAttackRange: 92,
+    basicAttackRange: 109.2,
     basicAttackRingAlpha: 0,
+    basicAttackArchetype: 'fighter',
+    basicAttackType: 'cone',
+    basicAttackConeDeg: 120,
+    basicAttackDashRange: 0,
+    basicAttackWidth: 0,
   };
   private readonly snapshotBotObj: ActorSnapshot = {
     id: 2,
@@ -579,8 +624,13 @@ export class GameEngine {
     squashX: 1,
     squashY: 1,
     swordLevel: 1,
-    basicAttackRange: 580,
+    basicAttackRange: 336,
     basicAttackRingAlpha: 0,
+    basicAttackArchetype: 'marksman',
+    basicAttackType: 'projectile',
+    basicAttackConeDeg: 0,
+    basicAttackDashRange: 0,
+    basicAttackWidth: 12.6,
   };
   private readonly snapshotEnemyPool: EnemySnapshot[] = [];
   private readonly snapshotEnemiesOut: EnemySnapshot[] = [];
@@ -786,7 +836,9 @@ export class GameEngine {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.canvas.removeEventListener('mousemove', this.handleMouseMove);
     this.canvas.removeEventListener('mousedown', this.handleMouseDown);
+    window.removeEventListener('mousedown', this.handleWindowMouseDown);
     window.removeEventListener('mouseup', this.handleMouseUp);
+    window.removeEventListener('contextmenu', this.handleWindowContextMenu);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -832,7 +884,9 @@ export class GameEngine {
     this.spriteEffects = [];
     this.zones = [];
     this.delayedEvents = [];
+    this.pendingBasicAttacks = [];
     this.floatingTexts = [];
+    this.playerBasicAttackDisplayRange = resolveHeroBasicAttackStats(this.player.heroId).rangeWorld;
     this.resetSkillCastRings();
     for (const p of this.particles) p.active = false;
     this.kills = 0;
@@ -897,7 +951,9 @@ export class GameEngine {
     this.spriteEffects = [];
     this.zones = [];
     this.delayedEvents = [];
+    this.pendingBasicAttacks = [];
     this.floatingTexts = [];
+    this.playerBasicAttackDisplayRange = resolveHeroBasicAttackStats(this.player.heroId).rangeWorld;
     this.resetSkillCastRings();
     this.idleStillTime = 0;
     this.sfx.stopAllVoices();
@@ -933,7 +989,9 @@ export class GameEngine {
     document.addEventListener('visibilitychange', this.handleVisibility);
     this.canvas.addEventListener('mousemove', this.handleMouseMove);
     this.canvas.addEventListener('mousedown', this.handleMouseDown);
+    window.addEventListener('mousedown', this.handleWindowMouseDown);
     window.addEventListener('mouseup', this.handleMouseUp);
+    window.addEventListener('contextmenu', this.handleWindowContextMenu);
     this.canvas.addEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -963,7 +1021,11 @@ export class GameEngine {
     this.keysHeld.clear();
     this.justPressed.clear();
     this.skillAimSuppressedCodes.clear();
-    this.basicAttackMouseHeld = false;
+    this.mobileBasicAttackHeld = false;
+    this.mobileMoveX = 0;
+    this.mobileMoveY = 0;
+    this.hudWantsHeal = false;
+    this.hudWantsFlash = false;
     this.basicAttackRingTimer = 0;
     this.cancelSkillAim();
   };
@@ -973,6 +1035,126 @@ export class GameEngine {
       this.clearInputs();
     }
   };
+
+  public setMobileMoveVector(x: number, y: number): void {
+    if (this.inputPaused || this.phase !== 'playing') {
+      this.mobileMoveX = 0;
+      this.mobileMoveY = 0;
+      return;
+    }
+    const sx = Number.isFinite(x) ? x : 0;
+    const sy = Number.isFinite(y) ? y : 0;
+    const mag = Math.hypot(sx, sy);
+    if (mag > 1) {
+      this.mobileMoveX = sx / mag;
+      this.mobileMoveY = sy / mag;
+    } else {
+      this.mobileMoveX = sx;
+      this.mobileMoveY = sy;
+    }
+  }
+
+  public triggerHudHeal(): void {
+    if (this.inputPaused || this.phase !== 'playing') return;
+    this.hudWantsHeal = true;
+  }
+
+  public triggerHudFlash(): void {
+    if (this.inputPaused || this.phase !== 'playing') return;
+    this.hudWantsFlash = true;
+  }
+
+  public getMinimapState(): MinimapState {
+    const enemies: MinimapMarker[] = [];
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      if (en.aiState === 'ko' || en.hp <= 0) continue;
+      enemies.push({
+        nx: clamp(en.x / WORLD_WIDTH, 0, 1),
+        ny: clamp(en.y / WORLD_HEIGHT, 0, 1),
+      });
+    }
+    const chests: MinimapMarker[] = [];
+    for (let i = 0; i < this.chests.length; i++) {
+      const ch = this.chests[i];
+      if (ch.opened) continue;
+      chests.push({
+        nx: clamp(ch.x / WORLD_WIDTH, 0, 1),
+        ny: clamp(ch.y / WORLD_HEIGHT, 0, 1),
+      });
+    }
+    const bot =
+      this.mode === 'pvp' && this.bot && this.bot.hp > 0 && !this.bot.kakashiVanishTimer
+        ? {
+            nx: clamp(this.bot.x / WORLD_WIDTH, 0, 1),
+            ny: clamp(this.bot.y / WORLD_HEIGHT, 0, 1),
+          }
+        : null;
+    return {
+      playerX: clamp(this.player.x / WORLD_WIDTH, 0, 1),
+      playerY: clamp(this.player.y / WORLD_HEIGHT, 0, 1),
+      playerFacing: this.player.facingAngle,
+      bot,
+      enemies,
+      chests,
+    };
+  }
+
+  public setMobileBasicAttackHeld(held: boolean): void {
+    if (this.inputPaused || this.phase !== 'playing') {
+      this.mobileBasicAttackHeld = false;
+      return;
+    }
+    this.mobileBasicAttackHeld = held;
+    if (held) {
+      const stats = resolveHeroBasicAttackStats(this.player.heroId);
+      this.playerBasicAttackDisplayRange = stats.rangeWorld;
+      this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
+    }
+  }
+
+  public switchPlayerHero(heroId: HeroId): void {
+    if (this.phase === 'title') {
+      this.setHeroSelection(heroId);
+      return;
+    }
+    if (this.phase !== 'playing' && this.phase !== 'paused') {
+      return;
+    }
+    const prev = this.player;
+    const prevHpRatio = prev.maxHp > 0 ? clamp(prev.hp / prev.maxHp, 0, 1) : 1;
+    const prevManaRatio = prev.maxMana > 0 ? clamp(prev.mana / prev.maxMana, 0, 1) : 1;
+    this.selectedHero = heroId;
+    const fresh = createInitialPlayer(heroId, this.selectedSkin, this.mode);
+    fresh.x = prev.x;
+    fresh.y = prev.y;
+    fresh.facingAngle = prev.facingAngle;
+    fresh.hp = prev.hp > 0 ? Math.max(1, Math.round(fresh.maxHp * prevHpRatio)) : 0;
+    fresh.ghostHp = fresh.hp;
+    fresh.mana = Math.round(fresh.maxMana * prevManaRatio);
+    fresh.healCd = prev.healCd;
+    fresh.flashCd = prev.flashCd;
+    fresh.swordLevel = prev.swordLevel;
+
+    this.player = fresh;
+    this.resolveEntityWorld(this.player, this.player.radius);
+    this.pendingBasicAttacks = this.pendingBasicAttacks.filter((b) => b.owner !== 'player');
+    this.delayedEvents = this.delayedEvents.filter((ev) => ev.owner === 'bot');
+    this.playerAttackPeak = 0;
+    this.cancelSkillAim();
+
+    const stats = resolveHeroBasicAttackStats(heroId);
+    this.playerBasicAttackDisplayRange = stats.rangeWorld;
+    if (this.keysHeld.has('Space') || this.keysHeld.has(this.keyBindings.basicAttack) || this.mobileBasicAttackHeld) {
+      this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
+    }
+    const spec = getHeroSpec(heroId);
+    this.spawnBurst(fresh.x, fresh.y, 16, '#3bf0e4', 55, 195, 3.2, true);
+    this.spawnFloatingText(fresh.x, fresh.y - 36, `${spec.name} · ${stats.label}`, '#3bf0e4', 1.08);
+    this.setBanner(`Đổi tướng: ${spec.name} (${stats.label})`, 2.0);
+    this.playActorVoice(this.player, 'idle', { priority: 2 });
+    this.emitHud(true);
+  }
 
   public setKeyBindings(next: KeyBindings): void {
     this.cancelSkillAim();
@@ -1534,9 +1716,23 @@ export class GameEngine {
       e.preventDefault();
     }
 
+    const switchHeroId = resolveHeroIdForSwitchHotkey(code);
     if (this.phase === 'title') {
+      if (switchHeroId && !e.repeat) {
+        e.preventDefault();
+        this.setHeroSelection(switchHeroId);
+        return;
+      }
       if (code === 'Enter' || code === 'Space') {
         this.startNewGame();
+      }
+      return;
+    }
+
+    if (switchHeroId && (this.phase === 'playing' || this.phase === 'paused')) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.switchPlayerHero(switchHeroId);
       }
       return;
     }
@@ -1619,17 +1815,26 @@ export class GameEngine {
       return;
     }
 
-    if (e.button === 0) {
-      this.basicAttackMouseHeld = true;
-      this.justPressed.add('MouseLeft');
-    } else if (e.button === 2) {
+    if (e.button === 2) {
       this.justPressed.add('MouseRight');
     }
   };
 
-  private handleMouseUp = (e: MouseEvent): void => {
-    if (e.button === 0) {
-      this.basicAttackMouseHeld = false;
+  private handleWindowMouseDown = (e: MouseEvent): void => {
+    if (this.phase !== 'playing') return;
+    if (e.button === 2 && this.skillAimState.active) {
+      e.preventDefault();
+      this.cancelSkillAim();
+    }
+  };
+
+  private handleMouseUp = (_e: MouseEvent): void => {
+    // Mouse is not used to hold basic attacks (Space on PC / Attack button on Mobile)
+  };
+
+  private handleWindowContextMenu = (e: MouseEvent): void => {
+    if (this.phase === 'playing' && this.skillAimState.active) {
+      e.preventDefault();
     }
   };
 
@@ -1921,6 +2126,7 @@ export class GameEngine {
 
     this.elapsedRunSeconds += dt;
     this.updateDelayedEvents(dt);
+    this.resolvePendingBasicAttacks(dt);
     this.updatePlayer(dt);
     this.updateBot(dt);
     this.updateChests(dt);
@@ -2739,6 +2945,16 @@ export class GameEngine {
           }
         }
       }
+    } else if (fm.kind === 'assassinDash') {
+      if (Math.random() < 0.78) {
+        this.afterImages.push({
+          x: p.x,
+          y: p.y,
+          facingAngle: p.facingAngle,
+          alpha: 0.52,
+          tint: p.heroId === 'sasuke' ? '#a855f7' : p.heroId === 'kakashi' ? '#38bdf8' : '#f97316',
+        });
+      }
     }
 
     fm.remaining -= dt;
@@ -3474,798 +3690,6 @@ export class GameEngine {
       elapsed: 0,
     });
     this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.28 : 0.42, p);
-  }
-
-  private performActorBasicAttack(
-    p: Player,
-    angle: number,
-    aimTargetX?: number,
-    aimTargetY?: number
-  ): void {
-    const power = getPlayerPower(p);
-    const fromPlayer = !p.isBot;
-    const owner = this.getActorOwnerKey(p);
-
-    if (p.heroId === 'naruto') {
-      const cat = getTankCatalog('naruto')!;
-      const nineTails = p.narutoNineTailsTimer > 0;
-      const isEnhanced = p.narutoShots > 0 && p.narutoQBuffTimer > 0;
-      if (isEnhanced) {
-        p.narutoShots = Math.max(0, p.narutoShots - 1);
-        if (p.narutoShots === 0) p.narutoQBuffTimer = 0;
-      }
-      p.attackTimer = 0.22;
-      p.attackCooldown = getHeroBasicAttackCooldown('naruto', nineTails);
-      p.facingAngle = angle;
-      this.triggerTankSpriteAttack(p);
-
-      if (isEnhanced) {
-        const sb = cat.skillBullets.q!;
-        const speed = 820;
-        const launchX = p.x + Math.cos(angle) * 20;
-        const launchY = p.y + Math.sin(angle) * 20;
-        this.projectiles.push({
-          id: this.nextId++,
-          x: launchX,
-          y: launchY,
-          startX: p.x,
-          startY: p.y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          speed,
-          radius: 20,
-          damage: computeNarutoEnhancedShotDamage(power, 0, nineTails, false),
-          powerSnapshot: power,
-          fromPlayer,
-          life: 480 / speed,
-          maxLife: 480 / speed,
-          color: '#fb923c',
-          coreColor: '#fef08a',
-          pierce: true,
-          hitIds: new Set(),
-          throughWalls: true,
-          isNarutoEnhanced: true,
-          isSpherical: true,
-          tankId: '10000044',
-          bulletUrl: sb.url,
-          bulletCols: sb.frameCount,
-          bulletFrameWidth: sb.frameWidth,
-          bulletFrameHeight: sb.frameHeight,
-          bulletFps: sb.fps,
-          bulletRenderWidth: Math.round(sb.renderWidth * 1.65),
-          bulletRenderHeight: Math.round(sb.renderHeight * 1.75),
-          impactAnim: 'yingfenshenjiansu',
-          impactAnimScale: 1.32,
-          elapsed: 0,
-        });
-        this.spawnBurst(launchX, launchY, 10, '#fb923c', 45, 165, 3.2, true);
-        this.spawnBurst(launchX, launchY, 6, '#fef08a', 35, 130, 2.4, true);
-        this.playSpatialClip(cat.sounds.q, p.isBot ? 0.32 : 0.48, p);
-      } else {
-        // Naruto basic attack: 3-hit melee combo using native Naruto skill VFX (no projectile)
-        p.comboStep = (p.comboStep % 3) + 1;
-        p.comboResetTimer = 1.15;
-        const spec = getNarutoBasicComboSpec(p.comboStep);
-        const isFinisher = spec.step === 3;
-        p.attackTimer = 0.24;
-        p.vx += Math.cos(angle) * spec.lunge;
-        p.vy += Math.sin(angle) * spec.lunge;
-        p.squashX = isFinisher ? 1.22 : 1.15;
-        p.squashY = isFinisher ? 0.82 : 0.87;
-
-        const vfxX = p.x + Math.cos(angle) * spec.forwardOffset;
-        const vfxY = p.y + Math.sin(angle) * spec.forwardOffset;
-        this.spawnSpriteEffect(
-          spec.animation,
-          vfxX,
-          vfxY,
-          angle,
-          spec.scale,
-          false,
-          false,
-          '10000044',
-          undefined,
-          owner,
-          spec.playbackRate,
-          undefined,
-          spec.isSpherical
-        );
-        this.spawnBurst(
-          p.x + Math.cos(angle) * 28,
-          p.y + Math.sin(angle) * 28,
-          isFinisher ? 14 : 8,
-          '#fb923c',
-          45,
-          isFinisher ? 210 : 150,
-          isFinisher ? 3.4 : 2.6,
-          true
-        );
-
-        const nineTailsMult = nineTails ? 1.5 : 1;
-        const narutoLifesteal = nineTails ? 0.5 : 0;
-        let anyHit = false;
-
-        const computeHitDamageAndMark = (
-          target: {
-            x: number;
-            y: number;
-            maxHp: number;
-            narutoEMarkTimer: number;
-            narutoCloneStacks: number;
-            narutoCloneMarkTimer: number;
-            slowTimer: number;
-            slowPct: number;
-          },
-          manaTarget?: { mana: number }
-        ): number => {
-          const vortexMult = target.narutoEMarkTimer > 0 ? 1.5 : 1;
-          let actualDmg = Math.max(
-            1,
-            Math.round(power * spec.damageMultiplier * nineTailsMult * vortexMult)
-          );
-          applyNarutoBasicHitPassive(p, manaTarget);
-          const cloneRes = applyNarutoCloneStack(target);
-          if (cloneRes.triggered) {
-            actualDmg += cloneRes.trueDamage;
-            this.spawnSpriteEffect('yingfenshenjiansu', target.x, target.y, 0, 1.05, false, false, '10000044');
-            this.spawnSpriteEffect('slow01', target.x, target.y, 0, 0.88, false, false, '10000044');
-            this.spawnBurst(target.x, target.y, 14, '#fb923c', 55, 210, 3.4, true);
-            this.spawnFloatingText(target.x, target.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
-          }
-          return actualDmg;
-        };
-
-        if (this.mode === 'pvp') {
-          const opp = this.getOpponentFighter(p);
-          if (opp && isTargetInMeleeArc(p.x, p.y, angle, opp.x, opp.y, opp.radius, spec.reach, spec.arc)) {
-            anyHit = true;
-            const dmg = computeHitDamageAndMark(opp, opp);
-            this.damageFighter(opp, p, dmg, p.x, p.y, {
-              knockback: spec.knockback,
-              isCrit: isFinisher,
-              lifesteal: narutoLifesteal > 0 ? narutoLifesteal : undefined,
-              suppressHitVfx: true,
-            });
-          }
-        } else if (!p.isBot) {
-          for (const en of this.enemies) {
-            if (en.aiState === 'ko') continue;
-            if (isTargetInMeleeArc(p.x, p.y, angle, en.x, en.y, en.radius, spec.reach, spec.arc)) {
-              anyHit = true;
-              const dmg = computeHitDamageAndMark(en);
-              this.damageEnemy(en, dmg, angle, spec.knockback, isFinisher, false, {
-                lifesteal: narutoLifesteal > 0 ? narutoLifesteal : undefined,
-                suppressHitVfx: true,
-              });
-            }
-          }
-        }
-
-        if (anyHit) {
-          this.hitstopTimer = Math.max(this.hitstopTimer, isFinisher ? 0.048 : 0.026);
-          this.shakeTrauma = Math.min(1, this.shakeTrauma + (isFinisher ? 0.34 : 0.16));
-          this.sfx.playHit(
-            isFinisher,
-            this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE)
-          );
-        }
-        this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.32 : 0.5, p);
-      }
-      return;
-    }
-
-    if (p.heroId === 'kakashi') {
-      this.breakKakashiStealth(p);
-      const cat = getTankCatalog('kakashi')!;
-      p.facingAngle = angle;
-      const effectivePower = getKakashiEffectivePower(p);
-      const attackSpeedMultiplier = p.speedBoostTimer > 0 ? 1.55 : 1;
-
-      if (p.kakashiEmpowerTimer > 0) {
-        p.kakashiEmpowerTimer = 0;
-        this.spriteEffects = this.spriteEffects.filter(
-          (fx) => !(fx.attachTag === 'kakashiEmpower' && fx.attachOwner === owner)
-        );
-        const startX = p.x;
-        const startY = p.y;
-        const rawAimX = aimTargetX ?? startX + Math.cos(angle) * 300;
-        const rawAimY = aimTargetY ?? startY + Math.sin(angle) * 300;
-        const aimD = Math.hypot(rawAimX - startX, rawAimY - startY);
-        const clampedX = aimD > 4 ? rawAimX : startX + Math.cos(angle) * 300;
-        const clampedY = aimD > 4 ? rawAimY : startY + Math.sin(angle) * 300;
-        const dest = this.computeWorldBlinkDest(startX, startY, clampedX, clampedY, 300, p.radius);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 4;
-          this.afterImages.push({
-            x: lerp(startX, dest.x, t),
-            y: lerp(startY, dest.y, t),
-            facingAngle: angle,
-            alpha: 0.65,
-            tint: '#38bdf8',
-          });
-        }
-        this.spawnBurst(startX, startY, 12, '#38bdf8', 50, 180, 3.0, true);
-        p.x = dest.x;
-        p.y = dest.y;
-        p.kakashiVanishTimer = 0.28;
-        p.iframeTimer = Math.max(p.iframeTimer, 0.28);
-        p.attackTimer = 0.28;
-        p.attackCooldown = getHeroBasicAttackCooldown('kakashi') / attackSpeedMultiplier;
-        this.triggerTankSpriteAttack(p);
-        this.spawnSpriteEffect('fxstart_xielunyan', dest.x, dest.y, 0, 0.82, false, false, '10000055', undefined, owner, 1.15, undefined, true);
-        this.spawnSpriteEffect('si_fuzhirenzhe_r01', dest.x, dest.y, angle, 0.78, false, false, '10000055', undefined, owner, 1, undefined, true);
-        this.spawnBurst(dest.x, dest.y, 16, '#38bdf8', 65, 220, 3.4, true);
-
-        this.delayedEvents.push({
-          id: this.nextId++,
-          remaining: 0.16,
-          kind: 'kakashiThunder',
-          owner,
-          dirX: dest.x,
-          dirY: dest.y,
-          power: effectivePower,
-        });
-        this.spawnFloatingText(dest.x, dest.y - 34, 'LÔI ĐỘN THUẬT!', '#38bdf8', 1.08);
-        this.playSpatialClip(cat.sounds.basicImpact, p.isBot ? 0.42 : 0.68, p);
-        return;
-      }
-
-      const spec = getKakashiBasicComboSpec(p.comboStep);
-      p.comboStep = (p.comboStep % 3) + 1;
-      p.comboResetTimer = 1.15;
-      const isFinisher = spec.step === 3;
-      p.attackTimer = isFinisher ? 0.26 : 0.2;
-      p.attackCooldown = (getHeroBasicAttackCooldown('kakashi') * (isFinisher ? 1.08 : 0.94)) / attackSpeedMultiplier;
-      this.triggerTankSpriteAttack(p);
-      p.vx += Math.cos(angle) * spec.lunge;
-      p.vy += Math.sin(angle) * spec.lunge;
-      p.squashX = isFinisher ? 1.22 : 1.15;
-      p.squashY = isFinisher ? 0.82 : 0.87;
-
-      const vfxX = p.x + Math.cos(angle) * spec.forwardOffset;
-      const vfxY = p.y + Math.sin(angle) * spec.forwardOffset;
-      this.spawnSpriteEffect(
-        spec.animation,
-        vfxX,
-        vfxY,
-        angle,
-        spec.scale,
-        false,
-        false,
-        '10000055',
-        undefined,
-        owner,
-        spec.playbackRate,
-        undefined,
-        true
-      );
-      this.spawnBurst(
-        p.x + Math.cos(angle) * 28,
-        p.y + Math.sin(angle) * 28,
-        isFinisher ? 14 : 8,
-        isFinisher ? '#38bdf8' : '#7dd3fc',
-        45,
-        isFinisher ? 210 : 150,
-        isFinisher ? 3.4 : 2.6,
-        true
-      );
-
-      const dmg = Math.max(1, Math.round(effectivePower * spec.damageMultiplier));
-      let anyHit = false;
-      if (this.mode === 'pvp') {
-        const opp = this.getOpponentFighter(p);
-        if (opp && isTargetInMeleeArc(p.x, p.y, angle, opp.x, opp.y, opp.radius, spec.reach, spec.arc)) {
-          anyHit = true;
-          this.damageFighter(opp, p, dmg, p.x, p.y, {
-            knockback: spec.knockback,
-            isCrit: isFinisher,
-            suppressHitVfx: true,
-          });
-        }
-      } else if (!p.isBot) {
-        for (const en of this.enemies) {
-          if (en.aiState === 'ko') continue;
-          if (isTargetInMeleeArc(p.x, p.y, angle, en.x, en.y, en.radius, spec.reach, spec.arc)) {
-            anyHit = true;
-            this.damageEnemy(en, dmg, angle, spec.knockback, isFinisher, false, {
-              suppressHitVfx: true,
-            });
-          }
-        }
-      }
-
-      if (anyHit) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, isFinisher ? 0.048 : 0.025);
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + (isFinisher ? 0.34 : 0.16));
-        this.sfx.playHit(
-          isFinisher,
-          this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE)
-        );
-      }
-      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.34 : 0.54, p);
-      return;
-    }
-
-    this.triggerTankSpriteAttack(p);
-    p.attackTimer = 0.12;
-
-    p.facingAngle = angle;
-
-    if (p.heroId === 'zoro') {
-      p.comboStep = (p.comboStep % 3) + 1;
-      p.comboResetTimer = 1.15;
-      const isScatter = p.scatterShots > 0;
-      if (isScatter) p.scatterShots = Math.max(0, p.scatterShots - 1);
-
-      const isFinisher = p.comboStep === 3;
-      p.attackTimer = 0.24;
-      const attackSpeedMultiplier = p.speedBoostTimer > 0 ? 1.6 : 1;
-      p.attackCooldown = getHeroBasicAttackCooldown('zoro') / attackSpeedMultiplier;
-      const lunge = isFinisher || isScatter ? 175 : 150;
-      p.vx += Math.cos(angle) * lunge;
-      p.vy += Math.sin(angle) * lunge;
-      p.squashX = isFinisher ? 1.22 : 1.16;
-      p.squashY = isFinisher ? 0.82 : 0.86;
-
-      const cat = getTankCatalog('zoro')!;
-
-      const reach = isScatter ? 124 : 92;
-      const arc = isScatter ? Math.PI * 1.28 : Math.PI * 0.92;
-      const dmg = Math.round(power * (isScatter ? 1.45 : isFinisher ? 1.35 : 1.12));
-      const knockback = isScatter ? 200 : isFinisher ? 180 : 120;
-      const comboVfx = ZORO_BASIC_COMBO_VFX[p.comboStep - 1] ?? ZORO_BASIC_COMBO_VFX[0];
-      const vfxDist = comboVfx.forwardOffset * (isScatter ? 1.15 : 1);
-      const vfxScale = comboVfx.scale * (isScatter ? 1.18 : 1);
-
-      this.spawnSpriteEffect(
-        comboVfx.animation,
-        p.x + Math.cos(angle) * vfxDist,
-        p.y + Math.sin(angle) * vfxDist,
-        angle,
-        vfxScale,
-        false,
-        false,
-        '10000077',
-        undefined,
-        this.getActorOwnerKey(p),
-        1,
-        undefined,
-        false
-      );
-
-      let anyHit = false;
-      if (this.mode === 'pvp') {
-        const opp = this.getOpponentFighter(p);
-        if (opp && isTargetInMeleeArc(p.x, p.y, angle, opp.x, opp.y, opp.radius, reach, arc)) {
-          anyHit = true;
-          if (opp.oniMarkTimer > 0) {
-            const heal = triggerZoroOniMarkHit(p);
-            opp.oniMarkTimer = 3.0;
-            this.spawnSpriteEffect(
-              'skill_suolong01',
-              opp.x,
-              opp.y,
-              angle,
-              0.78,
-              false,
-              false,
-              '10000077',
-              undefined,
-              this.getActorOwnerKey(p),
-              1,
-              undefined,
-              false
-            );
-            this.playSpatialClip(cat.sounds.basicImpact, 0.55, opp);
-            this.spawnFloatingText(p.x, p.y - 30, `+${heal} HP`, '#4ade80', 0.95);
-          }
-          this.damageFighter(opp, p, dmg, p.x, p.y, {
-            knockback,
-            isCrit: isScatter || isFinisher,
-            suppressHitVfx: true,
-          });
-        }
-      } else if (!p.isBot) {
-        for (const en of this.enemies) {
-          if (en.aiState === 'ko') continue;
-          if (isTargetInMeleeArc(p.x, p.y, angle, en.x, en.y, en.radius, reach, arc)) {
-            anyHit = true;
-            if (en.oniMarkTimer > 0) {
-              const heal = triggerZoroOniMarkHit(p);
-              en.oniMarkTimer = 3.0;
-              this.spawnSpriteEffect(
-                'skill_suolong01',
-                en.x,
-                en.y,
-                angle,
-                0.78,
-                false,
-                false,
-                '10000077',
-                undefined,
-                this.getActorOwnerKey(p),
-                1,
-                undefined,
-                false
-              );
-              this.playSpatialClip(cat.sounds.basicImpact, 0.55, en);
-              this.spawnFloatingText(p.x, p.y - 30, `+${heal} HP`, '#4ade80', 0.95);
-            }
-            this.damageEnemy(en, dmg, angle, knockback, isScatter || isFinisher, false, { suppressHitVfx: true });
-          }
-        }
-      }
-
-      if (anyHit) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, isScatter || isFinisher ? 0.05 : 0.028);
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + (isScatter || isFinisher ? 0.38 : 0.2));
-        this.sfx.playHit(
-          isScatter || isFinisher,
-          this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE)
-        );
-      }
-      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.32 : 0.5, p);
-      this.playActorVoice(p, 'attack', {
-        priority: 1,
-        cooldownMs: p.comboStep === 3 ? 1400 : 2600,
-      });
-      return;
-    }
-
-    if (p.heroId === 'apocalypse') {
-      p.attackCooldown = getHeroBasicAttackCooldown('apocalypse', p.apocAspdBoostTimer > 0);
-      let burst = false;
-      if (p.apocCastBurstCount > 0) {
-        p.apocCastBurstCount -= 1;
-        burst = true;
-      } else if (p.apocBurstReady) {
-        p.apocBurstReady = false;
-        burst = true;
-      }
-      this.fireApocBasicBullet(p, angle, power);
-      if (burst) {
-        const dirX = Math.cos(angle);
-        const dirY = Math.sin(angle);
-        this.delayedEvents.push(
-          { id: this.nextId++, remaining: 0.1, owner, kind: 'apocBurstShot', dirX, dirY, power },
-          { id: this.nextId++, remaining: 0.2, owner, kind: 'apocBurstShot', dirX, dirY, power }
-        );
-      }
-      return;
-    }
-
-    if (p.heroId === 'chopper') {
-      p.attackCooldown = getHeroBasicAttackCooldown('chopper');
-      const cat = getTankCatalog('chopper')!;
-      const bb = cat.basicBullet;
-      this.projectiles.push({
-        id: this.nextId++,
-        x: p.x + Math.cos(angle) * 18,
-        y: p.y + Math.sin(angle) * 18,
-        startX: p.x,
-        startY: p.y,
-        vx: Math.cos(angle) * 700,
-        vy: Math.sin(angle) * 700,
-        speed: 700,
-        radius: 10,
-        damage: Math.round(power * 1.15),
-        fromPlayer,
-        life: 480 / 700,
-        maxLife: 480 / 700,
-        color: '#8bcf76',
-        coreColor: '#ffffff',
-        tankId: '10000029',
-        bulletUrl: bb.url,
-        bulletCols: bb.frameCount,
-        bulletFrameWidth: bb.frameWidth,
-        bulletFrameHeight: bb.frameHeight,
-        bulletFps: bb.fps,
-        bulletRenderWidth: bb.renderWidth * 0.85,
-        bulletRenderHeight: bb.renderHeight * 0.85,
-        impactAnim: 'normal_bullet_blow02',
-        impactAnimScale: 0.44,
-        elapsed: 0,
-      });
-      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.3 : 0.45, p);
-      this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
-      return;
-    }
-
-    if (p.heroId === 'panda') {
-      p.comboStep = (p.comboStep % 3) + 1;
-      p.comboResetTimer = 1.15;
-      p.attackTimer = 0.24;
-      p.attackCooldown = getHeroBasicAttackCooldown('panda');
-      p.vx += Math.cos(angle) * 150;
-      p.vy += Math.sin(angle) * 150;
-      p.squashX = 1.18;
-      p.squashY = 0.85;
-
-      const cat = getTankCatalog('panda')!;
-      const isFinisher = p.comboStep === 3;
-      const reach = isFinisher ? 100 : 88;
-      const arc = isFinisher ? Math.PI * 1.05 : Math.PI * 0.9;
-      const dmg = Math.round(power * (isFinisher ? 1.45 : 1.18));
-      const knockback = isFinisher ? 220 : 140;
-
-      this.spawnSpriteEffect(
-        'skill_xiongmao01',
-        p.x + Math.cos(angle) * 44,
-        p.y + Math.sin(angle) * 44,
-        angle,
-        isFinisher ? 0.56 : 0.46,
-        false,
-        false,
-        '10000003'
-      );
-      this.slashes.push({
-        x: p.x,
-        y: p.y,
-        angle,
-        arc,
-        radius: reach,
-        comboStep: p.comboStep,
-        life: 0.15,
-        maxLife: 0.15,
-        swordLevel: p.swordLevel,
-        color: '#f59e0b',
-      });
-
-      let anyHit = false;
-      if (this.mode === 'pvp') {
-        const opp = this.getOpponentFighter(p);
-        if (opp && isTargetInMeleeArc(p.x, p.y, angle, opp.x, opp.y, opp.radius, reach, arc)) {
-          anyHit = true;
-          const heal = Math.max(2, Math.round(p.maxHp * 0.015));
-          p.hp = Math.min(p.maxHp, p.hp + heal);
-          this.spawnSpriteEffect('normal_bullet_blow', opp.x, opp.y, angle, 0.72, false, false, '10000003');
-          this.damageFighter(opp, p, dmg, p.x, p.y, { knockback, isCrit: isFinisher });
-        }
-      } else if (!p.isBot) {
-        for (const en of this.enemies) {
-          if (en.aiState === 'ko') continue;
-          if (isTargetInMeleeArc(p.x, p.y, angle, en.x, en.y, en.radius, reach, arc)) {
-            anyHit = true;
-            const heal = Math.max(2, Math.round(p.maxHp * 0.015));
-            p.hp = Math.min(p.maxHp, p.hp + heal);
-            this.spawnSpriteEffect('normal_bullet_blow', en.x, en.y, angle, 0.72, false, false, '10000003');
-            this.damageEnemy(en, dmg, angle, knockback, isFinisher, false);
-          }
-        }
-      }
-
-      if (anyHit) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, isFinisher ? 0.045 : 0.025);
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + (isFinisher ? 0.36 : 0.2));
-        this.sfx.playHit(isFinisher, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
-      }
-      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.32 : 0.5, p);
-      return;
-    }
-
-    if (p.heroId === 'doraemon') {
-      p.attackCooldown = getHeroBasicAttackCooldown('doraemon');
-      p.attackTimer = 0.24;
-      const cat = getTankCatalog('doraemon')!;
-      const bb = cat.basicBullet;
-      const muzzleX = p.x + Math.cos(angle) * 22;
-      const muzzleY = p.y + Math.sin(angle) * 22;
-      this.projectiles.push({
-        id: this.nextId++,
-        x: muzzleX,
-        y: muzzleY,
-        startX: p.x,
-        startY: p.y,
-        vx: Math.cos(angle) * 740,
-        vy: Math.sin(angle) * 740,
-        speed: 740,
-        radius: 10,
-        damage: Math.round(power * 1.15),
-        fromPlayer,
-        life: 480 / 740,
-        maxLife: 480 / 740,
-        color: '#38bdf8',
-        coreColor: '#ffffff',
-        tankId: '10000080',
-        bulletUrl: bb.url,
-        bulletCols: bb.frameCount,
-        bulletFrameWidth: bb.frameWidth,
-        bulletFrameHeight: bb.frameHeight,
-        bulletFps: bb.fps,
-        bulletRenderWidth: bb.renderWidth * 1.15,
-        bulletRenderHeight: bb.renderHeight * 1.15,
-        impactAnim: 'normal_bullet_blow02',
-        impactAnimScale: 0.72,
-        elapsed: 0,
-      });
-      this.spawnBurst(muzzleX, muzzleY, 6, '#38bdf8', 35, 130, 2.4, true);
-      this.sfx.playDoraemonBasic((p.isBot ? 0.55 : 0.85) * this.getActorSkillAudioScale(p));
-      return;
-    }
-
-    if (p.heroId === 'luffy') {
-      p.attackCooldown = getHeroBasicAttackCooldown('luffy');
-      p.attackTimer = 0.24;
-      const cat = getTankCatalog('luffy')!;
-      const bb = cat.basicBullet;
-      const muzzleX = p.x + Math.cos(angle) * 20;
-      const muzzleY = p.y + Math.sin(angle) * 20;
-      this.projectiles.push({
-        id: this.nextId++,
-        x: muzzleX,
-        y: muzzleY,
-        startX: p.x,
-        startY: p.y,
-        vx: Math.cos(angle) * 780,
-        vy: Math.sin(angle) * 780,
-        speed: 780,
-        radius: 12,
-        damage: Math.round(power * 1.15),
-        fromPlayer,
-        life: 440 / 780,
-        maxLife: 440 / 780,
-        color: '#ef4444',
-        coreColor: '#fef08a',
-        tankId: '10000046',
-        bulletUrl: bb.url,
-        bulletCols: bb.frameCount,
-        bulletFrameWidth: bb.frameWidth,
-        bulletFrameHeight: bb.frameHeight,
-        bulletFps: bb.fps,
-        isSpherical: true,
-        bulletRenderWidth: 64,
-        bulletRenderHeight: 82,
-        impactAnim: 'normal_bullet_blow',
-        impactAnimScale: 0.88,
-        elapsed: 0,
-      });
-      this.spawnBurst(muzzleX, muzzleY, 7, '#f97316', 40, 145, 2.5, true);
-      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.34 : 0.52, p);
-      this.sfx.playLuffyPunch((p.isBot ? 0.5 : 0.82) * this.getActorSkillAudioScale(p));
-      return;
-    }
-
-    if (p.heroId === 'sasuke') {
-      // Sasuke basic attack: 3-hit Kusanagi & Chidori melee combo using native Sasuke atlases
-      this.handleSasukeOffensiveAction(p);
-      p.facingAngle = angle;
-      p.comboStep = (p.comboStep % 3) + 1;
-      p.comboResetTimer = 1.15;
-      const spec = getSasukeBasicComboSpec(p.comboStep);
-      const isFinisher = spec.step === 3;
-      const susanoo = p.sasukeSusanooTimer > 0;
-      const attackSpeedMultiplier = p.speedBoostTimer > 0 ? 1.5 : 1;
-      p.attackTimer = isFinisher ? 0.26 : 0.21;
-      p.attackCooldown =
-        (getHeroBasicAttackCooldown('sasuke') * (isFinisher ? 1.06 : 0.92)) / attackSpeedMultiplier;
-      this.triggerTankSpriteAttack(p);
-      p.vx += Math.cos(angle) * spec.lunge;
-      p.vy += Math.sin(angle) * spec.lunge;
-      p.squashX = isFinisher ? 1.22 : 1.15;
-      p.squashY = isFinisher ? 0.82 : 0.87;
-
-      const vfxX = p.x + Math.cos(angle) * spec.forwardOffset;
-      const vfxY = p.y + Math.sin(angle) * spec.forwardOffset;
-      this.spawnSpriteEffect(
-        spec.animation,
-        vfxX,
-        vfxY,
-        angle,
-        spec.scale * (susanoo ? 1.12 : 1),
-        false,
-        false,
-        '10000093',
-        undefined,
-        owner,
-        spec.playbackRate,
-        undefined,
-        spec.isSpherical
-      );
-      if (susanoo && isFinisher) {
-        this.spawnSpriteEffect(
-          'skill_zuozhu05',
-          vfxX,
-          vfxY,
-          angle,
-          0.9,
-          false,
-          false,
-          '10000093',
-          undefined,
-          owner,
-          1.35
-        );
-      }
-      this.spawnBurst(
-        p.x + Math.cos(angle) * 28,
-        p.y + Math.sin(angle) * 28,
-        isFinisher ? 14 : 8,
-        susanoo ? '#a855f7' : '#38bdf8',
-        45,
-        isFinisher ? 210 : 155,
-        isFinisher ? 3.4 : 2.6,
-        true
-      );
-
-      const effReach = spec.reach + (susanoo ? 20 : 0);
-      const dmg = Math.max(1, Math.round(power * spec.damageMultiplier * (susanoo ? 1.2 : 1)));
-      let anyHit = false;
-
-      if (this.mode === 'pvp') {
-        const opp = this.getOpponentFighter(p);
-        if (opp && isTargetInMeleeArc(p.x, p.y, angle, opp.x, opp.y, opp.radius, effReach, spec.arc)) {
-          anyHit = true;
-          this.damageFighter(opp, p, dmg, p.x, p.y, {
-            knockback: spec.knockback,
-            isCrit: isFinisher,
-            appliesAmaterasu: susanoo,
-            amaterasuForm: susanoo,
-            suppressHitVfx: true,
-          });
-        }
-      } else if (!p.isBot) {
-        for (const en of this.enemies) {
-          if (en.aiState === 'ko') continue;
-          if (isTargetInMeleeArc(p.x, p.y, angle, en.x, en.y, en.radius, effReach, spec.arc)) {
-            anyHit = true;
-            this.damageEnemy(en, dmg, angle, spec.knockback, isFinisher, false, {
-              appliesAmaterasu: susanoo,
-              amaterasuForm: susanoo,
-              amaterasuPower: power,
-              suppressHitVfx: true,
-            });
-          }
-        }
-      }
-
-      if (anyHit) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, isFinisher ? 0.048 : 0.025);
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + (isFinisher ? 0.34 : 0.16));
-        this.sfx.playHit(
-          isFinisher,
-          this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE)
-        );
-      }
-      this.sfx.playSasukeChidori((p.isBot ? 0.34 : 0.56) * this.getActorSkillAudioScale(p));
-      return;
-    }
-
-    // Thor basic
-    p.attackCooldown = getHeroBasicAttackCooldown('thor');
-    const cat = getTankCatalog('thor')!;
-    const bb = cat.basicBullet;
-    const muzzleX = p.x + Math.cos(angle) * 20;
-    const muzzleY = p.y + Math.sin(angle) * 20;
-    this.spawnThorElectricBurst(muzzleX, muzzleY, 'light');
-    this.projectiles.push({
-      id: this.nextId++,
-      x: muzzleX,
-      y: muzzleY,
-      startX: p.x,
-      startY: p.y,
-      vx: Math.cos(angle) * 720,
-      vy: Math.sin(angle) * 720,
-      speed: 720,
-      radius: 10,
-      damage: Math.round(power * 1.05),
-      fromPlayer,
-      life: 480 / 720,
-      maxLife: 480 / 720,
-      color: '#60a5fa',
-      coreColor: '#ffffff',
-      tankId: '10000039',
-      bulletUrl: bb.url,
-      bulletCols: bb.frameCount,
-      bulletFrameWidth: bb.frameWidth,
-      bulletFrameHeight: bb.frameHeight,
-      bulletFps: bb.fps,
-      bulletRenderWidth: bb.renderWidth * 1.25,
-      bulletRenderHeight: bb.renderHeight * 1.25,
-      impactAnim: 'normal_bullet_blow02',
-      impactAnimScale: 0.72,
-      elapsed: 0,
-    });
-    this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.3 : 0.45, p);
   }
 
   private tryActorCastQ(p: Player, aimX: number, aimY: number): boolean {
@@ -5919,35 +5343,36 @@ export class GameEngine {
       this.mouseWorldY = camTop + this.mouseScreenY;
     }
 
-    let ix = 0;
-    let iy = 0;
+    let kbX = 0;
+    let kbY = 0;
     if (!this.inputPaused) {
-      if (this.keysHeld.has(this.keyBindings.moveUp)) iy -= 1;
-      if (this.keysHeld.has(this.keyBindings.moveDown)) iy += 1;
-      if (this.keysHeld.has(this.keyBindings.moveLeft)) ix -= 1;
-      if (this.keysHeld.has(this.keyBindings.moveRight)) ix += 1;
+      if (this.keysHeld.has(this.keyBindings.moveUp)) kbY -= 1;
+      if (this.keysHeld.has(this.keyBindings.moveDown)) kbY += 1;
+      if (this.keysHeld.has(this.keyBindings.moveLeft)) kbX -= 1;
+      if (this.keysHeld.has(this.keyBindings.moveRight)) kbX += 1;
     }
 
-    if (this.externalCamYaw !== 0 && (ix !== 0 || iy !== 0)) {
-      const cos = Math.cos(this.externalCamYaw);
-      const sin = Math.sin(this.externalCamYaw);
-      const rx = ix * cos - iy * sin;
-      const ry = ix * sin + iy * cos;
-      ix = rx;
-      iy = ry;
-    }
+    const joyX = this.inputPaused ? 0 : this.mobileMoveX;
+    const joyY = this.inputPaused ? 0 : this.mobileMoveY;
+    const combinedMove = combineMovementInputs(kbX, kbY, joyX, joyY, this.externalCamYaw);
+    const ix = combinedMove.x;
+    const iy = combinedMove.y;
 
     const p = this.player;
+    const basicStats = resolveHeroBasicAttackStats(p.heroId);
     const basicPressed =
       !this.inputPaused &&
-      (this.justPressed.has('MouseLeft') || this.justPressed.has(this.keyBindings.basicAttack));
+      (this.justPressed.has('Space') || this.justPressed.has(this.keyBindings.basicAttack));
     const basicHeld =
       !this.inputPaused &&
-      (this.basicAttackMouseHeld || this.keysHeld.has(this.keyBindings.basicAttack));
+      (this.keysHeld.has('Space') ||
+        this.keysHeld.has(this.keyBindings.basicAttack) ||
+        this.mobileBasicAttackHeld);
+
     if (basicPressed) {
       p.attackBuffered = true;
       p.attackBufferTimer = 0.14;
-      this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+      this.playerBasicAttackDisplayRange = basicStats.rangeWorld;
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
     } else {
       if (p.attackBufferTimer > 0) {
@@ -5955,7 +5380,7 @@ export class GameEngine {
         if (p.attackBufferTimer <= 0) p.attackBuffered = false;
       }
       if (basicHeld) {
-        this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+        this.playerBasicAttackDisplayRange = basicStats.rangeWorld;
         this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
       } else if (this.basicAttackRingTimer > 0) {
         this.basicAttackRingTimer = Math.max(0, this.basicAttackRingTimer - dt);
@@ -5964,8 +5389,10 @@ export class GameEngine {
 
     // Skill Q/E/R casting is driven by hold-aim-release (keyboard & mobile joystick);
     // right-click cancels aiming when active and no longer fires mouse-aimed skills.
-    const wantsHeal = !this.inputPaused && this.justPressed.has(this.keyBindings.spellHeal);
-    const wantsFlash = !this.inputPaused && this.justPressed.has(this.keyBindings.spellFlash);
+    const wantsHeal = !this.inputPaused && (this.justPressed.has(this.keyBindings.spellHeal) || this.hudWantsHeal);
+    const wantsFlash = !this.inputPaused && (this.justPressed.has(this.keyBindings.spellFlash) || this.hudWantsFlash);
+    this.hudWantsHeal = false;
+    this.hudWantsFlash = false;
 
     const flashAngle = ix !== 0 || iy !== 0 ? Math.atan2(iy, ix) : p.facingAngle;
     const flashAimX = p.x + Math.cos(flashAngle) * FLASH_SPELL_RANGE;
@@ -5978,7 +5405,7 @@ export class GameEngine {
       aimY: flashAimY,
       wantsHeal,
       wantsFlash,
-      wantsBasic: false,
+      wantsBasic: basicPressed || basicHeld,
       wantsQ: false,
       wantsE: false,
       wantsR: false,
@@ -6144,7 +5571,7 @@ export class GameEngine {
     let ix = isRooted ? 0 : input.moveX;
     let iy = isRooted ? 0 : input.moveY;
     const inputLen = Math.hypot(ix, iy);
-    if (inputLen > 0) {
+    if (inputLen > 1) {
       ix /= inputLen;
       iy /= inputLen;
     }
@@ -6194,33 +5621,13 @@ export class GameEngine {
       }
     }
 
+    const ownerKey = this.getActorOwnerKey(p);
+    const hasPendingBasic = this.pendingBasicAttacks.some((b) => b.owner === ownerKey);
     if (p.luffyChannelTimer <= 0) {
       const attackRequested = p.attackBuffered || input.wantsBasic;
-      if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0) {
+      if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0 && !hasPendingBasic) {
         p.attackBuffered = false;
-        if (!p.isBot) {
-          // Smart-target nearest enemy within true basic attack range; otherwise attack along current facingAngle (never mouse)
-          const basicRange = resolveEffectiveBasicAttackRange(p);
-          this.playerBasicAttackDisplayRange = basicRange;
-          this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
-          const nearest = findNearestEnemyInRange(
-            p.x,
-            p.y,
-            basicRange,
-            this.collectTargetableEnemies()
-          );
-          if (nearest) {
-            const aimAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-            this.performActorBasicAttack(p, aimAngle, nearest.x, nearest.y);
-          } else {
-            const fallbackX = p.x + Math.cos(p.facingAngle) * basicRange;
-            const fallbackY = p.y + Math.sin(p.facingAngle) * basicRange;
-            this.performActorBasicAttack(p, p.facingAngle, fallbackX, fallbackY);
-          }
-        } else {
-          const aimAngle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
-          this.performActorBasicAttack(p, aimAngle, input.aimX, input.aimY);
-        }
+        this.startBasicAttack(p);
       }
 
       if (input.wantsQ) {
@@ -6237,63 +5644,399 @@ export class GameEngine {
     }
   }
 
-  private executeActorMeleeHit(p: Player, stats: ReturnType<typeof getComboStepStats>): void {
-    const { damage, isCrit } = computeMeleeDamage(p.baseDamage, p.swordLevel, stats.step);
-    let anyHit = false;
-    let hitX = p.x;
-    let hitY = p.y;
-
+  private collectBasicAttackCandidates(attacker: Player): BasicAttackTargetCandidate[] {
+    const candidates: BasicAttackTargetCandidate[] = [];
     if (this.mode === 'pvp') {
-      const opp = this.getOpponentFighter(p);
-      if (
-        opp &&
-        isTargetInMeleeArc(
-          p.x,
-          p.y,
-          p.facingAngle,
-          opp.x,
-          opp.y,
-          opp.radius,
-          stats.radius,
-          stats.arc
-        )
-      ) {
-        anyHit = true;
-        hitX = opp.x;
-        hitY = opp.y;
-        this.damageFighter(opp, p, damage, p.x, p.y, {
-          knockback: stats.knockback,
-          isCrit,
+      const opp = this.getOpponentFighter(attacker);
+      if (opp && opp.hp > 0 && opp.kakashiVanishTimer <= 0) {
+        const stealthed =
+          (opp.heroId === 'sasuke' && opp.sasukeStealthTimer > 0) ||
+          (opp.heroId === 'kakashi' && opp.kakashiStealthTimer > 0);
+        if (!stealthed) {
+          candidates.push({
+            id: opp.id,
+            x: opp.x,
+            y: opp.y,
+            radius: opp.radius,
+            hp: opp.hp,
+            isHero: true,
+            alive: true,
+          });
+        }
+      }
+      return candidates;
+    }
+
+    if (!attacker.isBot) {
+      for (const en of this.enemies) {
+        if (en.aiState === 'ko' || en.hp <= 0) continue;
+        candidates.push({
+          id: en.id,
+          x: en.x,
+          y: en.y,
+          radius: en.radius,
+          hp: en.hp,
+          isHero: false,
+          alive: true,
         });
       }
-    } else if (!p.isBot) {
-      for (const en of this.enemies) {
-        if (en.aiState === 'ko') continue;
-        if (
-          isTargetInMeleeArc(
-            p.x,
-            p.y,
-            p.facingAngle,
-            en.x,
-            en.y,
-            en.radius,
-            stats.radius,
-            stats.arc
-          )
-        ) {
-          anyHit = true;
-          hitX = en.x;
-          hitY = en.y;
-          this.damageEnemy(en, damage, p.facingAngle, stats.knockback, isCrit);
+    }
+    return candidates;
+  }
+
+  private startBasicAttack(p: Player): void {
+    const stats = resolveHeroBasicAttackStats(p.heroId);
+    const candidates = this.collectBasicAttackCandidates(p);
+    const selected = selectBasicAttackTarget(p.x, p.y, stats, candidates);
+    const aimAngle = selected ? selected.aimAngle : p.facingAngle;
+
+    p.facingAngle = aimAngle;
+    p.attackCooldown = stats.cooldownSec;
+    p.attackTimer = Math.max(0.22, stats.hitDelay + 0.1);
+    this.triggerTankSpriteAttack(p);
+    this.breakKakashiStealth(p);
+    if (p.heroId === 'sasuke') {
+      this.handleSasukeOffensiveAction(p);
+    }
+
+    // Assassin dashes strictly when target is in (range, range + dash]
+    if (
+      stats.archetype === 'assassin' &&
+      selected &&
+      shouldAssassinDash(selected.dist, stats.rangeWorld, stats.dashWorld) &&
+      p.rootTimer <= 0 &&
+      !p.forcedMotion
+    ) {
+      const dashDist = computeAssassinDashDistance(
+        selected.dist,
+        stats.rangeWorld,
+        stats.dashWorld
+      );
+      if (dashDist > 2) {
+        const dest = this.computeWorldSafeMoveDest(
+          p.x,
+          p.y,
+          Math.cos(aimAngle),
+          Math.sin(aimAngle),
+          dashDist,
+          p.radius
+        );
+        const safeDist = Math.hypot(dest.x - p.x, dest.y - p.y);
+        if (safeDist > 4) {
+          const dashDuration = Math.max(0.06, stats.hitDelay);
+          p.forcedMotion = {
+            vx: ((dest.x - p.x) / safeDist) * (safeDist / dashDuration),
+            vy: ((dest.y - p.y) / safeDist) * (safeDist / dashDuration),
+            remaining: dashDuration,
+            kind: 'assassinDash',
+            power: stats.damage,
+            hitIds: new Set(),
+          };
+          this.afterImages.push({
+            x: p.x,
+            y: p.y,
+            facingAngle: aimAngle,
+            alpha: 0.65,
+            tint: p.heroId === 'sasuke' ? '#a855f7' : p.heroId === 'kakashi' ? '#38bdf8' : '#f97316',
+          });
+          this.spawnBurst(p.x, p.y, 8, '#f97316', 45, 160, 2.6, true);
         }
       }
     }
 
-    if (anyHit) {
-      this.hitstopTimer = Math.max(this.hitstopTimer, stats.hitstop);
-      this.shakeTrauma = Math.min(1, this.shakeTrauma + (isCrit ? 0.5 : 0.28));
-      this.sfx.playHit(isCrit, this.getSpatialAudioScale(hitX, hitY, SKILL_AUDIO_AUDIBLE_DISTANCE));
+    if (stats.hitDelay <= 0.001) {
+      this.executeQueuedBasicAttack(p, aimAngle, stats);
+      return;
     }
+
+    this.pendingBasicAttacks.push({
+      id: this.nextId++,
+      owner: this.getActorOwnerKey(p),
+      remaining: stats.hitDelay,
+      heroId: p.heroId,
+      angle: aimAngle,
+      targetId: selected ? selected.candidate.id : null,
+      stats,
+    });
+  }
+
+  private resolvePendingBasicAttacks(dt: number): void {
+    if (this.pendingBasicAttacks.length === 0) return;
+    const keep: typeof this.pendingBasicAttacks = [];
+    for (const item of this.pendingBasicAttacks) {
+      item.remaining -= dt;
+      if (item.remaining <= 0) {
+        const actor = item.owner === 'bot' ? this.bot : this.player;
+        if (
+          actor &&
+          actor.hp > 0 &&
+          actor.stunTimer <= 0 &&
+          actor.windupTimer <= 0 &&
+          actor.heroId === item.heroId &&
+          !this.isUnitInKamuiStasis(actor.x, actor.y)
+        ) {
+          let resolvedAngle = item.angle;
+          if (item.targetId !== null) {
+            const candidates = this.collectBasicAttackCandidates(actor);
+            const target = candidates.find((c) => c.id === item.targetId);
+            if (target) {
+              resolvedAngle = Math.atan2(target.y - actor.y, target.x - actor.x);
+            }
+          }
+          actor.facingAngle = resolvedAngle;
+          this.executeQueuedBasicAttack(actor, resolvedAngle, item.stats);
+        }
+      } else {
+        keep.push(item);
+      }
+    }
+    this.pendingBasicAttacks = keep;
+  }
+
+  private executeQueuedBasicAttack(
+    p: Player,
+    angle: number,
+    stats: ResolvedBasicAttackStats
+  ): void {
+    const owner = this.getActorOwnerKey(p);
+    const cat = getTankCatalog(p.heroId);
+
+    if (stats.type === 'cone') {
+      p.comboStep = (p.comboStep % 3) + 1;
+      p.comboResetTimer = 1.15;
+      p.squashX = 1.16;
+      p.squashY = 0.86;
+
+      const coneRad = (stats.coneDeg * Math.PI) / 180;
+      const slashColor =
+        p.heroId === 'naruto'
+          ? '#fb923c'
+          : p.heroId === 'kakashi' || p.heroId === 'sasuke'
+            ? '#38bdf8'
+            : p.heroId === 'panda'
+              ? '#f59e0b'
+              : p.heroId === 'luffy'
+                ? '#ef4444'
+                : '#3bf0e4';
+
+      this.slashes.push({
+        x: p.x,
+        y: p.y,
+        angle,
+        arc: coneRad,
+        radius: stats.rangeWorld,
+        comboStep: p.comboStep,
+        life: 0.16,
+        maxLife: 0.16,
+        swordLevel: 1,
+        color: slashColor,
+      });
+
+      if (p.heroId === 'zoro') {
+        const comboVfx = ZORO_BASIC_COMBO_VFX[p.comboStep - 1] ?? ZORO_BASIC_COMBO_VFX[0];
+        this.spawnSpriteEffect(
+          comboVfx.animation,
+          p.x + Math.cos(angle) * Math.min(comboVfx.forwardOffset, stats.rangeWorld * 0.55),
+          p.y + Math.sin(angle) * Math.min(comboVfx.forwardOffset, stats.rangeWorld * 0.55),
+          angle,
+          comboVfx.scale,
+          false,
+          false,
+          '10000077',
+          undefined,
+          owner,
+          1,
+          undefined,
+          false
+        );
+      } else if (p.heroId === 'naruto') {
+        const spec = getNarutoBasicComboSpec(p.comboStep);
+        this.spawnSpriteEffect(
+          spec.animation,
+          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          angle,
+          spec.scale,
+          false,
+          false,
+          '10000044',
+          undefined,
+          owner,
+          spec.playbackRate,
+          undefined,
+          spec.isSpherical
+        );
+      } else if (p.heroId === 'kakashi') {
+        const spec = getKakashiBasicComboSpec(p.comboStep);
+        this.spawnSpriteEffect(
+          spec.animation,
+          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          angle,
+          spec.scale,
+          false,
+          false,
+          '10000055',
+          undefined,
+          owner,
+          spec.playbackRate,
+          undefined,
+          true
+        );
+      } else if (p.heroId === 'sasuke') {
+        const spec = getSasukeBasicComboSpec(p.comboStep);
+        this.spawnSpriteEffect(
+          spec.animation,
+          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
+          angle,
+          spec.scale,
+          false,
+          false,
+          '10000093',
+          undefined,
+          owner,
+          spec.playbackRate,
+          undefined,
+          spec.isSpherical
+        );
+      } else if (p.heroId === 'panda') {
+        this.spawnSpriteEffect(
+          'skill_xiongmao01',
+          p.x + Math.cos(angle) * 44,
+          p.y + Math.sin(angle) * 44,
+          angle,
+          0.52,
+          false,
+          false,
+          '10000003'
+        );
+      } else {
+        this.spawnBurst(
+          p.x + Math.cos(angle) * (stats.rangeWorld * 0.5),
+          p.y + Math.sin(angle) * (stats.rangeWorld * 0.5),
+          10,
+          slashColor,
+          45,
+          170,
+          2.8,
+          true
+        );
+      }
+
+      const candidates = this.collectBasicAttackCandidates(p);
+      const hits = selectConeHitTargets(
+        p.x,
+        p.y,
+        angle,
+        stats.rangeWorld,
+        stats.coneDeg,
+        stats.maxTargets,
+        candidates
+      );
+
+      let anyCrit = false;
+      for (const hit of hits) {
+        const { damage, isCrit } = rollBasicAttackDamage(stats);
+        if (isCrit) anyCrit = true;
+        const hitAng = Math.atan2(hit.y - p.y, hit.x - p.x);
+        if (hit.isHero) {
+          const opp = this.getOpponentFighter(p);
+          if (opp && opp.id === hit.id) {
+            this.damageFighter(opp, p, damage, p.x, p.y, {
+              knockback: stats.archetype === 'fighter' ? 120 : 85,
+              isCrit,
+            });
+          }
+        } else {
+          const en = this.enemies.find((e) => e.id === hit.id && e.aiState !== 'ko');
+          if (en) {
+            this.damageEnemy(en, damage, hitAng, stats.archetype === 'fighter' ? 120 : 85, isCrit, false);
+          }
+        }
+      }
+
+      if (hits.length > 0) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, anyCrit ? 0.044 : 0.025);
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + (anyCrit ? 0.32 : 0.16));
+        this.sfx.playHit(anyCrit, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
+      }
+      if (cat?.sounds.basic) {
+        this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.3 : 0.48, p);
+      } else if (p.heroId === 'sasuke') {
+        this.sfx.playSasukeChidori((p.isBot ? 0.34 : 0.56) * this.getActorSkillAudioScale(p));
+      }
+      this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
+      return;
+    }
+
+    // Projectile basic attack (marksman / mage)
+    const { damage, isCrit } = rollBasicAttackDamage(stats);
+    const speed = stats.speedWorld;
+    const radius = Math.max(4, stats.widthWorld * 0.5);
+    const maxRange = stats.rangeWorld;
+    const muzzleOffset = Math.min(18, maxRange * 0.12);
+    const launchX = p.x + Math.cos(angle) * muzzleOffset;
+    const launchY = p.y + Math.sin(angle) * muzzleOffset;
+    const bb = cat?.basicBullet;
+
+    const projColor =
+      p.heroId === 'apocalypse'
+        ? '#e58253'
+        : p.heroId === 'chopper'
+          ? '#8bcf76'
+          : p.heroId === 'doraemon'
+            ? '#38bdf8'
+            : '#60a5fa';
+    const coreColor = isCrit ? '#ffd166' : '#ffffff';
+
+    if (p.heroId === 'thor') {
+      this.spawnThorElectricBurst(launchX, launchY, 'light');
+    } else {
+      this.spawnBurst(launchX, launchY, 5, projColor, 35, 130, 2.4, true);
+    }
+
+    this.projectiles.push({
+      id: this.nextId++,
+      x: launchX,
+      y: launchY,
+      startX: p.x,
+      startY: p.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      speed,
+      radius,
+      damage,
+      isCrit,
+      isBasicAttack: true,
+      maxRange,
+      pierce: false,
+      hitIds: new Set(),
+      fromPlayer: !p.isBot,
+      life: maxRange / speed,
+      maxLife: maxRange / speed,
+      color: projColor,
+      coreColor,
+      tankId: p.tankId,
+      bulletUrl: bb?.url,
+      bulletCols: bb?.frameCount,
+      bulletFrameWidth: bb?.frameWidth,
+      bulletFrameHeight: bb?.frameHeight,
+      bulletFps: bb?.fps,
+      bulletRenderWidth: bb ? Math.max(stats.widthWorld * 2.2, bb.renderWidth * 0.85) : stats.widthWorld * 2.2,
+      bulletRenderHeight: bb ? Math.max(stats.widthWorld * 2.2, bb.renderHeight * 0.85) : stats.widthWorld * 2.2,
+      impactAnim: p.heroId === 'apocalypse' ? 'tianqi03_blow' : 'normal_bullet_blow02',
+      impactAnimScale: p.heroId === 'apocalypse' ? 0.44 : 0.65,
+      isSpherical: p.heroId === 'apocalypse',
+      elapsed: 0,
+    });
+
+    if (p.heroId === 'doraemon') {
+      this.sfx.playDoraemonBasic((p.isBot ? 0.55 : 0.85) * this.getActorSkillAudioScale(p));
+    } else if (cat?.sounds.basic) {
+      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.28 : 0.44, p);
+    }
+    this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
   }
 
   private handleSasukeOffensiveAction(actor: Player): void {
@@ -6880,7 +6623,7 @@ export class GameEngine {
           this.spawnFloatingText(
             chest.x,
             chest.y - 28,
-            chest.reward === 'sword' ? `CỔ KHÍ LV.${p.swordLevel}` : '+50 HP · +45 MP',
+            chest.reward === 'sword' ? 'CƯỜNG HÓA +25%' : '+50 HP · +45 MP',
             chest.reward === 'sword' ? '#3bf0e4' : '#ffd166',
             1.15
           );
@@ -8192,6 +7935,7 @@ export class GameEngine {
     if (actualDmg > 0 || (victim.heroId === 'zoro' && victim.parryTimer > 0) || (victim.heroId === 'sasuke' && (victim.sasukeCounterStanceTimer > 0 || victim.sasukeWardCount > 0))) {
       landed = this.damageFighter(victim, attacker, actualDmg, proj.x, proj.y, {
         knockback: proj.knockbackDist ? 120 : 140,
+        isCrit: Boolean(proj.isCrit),
         isSkill: Boolean(proj.isSkill || proj.appliesThorPassive || proj.appliesOniMark || (!proj.isBasicAttack && proj.appliesAmaterasu) || proj.pierce || proj.explosionRadius),
         lifesteal: narutoLifesteal > 0 ? narutoLifesteal : undefined,
         appliesThorPassive: proj.appliesThorPassive,
@@ -8270,6 +8014,12 @@ export class GameEngine {
       proj.y += proj.vy * dt;
       proj.life -= dt;
       proj.elapsed += dt;
+      if (
+        proj.maxRange !== undefined &&
+        Math.hypot(proj.x - proj.startX, proj.y - proj.startY) >= proj.maxRange
+      ) {
+        proj.life = 0;
+      }
 
       const isChopperSphereWave = proj.tankId === '10000029' && Boolean(proj.pierce && proj.knockbackDist);
       if (proj.isApocMissile) {
@@ -8515,7 +8265,7 @@ export class GameEngine {
                   actualDmg,
                   ang,
                   proj.knockbackDist ? 120 : 140,
-                  false,
+                  Boolean(proj.isCrit),
                   Boolean(proj.isSkill || proj.appliesThorPassive || proj.appliesOniMark || proj.appliesAmaterasu || proj.pierce),
                   {
                     appliesThorPassive: proj.appliesThorPassive,
@@ -9022,18 +8772,13 @@ export class GameEngine {
       this.cancelSkillAim();
       return;
     }
-    if (button === 0) {
-      this.basicAttackMouseHeld = true;
-      this.justPressed.add('MouseLeft');
-    } else if (button === 2) {
+    if (button === 2) {
       this.justPressed.add('MouseRight');
     }
   }
 
-  public releaseExternalMouseButton(button: 0 | 2): void {
-    if (button === 0) {
-      this.basicAttackMouseHeld = false;
-    }
+  public releaseExternalMouseButton(_button: 0 | 2): void {
+    // Mouse is not used for basic attacks
   }
 
   private getActiveWorldBounds(): WorldBounds2D {
@@ -9243,11 +8988,17 @@ export class GameEngine {
     dst.kakashiStasisActive = src.hp > 0 && this.isUnitInKamuiStasis(src.x, src.y);
     dst.squashX = src.squashX;
     dst.squashY = src.squashY;
+    const basicStats = resolveHeroBasicAttackStats(src.heroId);
     dst.swordLevel = src.swordLevel;
+    dst.basicAttackArchetype = basicStats.archetype;
+    dst.basicAttackType = basicStats.type;
+    dst.basicAttackConeDeg = basicStats.coneDeg;
+    dst.basicAttackDashRange = basicStats.dashWorld;
+    dst.basicAttackWidth = basicStats.widthWorld;
     dst.basicAttackRange =
       !isBot && this.basicAttackRingTimer > 0
         ? this.playerBasicAttackDisplayRange
-        : resolveEffectiveBasicAttackRange(src);
+        : basicStats.rangeWorld;
     dst.basicAttackRingAlpha =
       !isBot && this.phase === 'playing' && src.hp > 0
         ? computeBasicAttackRingAlpha(this.basicAttackRingTimer)

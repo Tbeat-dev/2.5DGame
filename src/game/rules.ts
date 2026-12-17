@@ -64,6 +64,48 @@ export function resolveMovementFacingAngle(
   return currentFacing;
 }
 
+export function combineMovementInputs(
+  kbX: number,
+  kbY: number,
+  joyX: number,
+  joyY: number,
+  camYawRad = 0
+): { x: number; y: number } {
+  const safeJoyX = Number.isFinite(joyX) ? joyX : 0;
+  const safeJoyY = Number.isFinite(joyY) ? joyY : 0;
+  const joyLen = Math.hypot(safeJoyX, safeJoyY);
+  let jx = 0;
+  let jy = 0;
+  if (joyLen >= 0.08) {
+    if (joyLen > 1) {
+      jx = safeJoyX / joyLen;
+      jy = safeJoyY / joyLen;
+    } else {
+      jx = safeJoyX;
+      jy = safeJoyY;
+    }
+  }
+
+  let x = kbX + jx;
+  let y = kbY + jy;
+  const totalLen = Math.hypot(x, y);
+  if (totalLen > 1) {
+    x /= totalLen;
+    y /= totalLen;
+  }
+
+  if (camYawRad !== 0 && (x !== 0 || y !== 0)) {
+    const cos = Math.cos(camYawRad);
+    const sin = Math.sin(camYawRad);
+    const rx = x * cos - y * sin;
+    const ry = x * sin + y * cos;
+    x = rx;
+    y = ry;
+  }
+
+  return { x, y };
+}
+
 export function getRpgSkillCost(heroId: HeroId, slot: 'q' | 'e' | 'r'): number {
   switch (heroId) {
     case 'zoro':
@@ -1447,7 +1489,7 @@ export function applyChestReward(
   player.swordLevel += 1;
   return {
     applied: true,
-    message: `Cổ Khí Cường Hóa Cấp ${player.swordLevel} (+25% Sát Thương)`,
+    message: `Cổ Khí Cường Hóa (+25% Sát Thương)`,
   };
 }
 

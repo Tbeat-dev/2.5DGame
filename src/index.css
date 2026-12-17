@@ -25,6 +25,83 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes ultiPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(230, 200, 117, 0.78), 0 0 14px rgba(230, 200, 117, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 229, 160, 0.96), 0 0 26px rgba(230, 200, 117, 0.68);
+  }
+}
+
+.ulti-ready-glow {
+  animation: ultiPulse 2.4s ease-in-out infinite;
+}
+
+.hud-combat-scale {
+  transform-origin: bottom right;
+}
+
+.hud-joystick-scale {
+  transform-origin: bottom left;
+}
+
+.hud-health-scale {
+  transform-origin: bottom center;
+}
+
+.hud-squad-scale {
+  transform-origin: center right;
+}
+
+/* 800x450 up to 1024px / short heights: zero collisions & strictly inside viewport */
+@media (max-height: 580px), (max-width: 1024px) {
+  .hud-combat-scale {
+    transform: scale(0.72);
+  }
+  .hud-joystick-scale {
+    transform: scale(0.74);
+  }
+  .hud-health-scale {
+    transform: scale(0.78);
+  }
+  .hud-squad-scale {
+    transform: scale(0.78);
+  }
+}
+
+@media (max-height: 500px) and (max-width: 900px) {
+  .hud-combat-scale {
+    transform: scale(0.66);
+  }
+  .hud-joystick-scale {
+    transform: scale(0.68);
+  }
+  .hud-health-scale {
+    transform: scale(0.72);
+  }
+  .hud-squad-scale {
+    transform: scale(0.68);
+  }
+}
+
+/* Narrow mobile portrait (e.g. 390x844) */
+@media (max-width: 639px) {
+  .hud-combat-scale {
+    transform: scale(0.68);
+  }
+  .hud-joystick-scale {
+    transform: scale(0.66);
+  }
+  .hud-health-scale {
+    transform: scale(0.74);
+  }
+  .hud-squad-scale {
+    transform: scale(0.82);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

@@ -1,5 +1,6 @@
 import type { HUDState } from '../game/types';
 import { getHeroSpec } from '../catalog/tanks/registry';
+import { AtlasDivider, NavigationBar } from './NavigationBar';
 
 interface StateModalsProps {
   hud: HUDState;
@@ -72,6 +73,11 @@ export function StateModals({
         >
           {heading}
         </h2>
+        <AtlasDivider
+          variant={isVictory ? 'divider_lotus' : 'divider_crescent'}
+          height={18}
+          className="mb-2"
+        />
         <p className="text-sm text-[#9eb2c7] mb-6">{subtitle}</p>
 
         {/* 3 Run Summary Stat Tiles */}
@@ -98,37 +104,41 @@ export function StateModals({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {isPaused && (
-            <button
-              type="button"
+            <NavigationBar
+              variant="winged"
+              selected
+              tone="arcane"
+              barHeight={48}
               onClick={onResume}
-              className="w-full py-3 rounded-md bg-[#3bf0e4] hover:bg-[#6ff7ee] text-[#081218] font-semibold text-sm transition-colors cursor-pointer"
+              className="w-full font-bold text-sm text-[#f4fbff]"
             >
               Tiếp Tục (Esc)
-            </button>
+            </NavigationBar>
           )}
 
-          <button
-            type="button"
+          <NavigationBar
+            variant={isPaused ? 'capsule_ornate' : 'winged'}
+            selected={!isPaused}
+            tone={isVictory ? 'gold' : 'arcane'}
+            barHeight={48}
             data-start="true"
             onClick={onRestart}
-            className={`w-full py-3 rounded-md font-semibold text-sm transition-colors cursor-pointer ${
-              isPaused
-                ? 'bg-[#1a2638] hover:bg-[#233249] text-[#e6f0fa] border border-white/10'
-                : 'bg-[#3bf0e4] hover:bg-[#6ff7ee] text-[#081218]'
-            }`}
+            className="w-full font-bold text-sm text-[#f4fbff]"
           >
             Chơi Lại
-          </button>
+          </NavigationBar>
 
-          <button
-            type="button"
+          <NavigationBar
+            variant="capsule_wide"
+            tone="silver"
+            barHeight={42}
             onClick={onReturnTitle}
-            className="w-full py-2.5 rounded-md bg-transparent hover:bg-white/5 text-[#a7bbd0] font-medium text-sm border border-white/10 transition-colors cursor-pointer"
+            className="w-full font-semibold text-sm text-[#cbd8e6]"
           >
             Màn Hình Chính
-          </button>
+          </NavigationBar>
         </div>
       </div>
     </div>

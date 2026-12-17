@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
+import { NavigationBar } from './components/NavigationBar';
 import { StateModals } from './components/StateModals';
 import { TitleOverlay } from './components/TitleOverlay';
 import { WorldLoadOverlay } from './components/WorldLoadOverlay';
-import { GameEngine } from './game/engine';
+import { GameEngine, type MinimapState } from './game/engine';
 import {
   FLASH_SPELL_COOLDOWN,
   HEAL_SPELL_COOLDOWN,
@@ -207,7 +208,10 @@ export default function App() {
     if (!canvas) return;
 
     const engine = new GameEngine(canvas, {
-      onHudChange: (next) => setHud(next),
+      onHudChange: (next) => {
+        setHud(next);
+        setSelectedHero((prev) => (prev === next.heroId ? prev : next.heroId));
+      },
       onMeterRefs: {
         hpFill: () => hpFillRef.current,
         hpGhost: () => hpGhostRef.current,
@@ -371,13 +375,18 @@ export default function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
-      if (e.code === 'F3' || e.code === 'Backquote') {
+      if (e.code === 'F3') {
         e.preventDefault();
         const r = renderer3dRef.current;
         if (!r) return;
         const next = r.toggleChunkDebug();
         setChunkDebugOpen(next);
         setChunkDebugStats(next ? r.getChunkDebugStats() : null);
+        return;
+      }
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        renderer3dRef.current?.toggleAttackZoneDebug();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -454,69 +463,80 @@ export default function App() {
         />
       </div>
 
-      {/* Camera Presets + Graphics Settings Trigger */}
-      {worldReady && (
-        <div className="fixed bottom-2 inset-x-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-20 flex flex-wrap items-center justify-center sm:justify-end gap-1 sm:gap-1.5 pointer-events-auto">
-          <div
-            className="flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-md border border-white/15"
-            style={{ backgroundColor: 'rgba(13, 20, 30, 0.92)' }}
-          >
-            {(['hd2d', 'close', 'iso'] as const).map((presetId) => (
-              <button
-                key={presetId}
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  setCameraPreset(presetId);
-                }}
-                className={`px-1.5 sm:px-2 py-1 rounded text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer ${
-                  cameraPreset === presetId
-                    ? 'bg-[#ffd166] text-[#091018]'
-                    : 'text-[#b7c8da] hover:bg-white/10'
-                }`}
-              >
-                {CAMERA_PRESETS[presetId].label}
-              </button>
-            ))}
+      {/* Camera Presets + Graphics Settings Trigger on Title Screen (moved into HUD/Modal during gameplay to keep combat cluster clear) */}
+      {worldReady && hud.phase === 'title' && (
+        <nav
+          aria-label="Điều hướng camera và cài đặt"
+          className="fixed bottom-2 right-2 sm:bottom-3 sm:right-3 z-20 flex items-center justify-end gap-1 pointer-events-auto"
+        >
+          <div className="hidden lg:flex items-center gap-1">
+            {(['hd2d', 'close', 'iso'] as const).map((presetId) => {
+              const isSelected = cameraPreset === presetId;
+              const shortLabel =
+                presetId === 'hd2d' ? 'HD-2D' : CAMERA_PRESETS[presetId].label;
+              return (
+                <NavigationBar
+                  key={presetId}
+                  variant={isSelected ? 'capsule_glow' : 'capsule_sm'}
+                  selected={isSelected}
+                  tone="gold"
+                  barHeight={28}
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setCameraPreset(presetId);
+                  }}
+                  contentClassName="px-2.5"
+                  className={`text-[10px] font-bold whitespace-nowrap ${
+                    isSelected ? 'text-[#fff7d6]' : 'text-[#cbd8e6]'
+                  }`}
+                >
+                  {shortLabel}
+                </NavigationBar>
+              );
+            })}
+
+            <NavigationBar
+              variant={graphicsSettings.unlockYAxis ? 'capsule_glow' : 'capsule_ornate'}
+              selected={graphicsSettings.unlockYAxis}
+              tone="gold"
+              barHeight={28}
+              tabIndex={-1}
+              data-testid="quick-toggle-unlock-y"
+              title="Mở khóa trục Y camera: Kéo chuột giữa, Alt+Chuột trái hoặc phím [ ] để xoay camera"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setGraphicsSettings((prev) => ({
+                  ...prev,
+                  unlockYAxis: !prev.unlockYAxis,
+                }));
+              }}
+              contentClassName="px-2.5"
+              className={`text-[10px] font-bold whitespace-nowrap ${
+                graphicsSettings.unlockYAxis ? 'text-[#ffd166]' : 'text-[#b7c8da]'
+              }`}
+            >
+              Cam Y: {graphicsSettings.unlockYAxis ? 'Mở' : 'Khóa'}
+            </NavigationBar>
           </div>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="quick-toggle-unlock-y"
-            title="Mở khóa trục Y camera: Kéo chuột giữa, Alt+Chuột trái hoặc phím [ ] để xoay camera"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setGraphicsSettings((prev) => ({
-                ...prev,
-                unlockYAxis: !prev.unlockYAxis,
-              }));
-            }}
-            className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
-              graphicsSettings.unlockYAxis
-                ? 'border-[#ffd166]/60 text-[#ffd166]'
-                : 'border-white/15 text-[#9eb4ca] hover:border-white/30'
-            }`}
-            style={{ backgroundColor: 'rgba(13, 20, 30, 0.92)' }}
-          >
-            Cam Y: {graphicsSettings.unlockYAxis ? 'Mở' : 'Khóa'}
-          </button>
-
-          <button
-            type="button"
+          <NavigationBar
+            variant="capsule_wide"
+            emblem="icon_compass"
+            tone="arcane"
+            barHeight={28}
             tabIndex={-1}
             data-testid="open-graphics-settings"
             onClick={(e) => {
               e.currentTarget.blur();
               setGraphicsOpen(true);
             }}
-            className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md border border-[#3bf0e4]/35 text-[10px] sm:text-[11px] font-bold text-[#dff8f6] hover:border-[#3bf0e4] transition-colors cursor-pointer tabular-nums"
-            style={{ backgroundColor: 'rgba(13, 20, 30, 0.92)' }}
+            contentClassName="px-3"
+            className="text-[10px] font-bold text-[#e6f7ff] tabular-nums whitespace-nowrap"
           >
             Cài Đặt · {graphicsSettings.renderDistanceMeters}m
-          </button>
-        </div>
+          </NavigationBar>
+        </nav>
       )}
 
       {hud.phase === 'title' && (
@@ -548,6 +568,7 @@ export default function App() {
           onRestart={() =>
             engineRef.current?.startNewGame(selectedHero, selectedSkin, selectedMode, selectedBotHero)
           }
+          onOpenSettings={() => setGraphicsOpen(true)}
           onSkillAimStart={(slot) => engineRef.current?.startTouchSkillAim(slot) ?? false}
           onSkillAimMove={(slot, nx, ny, canceled) =>
             engineRef.current?.updateTouchSkillAim(slot, nx, ny, canceled)
@@ -556,6 +577,21 @@ export default function App() {
             engineRef.current?.releaseTouchSkillAim(slot, smartCast)
           }
           onSkillAimCancel={() => engineRef.current?.cancelSkillAim()}
+          onBasicAttackHoldChange={(held) => engineRef.current?.setMobileBasicAttackHeld(held)}
+          onMoveJoystickChange={(x, y) => engineRef.current?.setMobileMoveVector(x, y)}
+          onTriggerHeal={() => engineRef.current?.triggerHudHeal()}
+          onTriggerFlash={() => engineRef.current?.triggerHudFlash()}
+          onSwitchHero={(heroId) => engineRef.current?.switchPlayerHero(heroId)}
+          getMinimapState={(): MinimapState =>
+            engineRef.current?.getMinimapState() ?? {
+              playerX: 0.5,
+              playerY: 0.5,
+              playerFacing: 0,
+              bot: null,
+              enemies: [],
+              chests: [],
+            }
+          }
         />
       )}
 
@@ -572,6 +608,8 @@ export default function App() {
         open={graphicsOpen}
         settings={graphicsSettings}
         keyBindings={keyBindings}
+        cameraPreset={cameraPreset}
+        onChangeCameraPreset={setCameraPreset}
         onChange={setGraphicsSettings}
         onChangeKeyBindings={setKeyBindings}
         onClose={() => {
@@ -636,7 +674,7 @@ export default function App() {
             <span className="inline-flex items-center gap-1">
               <span className="inline-block w-2 h-2 rounded-xs bg-[#60a5fa]" /> LOD2 (Silhouette)
             </span>
-            <span className="ml-auto opacity-75">F3 / ` để ẩn</span>
+            <span className="ml-auto opacity-75">F3 để ẩn</span>
           </div>
         </div>
       )}

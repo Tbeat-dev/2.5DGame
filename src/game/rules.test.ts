@@ -494,14 +494,14 @@ test('Summoner spells (Heal 60s CD & Flash 120s CD) and customizable keybindings
   assert.equal(player.flashMaxCd, FLASH_SPELL_COOLDOWN);
   assert.equal(player.flashMaxCd, 120);
 
-  assert.equal(DEFAULT_KEY_BINDINGS.spellHeal, 'Digit1');
+  assert.equal(DEFAULT_KEY_BINDINGS.spellHeal, 'KeyC');
   assert.equal(DEFAULT_KEY_BINDINGS.spellFlash, 'KeyF');
-  assert.equal(formatKeyCodeLabel(DEFAULT_KEY_BINDINGS.spellHeal), '1');
+  assert.equal(formatKeyCodeLabel(DEFAULT_KEY_BINDINGS.spellHeal), 'C');
   assert.equal(formatKeyCodeLabel(DEFAULT_KEY_BINDINGS.spellFlash), 'F');
 
   const swapped = rebindKeyAction(DEFAULT_KEY_BINDINGS, 'spellHeal', 'KeyF');
   assert.equal(swapped.spellHeal, 'KeyF');
-  assert.equal(swapped.spellFlash, 'Digit1');
+  assert.equal(swapped.spellFlash, 'KeyC');
 
   const sanitized = sanitizeKeyBindings({ spellHeal: 'KeyQ', spellFlash: 'KeyQ' });
   assert.notEqual(sanitized.spellHeal, sanitized.spellFlash);
