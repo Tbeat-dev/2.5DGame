@@ -79,12 +79,12 @@ test('getEffectiveSkillTargetConfig resolves dynamic recasts for Zoro, Sasuke, a
   const sasukeBase = { ...baseActor, heroId: 'sasuke' as HeroId };
   assert.equal(getEffectiveSkillTargetConfig(sasukeBase, 'e').type, 'self');
   assert.equal(
-    getEffectiveSkillTargetConfig({ ...sasukeBase, sasukeIndraReadyTimer: 4 }, 'e').type,
+    getEffectiveSkillTargetConfig({ ...sasukeBase, sasukeCounterMarkTimer: 3 }, 'e').type,
     'area'
   );
   assert.equal(getEffectiveSkillTargetConfig(sasukeBase, 'r').type, 'self');
   assert.equal(
-    getEffectiveSkillTargetConfig({ ...sasukeBase, sasukeCounterMarkTimer: 3 }, 'r').type,
+    getEffectiveSkillTargetConfig({ ...sasukeBase, sasukeIndraReadyTimer: 4 }, 'r').type,
     'area'
   );
 
@@ -93,8 +93,8 @@ test('getEffectiveSkillTargetConfig resolves dynamic recasts for Zoro, Sasuke, a
     'q'
   );
   assert.equal(kakashiCopy.key, 'Q');
-  assert.equal(kakashiCopy.type, 'cone');
-  assert.equal(kakashiCopy.angle, HERO_SKILL_TARGET_CONFIGS.luffy.e.angle);
+  assert.equal(kakashiCopy.type, HERO_SKILL_TARGET_CONFIGS.luffy.e.type);
+  assert.equal(kakashiCopy.width, HERO_SKILL_TARGET_CONFIGS.luffy.e.width);
 });
 
 test('clampAimPointToRange clamps distance to castRange and preserves interior points', () => {

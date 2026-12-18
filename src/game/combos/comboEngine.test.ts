@@ -143,3 +143,32 @@ test('Po step 3 sideways knockback pushes targets perpendicular to roll line and
     `Integrated lunge ${totalDist}px should approximate ${po3.lungeWorld}px`
   );
 });
+
+test('basic combo poses stay level without tilt/bounce/squash and push melee slash VFX forward', () => {
+  for (const heroId of COMBO_HERO_IDS) {
+    const combo = resolveHeroComboRuntime(heroId);
+    for (const step of combo.steps) {
+      for (const ratio of [0, 0.25, 0.5, 0.75, 1]) {
+        const pose = evaluateComboPose(step, step.duration * ratio);
+        assert.equal(pose.tiltRad, 0, `${heroId} step ${step.step} must not tilt sprite`);
+        assert.equal(pose.liftMeters, 0, `${heroId} step ${step.step} must not bounce sprite`);
+        assert.equal(pose.squashX, 1, `${heroId} step ${step.step} must not squash X`);
+        assert.equal(pose.squashY, 1, `${heroId} step ${step.step} must not squash Y`);
+      }
+
+      const forwardOffsets = step.layers
+        .map((layer) => layer.offset?.forward ?? 0)
+        .filter((f) => f > 0);
+      assert.ok(
+        forwardOffsets.some((f) => f >= 1.2),
+        `${heroId} step ${step.step} should project VFX ahead of hero`
+      );
+      if (step.aoeShape === 'cone') {
+        assert.ok(
+          Math.max(...forwardOffsets) >= 3.8,
+          `${heroId} step ${step.step} cone slash should extend at least 3.8m ahead`
+        );
+      }
+    }
+  }
+});

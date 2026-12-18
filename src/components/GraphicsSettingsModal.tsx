@@ -28,6 +28,8 @@ interface GraphicsSettingsModalProps {
   settings: GraphicsSettings;
   keyBindings: KeyBindings;
   cameraPreset?: CameraPresetId;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   onChangeCameraPreset?: (preset: CameraPresetId) => void;
   onChange: (next: GraphicsSettings) => void;
   onChangeKeyBindings: (next: KeyBindings) => void;
@@ -88,6 +90,8 @@ export function GraphicsSettingsModal({
   settings,
   keyBindings,
   cameraPreset,
+  isFullscreen = false,
+  onToggleFullscreen,
   onChangeCameraPreset,
   onChange,
   onChangeKeyBindings,
@@ -216,7 +220,7 @@ export function GraphicsSettingsModal({
         aria-modal="true"
         aria-labelledby="graphics-modal-title"
         data-testid="graphics-settings-modal"
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-white/15 bg-[#0f1724] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto touch-pan-y overscroll-y-contain mobile-scroll-y rounded-lg border border-white/15 bg-[#0f1724] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
       >
         <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/10">
           <div>
@@ -349,6 +353,32 @@ export function GraphicsSettingsModal({
           </div>
         ) : (
         <div className="mt-4 space-y-5">
+          {onToggleFullscreen && (
+            <div className="flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#0b121c] px-3 py-2.5">
+              <div>
+                <div className="text-xs font-bold text-[#e6f7ff]">Chế Độ Toàn Màn Hình</div>
+                <div className="text-[11px] text-[#8ea6be]">
+                  Ẩn thanh địa chỉ trình duyệt khi hỗ trợ
+                </div>
+              </div>
+              <NavigationBar
+                variant={isFullscreen ? 'capsule_glow' : 'capsule_wide'}
+                selected={isFullscreen}
+                tone="arcane"
+                barHeight={38}
+                tabIndex={-1}
+                data-testid="settings-fullscreen-button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleFullscreen();
+                }}
+                contentClassName="px-3.5"
+                className="shrink-0 text-[11px] font-bold text-[#e6f7ff] whitespace-nowrap touch-manipulation"
+              >
+                {isFullscreen ? 'Thoát Toàn Màn Hình' : 'Toàn Màn Hình'}
+              </NavigationBar>
+            </div>
+          )}
           {cameraPreset && onChangeCameraPreset && (
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#8ba4bd] mb-2">

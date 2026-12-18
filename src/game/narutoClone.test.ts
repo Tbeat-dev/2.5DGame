@@ -92,12 +92,12 @@ test('stepNarutoCloneSunAI chases nearby enemies, executes basic attacks at Naru
   assert.equal(expiredDec.alive, false);
 });
 
-test('applyLuffyRCooldownReset immediately resets E cooldown for Luffy only', () => {
-  const luffy = { heroId: 'luffy' as const, eCd: 18.5 };
+test('applyLuffyRCooldownReset immediately resets R Ultimate cooldown for Luffy only', () => {
+  const luffy = { heroId: 'luffy' as const, rCd: 18.5 };
   assert.equal(applyLuffyRCooldownReset(luffy), true);
-  assert.equal(luffy.eCd, 0);
+  assert.equal(luffy.rCd, 0);
 
-  const zoro = { heroId: 'zoro' as const, eCd: 8.2 };
+  const zoro = { heroId: 'zoro' as const, rCd: 8.2 };
   assert.equal(applyLuffyRCooldownReset(zoro), false);
-  assert.equal(zoro.eCd, 8.2);
+  assert.equal(zoro.rCd, 8.2);
 });

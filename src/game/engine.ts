@@ -1349,7 +1349,7 @@ export class GameEngine {
     const inKamui = this.isUnitInKamuiStasis(p.x, p.y);
     if (inKamui) {
       const activeKamui =
-        p.heroId === 'kakashi' && slot === 'e'
+        p.heroId === 'kakashi' && slot === 'r'
           ? this.zones.find(
               (z) => z.kind === 'kakashiKamui' && z.owner === 'player' && !z.detonated && z.life > 0
             )
@@ -1368,25 +1368,10 @@ export class GameEngine {
         return false;
       }
     } else if (slot === 'e') {
-      const activeKamui =
-        p.heroId === 'kakashi'
-          ? this.zones.find(
-              (z) => z.kind === 'kakashiKamui' && z.owner === 'player' && !z.detonated && z.life > 0
-            )
-          : undefined;
-      if (activeKamui) {
-        return activeKamui.delay <= 0 && activeKamui.maxLife - activeKamui.life >= 0.2;
-      }
-      if (p.eCd > 0) return false;
-      if (p.eMaxCharges > 1 && p.eCharges <= 0) return false;
-      if (p.heroId === 'chopper' && p.chopperAura) return false;
-      if (p.heroId === 'panda' && p.pandaAura) return false;
-    } else {
-      const isZoroReflect = p.heroId === 'zoro' && p.reflectCharges > 0;
       const isSasukeCounter = p.heroId === 'sasuke' && p.sasukeCounterMarkTimer > 0;
-      if (!isZoroReflect && !isSasukeCounter) {
-        if (p.rCd > 0) return false;
-        if (p.rMaxCharges > 1 && p.rCharges <= 0) return false;
+      if (!isSasukeCounter) {
+        if (p.eCd > 0) return false;
+        if (p.eMaxCharges > 1 && p.eCharges <= 0) return false;
       }
       if (
         (p.heroId === 'panda' ||
@@ -1399,6 +1384,23 @@ export class GameEngine {
         if (notifyFailure) this.spawnFloatingText(p.x, p.y - 30, 'Định thân!', '#38bdf8', 0.9);
         return false;
       }
+    } else {
+      const activeKamui =
+        p.heroId === 'kakashi'
+          ? this.zones.find(
+              (z) => z.kind === 'kakashiKamui' && z.owner === 'player' && !z.detonated && z.life > 0
+            )
+          : undefined;
+      if (activeKamui) {
+        return activeKamui.delay <= 0 && activeKamui.maxLife - activeKamui.life >= 0.2;
+      }
+      const isZoroReflect = p.heroId === 'zoro' && p.reflectCharges > 0;
+      if (!isZoroReflect) {
+        if (p.rCd > 0) return false;
+        if (p.rMaxCharges > 1 && p.rCharges <= 0) return false;
+      }
+      if (p.heroId === 'chopper' && p.chopperAura) return false;
+      if (p.heroId === 'panda' && p.pandaAura) return false;
     }
 
     const isZoroReflect = p.heroId === 'zoro' && slot === 'r' && p.reflectCharges > 0;
@@ -1579,10 +1581,10 @@ export class GameEngine {
     if (p.hp <= 0) return false;
     if (p.windupTimer > 0 && (slot === null || p.windupSlot === slot)) return true;
     if (p.forcedMotion !== null) return true;
-    if (p.heroId === 'luffy' && slot === 'e' && p.luffyChannelTimer > 0) return true;
+    if (p.heroId === 'luffy' && slot === 'r' && p.luffyChannelTimer > 0) return true;
     if (p.heroId === 'zoro' && slot === 'r' && p.parryTimer > 0) return true;
-    if (p.heroId === 'kakashi' && slot === 'e' && p.kakashiVanishTimer > 0) return true;
-    if (p.heroId === 'sasuke' && slot === 'r' && p.sasukeCounterStanceTimer > 0) return true;
+    if (p.heroId === 'kakashi' && slot === 'r' && p.kakashiVanishTimer > 0) return true;
+    if (p.heroId === 'sasuke' && slot === 'e' && p.sasukeCounterStanceTimer > 0) return true;
     if (p.comboRuntime) {
       if (!canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) return true;
     } else if (p.attackTimer > 0.04) {
@@ -2445,7 +2447,7 @@ export class GameEngine {
       if (p.sasukeIndraReadyTimer > 0) {
         p.sasukeIndraReadyTimer = Math.max(0, p.sasukeIndraReadyTimer - dt);
         if (p.sasukeIndraReadyTimer === 0) {
-          p.eCd = p.eMaxCd;
+          p.rCd = p.rMaxCd;
         }
       }
       if (p.sasukeCounterStanceTimer > 0) {
@@ -2571,7 +2573,7 @@ export class GameEngine {
       }
       if (p.chopperAura.remaining <= 0) {
         p.chopperAura = null;
-        if (p.heroId === 'chopper') p.eCd = 25.0;
+        if (p.heroId === 'chopper') p.rCd = 25.0;
       }
     }
 
@@ -2607,7 +2609,7 @@ export class GameEngine {
       }
       if (p.pandaAura.remaining <= 0) {
         p.pandaAura = null;
-        if (p.heroId === 'panda') p.eCd = 20.0;
+        if (p.heroId === 'panda') p.rCd = 20.0;
       }
     }
   }
@@ -2790,7 +2792,7 @@ export class GameEngine {
         this.spawnBurst(p.x, p.y, 24, '#f97316', 75, 290, 4.2, true);
         this.spawnBurst(p.x, p.y, 16, '#fef08a', 55, 220, 3.2, true);
         this.spawnFloatingText(p.x, p.y - 36, 'RASENGAN! +25 MP', '#fb923c', 1.15);
-        this.playSpatialClip(cat?.sounds.r, p.isBot ? 0.5 : 0.72, p);
+        this.playSpatialClip(cat?.sounds.e, p.isBot ? 0.5 : 0.72, p);
 
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
@@ -3132,8 +3134,8 @@ export class GameEngine {
       p.silenceTimer > 0 ||
       (p.heroId === 'zoro' && p.windupSlot === 'q' && p.rootTimer > 0)
     ) {
-      if (p.heroId === 'naruto' && p.windupSlot === 'e') {
-        p.eCd = 5.0;
+      if (p.heroId === 'naruto' && p.windupSlot === 'r') {
+        p.rCd = 5.0;
       }
       p.windupTimer = 0;
       p.windupSlot = null;
@@ -3395,8 +3397,8 @@ export class GameEngine {
         this.spawnSpriteEffect('buff_tianqi03', p.x, p.y, 0, 0.52, true, false, '10000072', undefined, owner);
         this.playSpatialClip(cat.sounds.q, 0.6, p);
         this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.26);
-      } else if (slot === 'e') {
-        const sb = cat.skillBullets.e!;
+      } else if (slot === 'r') {
+        const sb = cat.skillBullets.r!;
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
         this.projectiles.push({
@@ -3416,6 +3418,7 @@ export class GameEngine {
           maxLife: 840 / 1050,
           color: '#ef4444',
           coreColor: '#ffe4e6',
+          isSkill: true,
           isApocMissile: true,
           stunDuration: 0.5,
           explosionRadius: 120,
@@ -3436,8 +3439,8 @@ export class GameEngine {
         this.spawnSpriteEffect('tianqi02_blow', p.x + dirX * 24, p.y + dirY * 24, aimAngle, 0.48, false, false, '10000072', undefined, owner, 1.2);
         this.spawnBurst(p.x + dirX * 24, p.y + dirY * 24, 10, '#38bdf8', 50, 190, 3.0, true);
         this.spawnBurst(p.x + dirX * 24, p.y + dirY * 24, 8, '#f97316', 40, 170, 2.8, true);
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
-      } else if (slot === 'r') {
+        this.playSpatialClip(cat.sounds.r, 0.65, p);
+      } else if (slot === 'e') {
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
         if (this.mode === 'pvp') {
@@ -3477,7 +3480,7 @@ export class GameEngine {
             }
           }
         }
-        const sb = cat.skillBullets.r!;
+        const sb = cat.skillBullets.e!;
         const pelletBudget = new Map<number, number>();
         const pelletCap = Math.round(power * 2.5);
         const pelletDmg = Math.round(power * 1.6);
@@ -3537,7 +3540,7 @@ export class GameEngine {
         }
         this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 16, '#fbbf24', 80, 260, 3.6, true);
         this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 12, '#38bdf8', 70, 230, 3.2, true);
-        this.playSpatialClip(cat.sounds.r, 0.65, p);
+        this.playSpatialClip(cat.sounds.e, 0.65, p);
         this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.38);
       }
       return;
@@ -3613,11 +3616,11 @@ export class GameEngine {
         return;
       }
 
-      if (slot === 'e') {
+      if (slot === 'r') {
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
           if (!opp || Math.hypot(opp.x - p.x, opp.y - p.y) > 336 + opp.radius) {
-            p.eCd = 20;
+            p.rCd = 20;
             return;
           }
           const dest = { x: opp.x, y: opp.y };
@@ -3628,7 +3631,7 @@ export class GameEngine {
           p.attackTimer = 0.24;
           this.triggerTankSpriteAttack(p);
           p.pandaAura = { remaining: 5.0, tickTimer: 0.25, power };
-          p.eCd = 25.0;
+          p.rCd = 25.0;
 
           const dmg = Math.round(power * 2.33);
           this.damageFighter(opp, p, dmg, p.x, p.y, {
@@ -3641,7 +3644,7 @@ export class GameEngine {
           });
           this.spawnSpriteEffect('blow_xiongmao_k', opp.x, opp.y, 0, 0.88, false, false, '10000003', undefined, owner, 1, undefined, true);
           this.spawnSpriteEffect('buff_xiongmao02', p.x, p.y, 0, 0.92, true, true, '10000003', 'pandaAura', owner);
-          this.playSpatialClip(cat.sounds.e, 0.65, p);
+          this.playSpatialClip(cat.sounds.r, 0.65, p);
           return;
         }
 
@@ -3649,7 +3652,7 @@ export class GameEngine {
           (e) => e.id === targetId && e.aiState !== 'ko' && Math.hypot(e.x - p.x, e.y - p.y) <= 336 + e.radius
         );
         if (!target) {
-          p.eCd = 20;
+          p.rCd = 20;
           return;
         }
         const dest = { x: target.x, y: target.y };
@@ -3660,7 +3663,7 @@ export class GameEngine {
         p.attackTimer = 0.24;
         this.triggerTankSpriteAttack(p);
         p.pandaAura = { remaining: 5.0, tickTimer: 0.25, power };
-        p.eCd = 25.0;
+        p.rCd = 25.0;
 
         const dmg = Math.round(power * 2.33);
         target.slowTimer = Math.max(target.slowTimer, 2.0);
@@ -3668,14 +3671,14 @@ export class GameEngine {
         this.damageEnemy(target, dmg, aimAngle, 90, true, true, { lifesteal: 1.0 });
         this.spawnSpriteEffect('blow_xiongmao_k', target.x, target.y, 0, 0.88, false, false, '10000003', undefined, owner, 1, undefined, true);
         this.spawnSpriteEffect('buff_xiongmao02', p.x, p.y, 0, 0.92, true, true, '10000003', 'pandaAura', owner);
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
+        this.playSpatialClip(cat.sounds.r, 0.65, p);
         return;
       }
     }
 
-    if (p.heroId === 'thor' && slot === 'e') {
+    if (p.heroId === 'thor' && slot === 'r') {
       const cat = getTankCatalog('thor')!;
-      const sb = cat.skillBullets.e!;
+      const sb = cat.skillBullets.r!;
       const bounds = this.getActiveWorldBounds();
       const rawDist = Math.hypot(aimX - p.x, aimY - p.y);
       const targetDist = clamp(rawDist, 28, 720);
@@ -3727,14 +3730,14 @@ export class GameEngine {
         impactAnimScale: 0.95,
         elapsed: 0,
       });
-      this.playSpatialClip(cat.sounds.e, p.isBot ? 0.25 : 0.38, p);
+      this.playSpatialClip(cat.sounds.r, p.isBot ? 0.25 : 0.38, p);
       this.sfx.playThorHammerThrow((p.isBot ? 0.22 : 0.36) * this.getActorSkillAudioScale(p));
       return;
     }
 
-    if (p.heroId === 'naruto' && slot === 'e') {
+    if (p.heroId === 'naruto' && slot === 'r') {
       const cat = getTankCatalog('naruto')!;
-      const sb = cat.skillBullets.e!;
+      const sb = cat.skillBullets.r!;
       const bounds = this.getActiveWorldBounds();
       const rawDist = Math.hypot(aimX - p.x, aimY - p.y);
       const targetDist = clamp(rawDist, 48, 540);
@@ -3784,7 +3787,7 @@ export class GameEngine {
         impactAnimScale: 0.95,
         elapsed: 0,
       });
-      this.playSpatialClip(cat.sounds.e, p.isBot ? 0.5 : 0.75, p);
+      this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.75, p);
       this.spawnBurst(muzzleX, muzzleY, 12, '#fb923c', 55, 190, 3.2, true);
       return;
     }
@@ -4253,745 +4256,27 @@ export class GameEngine {
     if (p.stunTimer > 0 || p.silenceTimer > 0 || p.windupTimer > 0 || p.forcedMotion) {
       return false;
     }
-    const owner = this.getActorOwnerKey(p);
-    const activeKamui =
-      p.heroId === 'kakashi'
-        ? this.zones.find((z) => z.kind === 'kakashiKamui' && z.owner === owner && !z.detonated && z.life > 0)
-        : undefined;
-
-    if (activeKamui) {
-      // Allow manual recast to cancel Kamui without dealing expiry blast damage (must be open >= 0.2s)
-      if (activeKamui.delay > 0 || activeKamui.maxLife - activeKamui.life < 0.2) {
-        return false;
-      }
-      activeKamui.detonated = true;
-      activeKamui.life = 0;
-      this.zones = this.zones.filter((z) => z.id !== activeKamui.id);
-      this.spriteEffects = this.spriteEffects.filter((fx) => fx.attachZoneId !== activeKamui.id);
-      this.spawnBurst(activeKamui.x, activeKamui.y, 18, '#818cf8', 50, 190, 3.2, true);
-      this.spawnFloatingText(p.x, p.y - 34, 'ĐÓNG KAMUI!', '#818cf8', 1.05);
-      this.emitHud(true);
-      return true;
-    }
-
-    if (p.eCd > 0) {
-      return false;
-    }
-    const cost = getRpgEffectiveSkillCost(p, 'e');
-    if (p.mana < cost) {
-      if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
-      return false;
-    }
-
-    const power = p.heroId === 'kakashi' ? getKakashiEffectivePower(p) : getPlayerPower(p);
-    const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
-
-    switch (p.heroId) {
-      case 'apocalypse': {
-        p.mana -= cost;
-        p.eCd = p.eMaxCd;
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        p.windupTimer = 0.1;
-        p.windupSlot = 'e';
-        p.windupAimX = aimX;
-        p.windupAimY = aimY;
-        return true;
-      }
-      case 'panda': {
-        if (p.pandaAura) return false;
-        let target: { id: number; x: number; y: number } | null = null;
-        if (this.mode === 'pvp') {
-          const opp = this.getOpponentFighter(p);
-          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 336 + opp.radius) {
-            target = opp;
-          }
-        } else if (!p.isBot) {
-          let bestDist = Infinity;
-          for (const en of this.enemies) {
-            if (en.aiState === 'ko') continue;
-            if (Math.hypot(en.x - p.x, en.y - p.y) > 336 + en.radius) continue;
-            const dAim = Math.hypot(en.x - aimX, en.y - aimY);
-            if (dAim < bestDist) {
-              bestDist = dAim;
-              target = en;
-            }
-          }
-        }
-        if (!target) {
-          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Cần mục tiêu gần!', '#f59e0b', 0.9);
-          return false;
-        }
-        p.mana -= cost;
-        p.eCd = 5.1;
-        p.facingAngle = Math.atan2(target.y - p.y, target.x - p.x);
-        p.attackTimer = 0.24;
-        p.windupTimer = 0.1;
-        p.windupSlot = 'e';
-        p.windupAimX = target.x;
-        p.windupAimY = target.y;
-        p.windupTargetId = target.id;
-        return true;
-      }
-      case 'thor': {
-        p.mana -= cost;
-        p.eCd = p.eMaxCd;
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        p.windupTimer = 0.15;
-        p.windupSlot = 'e';
-        p.windupAimX = aimX;
-        p.windupAimY = aimY;
-        return true;
-      }
-      case 'naruto': {
-        p.mana -= cost;
-        p.eCd = p.eMaxCd;
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        p.windupTimer = 0.5;
-        p.windupSlot = 'e';
-        p.windupAimX = aimX;
-        p.windupAimY = aimY;
-        this.spawnSpriteEffect('yingfenshenjiansu', p.x, p.y, 0, 0.68, true, false, '10000044', undefined, owner, 2.2);
-        this.spawnBurst(p.x, p.y, 12, '#fdba74', 45, 160, 3.0, true);
-        return true;
-      }
-      default: {
-        return this.executeHeroESkill(p, p.heroId, aimX, aimY, power, false, cost);
-      }
-    }
-  }
-
-  private executeHeroESkill(
-    p: Player,
-    sourceHeroId: HeroId,
-    aimX: number,
-    aimY: number,
-    power: number,
-    isKakashiBorrowed: boolean,
-    manaCost = 0
-  ): boolean {
-    const owner = this.getActorOwnerKey(p);
-    const fromPlayer = !p.isBot;
-    const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
-
-    switch (sourceHeroId) {
-      case 'zoro': {
-        if (!isKakashiBorrowed && p.eCharges <= 0) return false;
-        const cat = getTankCatalog('zoro')!;
-        const skin = ZORO_SKINS[p.zoroSkin];
-        if (!isKakashiBorrowed) {
-          p.mana -= manaCost;
-          p.eCd = p.eMaxCd;
-          p.eCharges = Math.max(0, p.eCharges - 1);
-          if (p.eRechargeTimer <= 0) p.eRechargeTimer = p.eRechargeInterval;
-        }
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-
-        this.projectiles.push({
-          id: this.nextId++,
-          x: p.x + Math.cos(aimAngle) * 24,
-          y: p.y + Math.sin(aimAngle) * 24,
-          startX: p.x,
-          startY: p.y,
-          vx: Math.cos(aimAngle) * 800,
-          vy: Math.sin(aimAngle) * 800,
-          speed: 800,
-          radius: 68,
-          damage: Math.round(power * 3.22),
-          fromPlayer,
-          pierce: true,
-          hitIds: new Set(),
-          life: 480 / 800,
-          maxLife: 480 / 800,
-          color: skin.accentColor,
-          coreColor: '#ffffff',
-          slowDuration: 2.0,
-          slowPct: 0.5,
-          isSkill: true,
-          appliesOniMark: !isKakashiBorrowed,
-          trueDmgMissingPct: isKakashiBorrowed ? 0 : 0.05,
-          throughWalls: true,
-          zoroSkin: p.zoroSkin,
-          tankId: '10000077',
-          elapsed: 0,
-        });
-
-        this.spawnSpriteEffect(
-          'skill_suolong03',
-          p.x + Math.cos(aimAngle) * 16,
-          p.y + Math.sin(aimAngle) * 16,
-          aimAngle,
-          1.34,
-          false,
-          false,
-          '10000077',
-          undefined,
-          owner,
-          1,
-          undefined,
-          false
-        );
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
-        if (!isKakashiBorrowed) {
-          this.playActorVoice(p, 'skillE', { priority: 2, cooldownMs: 250 });
-        }
-        return true;
-      }
-      case 'apocalypse': {
-        const cat = getTankCatalog('apocalypse')!;
-        const sb = cat.skillBullets.e!;
-        const dirX = Math.cos(aimAngle);
-        const dirY = Math.sin(aimAngle);
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        this.projectiles.push({
-          id: this.nextId++,
-          x: p.x + dirX * 20,
-          y: p.y + dirY * 20,
-          startX: p.x,
-          startY: p.y,
-          vx: dirX * 1050,
-          vy: dirY * 1050,
-          speed: 1050,
-          radius: 15,
-          damage: Math.round(power * 2.03),
-          powerSnapshot: power,
-          fromPlayer,
-          life: 840 / 1050,
-          maxLife: 840 / 1050,
-          color: '#ef4444',
-          coreColor: '#ffe4e6',
-          isSkill: true,
-          isApocMissile: true,
-          stunDuration: 0.5,
-          explosionRadius: 120,
-          throughWalls: true,
-          tankId: '10000072',
-          bulletUrl: sb.url,
-          bulletCols: sb.frameCount,
-          bulletFrameWidth: sb.frameWidth,
-          bulletFrameHeight: sb.frameHeight,
-          bulletFps: sb.fps,
-          bulletRenderWidth: sb.renderWidth * 0.82,
-          bulletRenderHeight: sb.renderHeight * 0.82,
-          impactAnim: 'si_tianqi01_blow',
-          impactAnimScale: 0.42,
-          elapsed: 0,
-        });
-        this.spawnSpriteEffect('skill_tianqi02', p.x, p.y, aimAngle, 0.65, false, false, '10000072', undefined, owner, 1.05);
-        this.spawnSpriteEffect('tianqi02_blow', p.x + dirX * 24, p.y + dirY * 24, aimAngle, 0.48, false, false, '10000072', undefined, owner, 1.2);
-        this.spawnBurst(p.x + dirX * 24, p.y + dirY * 24, 10, '#38bdf8', 50, 190, 3.0, true);
-        this.spawnBurst(p.x + dirX * 24, p.y + dirY * 24, 8, '#f97316', 40, 170, 2.8, true);
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
-        return true;
-      }
-      case 'chopper': {
-        if (p.chopperAura) return false;
-        const cat = getTankCatalog('chopper')!;
-        if (!isKakashiBorrowed) {
-          p.mana -= manaCost;
-          p.eCd = 6.0;
-        }
-        p.attackTimer = 0.24;
-        this.triggerTankSpriteAttack(p);
-        p.chopperAura = { remaining: 6.0, tickTimer: 0.5, power };
-        p.damageReduction = Math.max(p.damageReduction, 0.5);
-        p.damageReductionTimer = Math.max(p.damageReductionTimer, 6.0);
-        p.speedBoostTimer = Math.max(p.speedBoostTimer, 6.0);
-        p.speedBoostPct = Math.max(p.speedBoostPct, 0.5);
-        this.zones.push({
-          id: this.nextId++,
-          kind: 'chopperAura',
-          owner,
-          x: p.x,
-          y: p.y,
-          radius: 300,
-          delay: 0,
-          life: 6.0,
-          maxLife: 6.0,
-          detonated: true,
-          damage: 0,
-          power,
-          tickTimer: 0.5,
-          ticksLeft: 0,
-        });
-        this.spawnSpriteEffect('skill_xiaolimao02', p.x, p.y, 0, 0.72, true, false, '10000029', undefined, owner);
-        this.spawnSpriteEffect('buff_xiaolimao02', p.x, p.y, 0, 0.85, true, true, '10000029', 'chopperAura', owner);
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
-        if (!isKakashiBorrowed) {
-          this.playActorVoice(p, 'skillE', { priority: 2, cooldownMs: 300 });
-        }
-        return true;
-      }
-      case 'panda': {
-        if (p.pandaAura) return false;
-        const cat = getTankCatalog('panda')!;
-        let target: { id: number; x: number; y: number; radius: number } | null = null;
-        if (this.mode === 'pvp') {
-          const opp = this.getOpponentFighter(p);
-          if (opp && opp.hp > 0 && Math.hypot(opp.x - p.x, opp.y - p.y) <= 336 + opp.radius) {
-            target = opp;
-          }
-        } else if (!p.isBot) {
-          let bestDist = Infinity;
-          for (const en of this.enemies) {
-            if (en.aiState === 'ko') continue;
-            if (Math.hypot(en.x - p.x, en.y - p.y) > 336 + en.radius) continue;
-            const dAim = Math.hypot(en.x - aimX, en.y - aimY);
-            if (dAim < bestDist) {
-              bestDist = dAim;
-              target = en;
-            }
-          }
-        }
-        if (!target) {
-          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Cần mục tiêu gần!', '#f59e0b', 0.9);
-          return false;
-        }
-        const jumpAngle = Math.atan2(target.y - p.y, target.x - p.x);
-        const dest = { x: target.x, y: target.y };
-        this.resolveEntityWorld(dest, p.radius);
-        p.x = dest.x;
-        p.y = dest.y;
-        p.facingAngle = jumpAngle;
-        p.attackTimer = 0.24;
-        this.triggerTankSpriteAttack(p);
-        p.pandaAura = { remaining: 5.0, tickTimer: 0.25, power };
-        const dmg = Math.round(power * 2.33);
-        if (this.mode === 'pvp') {
-          const opp = this.getOpponentFighter(p);
-          if (opp && opp.hp > 0) {
-            this.damageFighter(opp, p, dmg, p.x, p.y, {
-              knockback: 90,
-              isCrit: true,
-              isSkill: true,
-              lifesteal: 1.0,
-              slowDuration: 2.0,
-              slowPct: 0.5,
-            });
-          }
-        } else {
-          const enTarget = this.enemies.find((e) => e.id === target?.id && e.aiState !== 'ko');
-          if (enTarget) {
-            enTarget.slowTimer = Math.max(enTarget.slowTimer, 2.0);
-            enTarget.slowPct = Math.max(enTarget.slowPct, 0.5);
-            this.damageEnemy(enTarget, dmg, jumpAngle, 90, true, true, { lifesteal: 1.0 });
-          }
-        }
-        this.spawnSpriteEffect('blow_xiongmao_k', target.x, target.y, 0, 0.88, false, false, '10000003', undefined, owner, 1, undefined, true);
-        this.spawnSpriteEffect('buff_xiongmao02', p.x, p.y, 0, 0.92, true, true, '10000003', 'pandaAura', owner);
-        this.playSpatialClip(cat.sounds.e, 0.65, p);
-        return true;
-      }
-      case 'thor': {
-        const cat = getTankCatalog('thor')!;
-        const sb = cat.skillBullets.e!;
-        const bounds = this.getActiveWorldBounds();
-        const rawDist = Math.hypot(aimX - p.x, aimY - p.y);
-        const targetDist = clamp(rawDist, 28, 720);
-        const tx = clamp(p.x + Math.cos(aimAngle) * targetDist, bounds.minX + 40, bounds.maxX - 40);
-        const ty = clamp(p.y + Math.sin(aimAngle) * targetDist, bounds.minY + 40, bounds.maxY - 40);
-        const finalAimAngle = Math.atan2(ty - p.y, tx - p.x);
-        p.facingAngle = finalAimAngle;
-        p.attackTimer = 0.24;
-        this.triggerTankSpriteAttack(p);
-        const muzzleOffset = Math.min(20, Math.hypot(tx - p.x, ty - p.y) * 0.45);
-        const muzzleX = p.x + Math.cos(finalAimAngle) * muzzleOffset;
-        const muzzleY = p.y + Math.sin(finalAimAngle) * muzzleOffset;
-        const flightDist = Math.max(12, Math.hypot(tx - muzzleX, ty - muzzleY));
-        const flightAngle = Math.atan2(ty - muzzleY, tx - muzzleX);
-        const flightTime = flightDist / 900;
-        this.spawnThorElectricBurst(muzzleX, muzzleY, 'medium');
-        this.projectiles.push({
-          id: this.nextId++,
-          x: muzzleX,
-          y: muzzleY,
-          startX: p.x,
-          startY: p.y,
-          vx: Math.cos(flightAngle) * 900,
-          vy: Math.sin(flightAngle) * 900,
-          speed: 900,
-          radius: 17,
-          damage: Math.round(power * 1.7),
-          powerSnapshot: power,
-          fromPlayer,
-          life: flightTime,
-          maxLife: flightTime,
-          targetX: tx,
-          targetY: ty,
-          passThroughUnits: true,
-          color: '#60a5fa',
-          coreColor: '#ffffff',
-          explosionRadius: 192,
-          isSkill: true,
-          appliesThorPassive: !isKakashiBorrowed,
-          throughWalls: true,
-          tankId: '10000039',
-          bulletUrl: sb.url,
-          bulletCols: sb.frameCount,
-          bulletFrameWidth: sb.frameWidth,
-          bulletFrameHeight: sb.frameHeight,
-          bulletFps: sb.fps,
-          bulletRenderWidth: sb.renderWidth * 1.65,
-          bulletRenderHeight: sb.renderHeight * 1.65,
-          impactAnim: 'normal_bullet_blow02',
-          impactAnimScale: 0.95,
-          elapsed: 0,
-        });
-        this.sfx.playThorHammerThrow((p.isBot ? 0.22 : 0.36) * this.getActorSkillAudioScale(p));
-        return true;
-      }
-      case 'kakashi': {
-        this.breakKakashiStealth(p);
-        const cat = getTankCatalog('kakashi')!;
-        if (!isKakashiBorrowed) {
-          p.mana -= manaCost;
-          p.eCd = p.eMaxCd;
-        }
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        this.triggerTankSpriteAttack(p);
-        const kamuiZoneId = this.nextId++;
-        this.spawnSpriteEffect('si_fuzhirenzhe_k01', p.x, p.y, 0, 1.05, false, false, '10000055', undefined, owner, 1, undefined, true);
-        this.zones.push({
-          id: kamuiZoneId,
-          kind: 'kakashiKamui',
-          owner,
-          x: p.x,
-          y: p.y,
-          radius: 192,
-          delay: 0.25,
-          life: 3.0,
-          maxLife: 3.0,
-          detonated: false,
-          damage: 0,
-          power,
-          tickTimer: 1.0,
-          ticksLeft: 3,
-        });
-        this.grantKakashiEmpower(p);
-        this.spawnBurst(p.x, p.y, 20, '#818cf8', 55, 220, 3.6, true);
-        this.spawnFloatingText(p.x, p.y - 36, 'KHÔNG GIAN THẦN UY!', '#818cf8', 1.12);
-        this.playSpatialClip(cat.sounds.e, p.isBot ? 0.5 : 0.82, p);
-        return true;
-      }
-      case 'doraemon': {
-        if (!isKakashiBorrowed) {
-          endDoraemonFlight(p);
-          p.mana -= manaCost;
-          p.eCd = p.eMaxCd;
-        }
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        const bounds = this.getActiveWorldBounds();
-        const dist = Math.min(480, Math.max(40, Math.hypot(aimX - p.x, aimY - p.y)));
-        const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
-        const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
-        const flyDist = Math.hypot(tx - p.x, ty - p.y);
-        const speed = 760;
-        const flyLife = Math.max(0.08, flyDist / speed);
-        const cueId = this.nextId++;
-        this.zones.push({
-          id: cueId,
-          kind: 'doraemonSpaceCue',
-          owner,
-          x: tx,
-          y: ty,
-          radius: 168,
-          delay: 0,
-          life: flyLife + 0.3,
-          maxLife: flyLife + 0.3,
-          detonated: false,
-          damage: 0,
-          power,
-          tickTimer: 0,
-          ticksLeft: 0,
-        });
-        const cat = getTankCatalog('doraemon')!;
-        const sb = cat.skillBullets.e!;
-        this.projectiles.push({
-          id: this.nextId++,
-          x: p.x + Math.cos(aimAngle) * 20,
-          y: p.y + Math.sin(aimAngle) * 20,
-          startX: p.x,
-          startY: p.y,
-          vx: ((tx - p.x) / Math.max(1, flyDist)) * speed,
-          vy: ((ty - p.y) / Math.max(1, flyDist)) * speed,
-          speed,
-          radius: 22,
-          damage: Math.round(power * 3.35),
-          powerSnapshot: power,
-          fromPlayer,
-          life: flyLife,
-          maxLife: flyLife,
-          color: '#818cf8',
-          coreColor: '#e0f2fe',
-          isSkill: true,
-          throughWalls: true,
-          passThroughUnits: true,
-          targetX: tx,
-          targetY: ty,
-          isDoraemonSpaceOrb: true,
-          doraemonCueZoneId: cueId,
-          tankId: '10000080',
-          bulletUrl: sb.url,
-          bulletCols: sb.frameCount,
-          bulletFrameWidth: sb.frameWidth,
-          bulletFrameHeight: sb.frameHeight,
-          bulletFps: sb.fps,
-          bulletRenderWidth: sb.renderWidth * 1.15,
-          bulletRenderHeight: sb.renderHeight * 1.15,
-          isSpherical: true,
-          elapsed: 0,
-        });
-        this.spawnBurst(p.x + Math.cos(aimAngle) * 20, p.y + Math.sin(aimAngle) * 20, 12, '#818cf8', 45, 160, 3.0, true);
-        this.playSpatialClip(cat.sounds.e, p.isBot ? 0.5 : 0.78, p);
-        this.sfx.playDoraemonSpace((p.isBot ? 0.5 : 0.78) * this.getActorSkillAudioScale(p));
-        return true;
-      }
-      case 'luffy': {
-        if (!isKakashiBorrowed) {
-          p.mana -= manaCost;
-          p.eCd = p.eMaxCd;
-        }
-        p.facingAngle = aimAngle;
-        p.luffyChannelTimer = 1.0;
-        p.luffyChannelAngle = aimAngle;
-        const dirX = Math.cos(aimAngle);
-        const dirY = Math.sin(aimAngle);
-        this.delayedEvents = this.delayedEvents.filter(
-          (ev) => !(ev.kind === 'luffyGatlingWave' && (ev.owner ?? 'player') === owner)
-        );
-        for (let i = 0; i < 5; i++) {
-          this.delayedEvents.push({
-            id: this.nextId++,
-            remaining: i * 0.2,
-            owner,
-            kind: 'luffyGatlingWave',
-            dirX,
-            dirY,
-            power,
-          });
-        }
-        this.playSpatialClip(getTankCatalog('luffy')?.sounds.e, p.isBot ? 0.5 : 0.78, p);
-        this.spawnFloatingText(p.x, p.y - 34, 'CAO SU SÚNG MÁY!', '#ef4444', 1.1);
-        return true;
-      }
-      case 'sasuke': {
-        if (!isKakashiBorrowed) {
-          this.handleSasukeOffensiveAction(p);
-          if (p.sasukeIndraReadyTimer > 0) {
-            p.sasukeIndraReadyTimer = 0;
-            p.eCd = p.eMaxCd;
-            p.facingAngle = aimAngle;
-            p.attackTimer = 0.24;
-            const bounds = this.getActiveWorldBounds();
-            const dist = Math.min(600, Math.hypot(aimX - p.x, aimY - p.y));
-            const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
-            const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
-            this.zones.push({
-              id: this.nextId++,
-              kind: 'sasukeIndraCue',
-              owner,
-              x: tx,
-              y: ty,
-              radius: 192,
-              delay: 0.45,
-              life: 0.55,
-              maxLife: 0.55,
-              detonated: false,
-              damage: Math.max(1, Math.round(power * 3.87)),
-              power,
-              tickTimer: 0,
-              ticksLeft: 0,
-            });
-            this.spawnSpriteEffect('slow01', tx, ty, 0, 1.35, false, false, '10000093', undefined, owner);
-            this.spawnBurst(tx, ty, 16, '#a855f7', 55, 195, 3.2, true);
-            this.spawnFloatingText(tx, ty - 34, 'MŨI TÊN INDRA!', '#c084fc', 1.12);
-            this.playSpatialClip(getTankCatalog('sasuke')?.sounds.rProjectile, p.isBot ? 0.48 : 0.78, p);
-            this.sfx.playSasukeIndra((p.isBot ? 0.52 : 0.85) * this.getActorSkillAudioScale(p));
-            return true;
-          }
-          p.mana -= manaCost;
-          p.eCd = 0.25;
-          p.sasukeIndraReadyTimer = 8.0;
-        }
-        p.sasukeSusanooTimer = 8.0;
-        p.damageReduction = Math.max(p.damageReduction, 0.25);
-        p.damageReductionTimer = Math.max(p.damageReductionTimer, 8.0);
-        p.attackTimer = 0.24;
-        this.spriteEffects = this.spriteEffects.filter(
-          (fx) => !(fx.attachTag === 'sasukeSusanoo' && fx.attachOwner === owner)
-        );
-        this.spawnSpriteEffect('buff_zuozhu', p.x, p.y, 0, 0.96, true, true, '10000093', 'sasukeSusanoo', owner, 1, undefined, false, undefined, 8.0);
-        this.spawnSpriteEffect('buff_zuozhu5', p.x, p.y, 0, 0.82, true, true, '10000093', 'sasukeSusanoo', owner, 1, undefined, false, undefined, 8.0);
-        this.spawnSpriteEffect('buff_zuozhu02', p.x, p.y, 0, 0.72, false, false, '10000093', undefined, owner);
-        this.zones.push({
-          id: this.nextId++,
-          kind: 'sasukeSusanooRing',
-          owner,
-          x: p.x,
-          y: p.y,
-          radius: 192,
-          delay: 0,
-          life: 0.9,
-          maxLife: 0.9,
-          detonated: false,
-          damage: 0,
-          power,
-          tickTimer: 0,
-          ticksLeft: 0,
-        });
-        this.spawnBurst(p.x, p.y, 26, '#a855f7', 75, 270, 4.2, true);
-        this.spawnFloatingText(p.x, p.y - 38, 'SUSANOO!', '#c084fc', 1.18);
-        this.playSpatialClip(getTankCatalog('sasuke')?.sounds.r, p.isBot ? 0.55 : 0.85, p);
-        this.sfx.playSasukeSusanoo((p.isBot ? 0.56 : 0.9) * this.getActorSkillAudioScale(p));
-
-        const burstDmg = Math.max(1, Math.round(power * 2.46));
-        if (this.mode === 'pvp') {
-          const opp = this.getOpponentFighter(p);
-          if (opp && opp.hp > 0 && Math.hypot(opp.x - p.x, opp.y - p.y) <= 192 + opp.radius) {
-            if (!isKakashiBorrowed) opp.sasukeEMarkTimer = 3.0;
-            this.damageFighter(opp, p, burstDmg, p.x, p.y, {
-              knockback: 140,
-              isCrit: true,
-              isSkill: true,
-              slowDuration: 2.0,
-              slowPct: 0.5,
-              appliesAmaterasu: !isKakashiBorrowed,
-              amaterasuForm: !isKakashiBorrowed,
-            });
-          }
-        } else if (!p.isBot) {
-          for (const en of this.enemies) {
-            if (en.aiState === 'ko') continue;
-            if (Math.hypot(en.x - p.x, en.y - p.y) <= 192 + en.radius) {
-              if (!isKakashiBorrowed) en.sasukeEMarkTimer = 3.0;
-              en.slowTimer = Math.max(en.slowTimer, 2.0);
-              en.slowPct = Math.max(en.slowPct, 0.5);
-              this.damageEnemy(en, burstDmg, Math.atan2(en.y - p.y, en.x - p.x), 140, true, true, {
-                appliesAmaterasu: !isKakashiBorrowed,
-                amaterasuForm: !isKakashiBorrowed,
-                amaterasuPower: power,
-              });
-            }
-          }
-        }
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.34);
-        return true;
-      }
-      case 'naruto':
-      default: {
-        this.spawnNarutoRasenshuriken(p.x, p.y, p, aimX, aimY, power, 1.0);
-        return true;
-      }
-    }
-  }
-
-  private tryActorCastR(p: Player, aimX: number, aimY: number): boolean {
-    if (p.stunTimer > 0 || p.silenceTimer > 0 || p.windupTimer > 0 || p.forcedMotion) return false;
-    if ((p.heroId === 'panda' || p.heroId === 'kakashi' || p.heroId === 'naruto' || p.heroId === 'luffy' || p.heroId === 'sasuke') && p.rootTimer > 0) {
+    if (
+      (p.heroId === 'panda' ||
+        p.heroId === 'kakashi' ||
+        p.heroId === 'naruto' ||
+        p.heroId === 'luffy' ||
+        p.heroId === 'sasuke') &&
+      p.rootTimer > 0
+    ) {
       if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Định thân!', '#38bdf8', 0.9);
       return false;
     }
     const owner = this.getActorOwnerKey(p);
-    const fromPlayer = !p.isBot;
-    const cost = getRpgEffectiveSkillCost(p, 'r');
-    const power = getPlayerPower(p);
+    const power = p.heroId === 'kakashi' ? getKakashiEffectivePower(p) : getPlayerPower(p);
     const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
-
-    if (p.heroId === 'zoro') {
-      const cat = getTankCatalog('zoro')!;
-      if (p.reflectCharges > 0) {
-        p.reflectCharges = Math.max(0, p.reflectCharges - 1);
-        if (p.reflectCharges === 0) p.reflectWindowTimer = 0;
-        p.facingAngle = aimAngle;
-        p.attackTimer = 0.24;
-        this.projectiles.push({
-          id: this.nextId++,
-          x: p.x + Math.cos(aimAngle) * 26,
-          y: p.y + Math.sin(aimAngle) * 26,
-          startX: p.x,
-          startY: p.y,
-          vx: Math.cos(aimAngle) * 860,
-          vy: Math.sin(aimAngle) * 860,
-          speed: 860,
-          radius: 72,
-          damage: Math.round(power * 1.5),
-          fromPlayer,
-          pierce: true,
-          hitIds: new Set(),
-          life: 0.9,
-          maxLife: 0.9,
-          color: '#ffd166',
-          coreColor: '#ffffff',
-          appliesOniMark: true,
-          throughWalls: true,
-          zoroSkin: p.zoroSkin,
-          tankId: '10000077',
-          elapsed: 0,
-        });
-
-        this.spawnSpriteEffect(
-          'skill_suolong05',
-          p.x,
-          p.y,
-          0,
-          1.16,
-          false,
-          false,
-          '10000077',
-          undefined,
-          owner,
-          1,
-          undefined,
-          false
-        );
-        this.playSpatialClip(cat.sounds.rProjectile, 0.68, p);
-        this.playActorVoice(p, 'skillR', { priority: 2, variantIndex: 1 });
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.42);
-        return true;
-      }
-      if (p.rCd > 0) return false;
-      if (p.mana < cost) {
-        if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
-        return false;
-      }
-      p.mana -= cost;
-      p.rCd = p.rMaxCd;
-      p.facingAngle = aimAngle;
-      p.attackTimer = 0.24;
-      p.parryTimer = 2.0;
-      this.spawnSpriteEffect(
-        'skill_suolong04',
-        p.x,
-        p.y,
-        0,
-        1.06,
-        true,
-        true,
-        '10000077',
-        'zoroParry',
-        owner,
-        1,
-        undefined,
-        false
-      );
-      this.playSpatialClip(cat.sounds.r, 0.68, p);
-      this.playActorVoice(p, 'skillR', { priority: 2, variantIndex: 0 });
-      this.spawnFloatingText(p.x, p.y - 34, 'ĐỠ ĐÒN TAM ĐAO!', '#fbbf24', 1.1);
-      return true;
-    }
 
     if (p.heroId === 'sasuke' && p.sasukeCounterMarkTimer > 0) {
       const markedId = p.sasukeCounterTargetId;
       p.sasukeStealthTimer = 0;
       p.sasukeCounterMarkTimer = 0;
       p.sasukeCounterTargetId = 0;
-      p.rCd = p.rMaxCd;
+      p.eCd = p.eMaxCd;
       const startX = p.x;
       const startY = p.y;
 
@@ -5104,35 +4389,214 @@ export class GameEngine {
       return true;
     }
 
-    if (p.rCd > 0) return false;
+    if (p.eCd > 0) {
+      return false;
+    }
+    const cost = getRpgEffectiveSkillCost(p, 'e');
     if (p.mana < cost) {
       if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
       return false;
     }
 
-    switch (p.heroId) {
-      case 'apocalypse': {
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+    if (p.heroId === 'apocalypse') {
+      p.mana -= cost;
+      p.eCd = p.eMaxCd;
+      p.facingAngle = aimAngle;
+      p.attackTimer = 0.24;
+      p.windupTimer = 0.1;
+      p.windupSlot = 'e';
+      p.windupAimX = aimX;
+      p.windupAimY = aimY;
+      return true;
+    }
+
+    return this.executeHeroESkill(p, p.heroId, aimX, aimY, power, false, cost);
+  }
+
+  private executeHeroESkill(
+    p: Player,
+    sourceHeroId: HeroId,
+    aimX: number,
+    aimY: number,
+    power: number,
+    isKakashiBorrowed: boolean,
+    manaCost = 0
+  ): boolean {
+    const owner = this.getActorOwnerKey(p);
+    const fromPlayer = !p.isBot;
+    const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
+
+    switch (sourceHeroId) {
+      case 'zoro': {
+        if (!isKakashiBorrowed && p.eCharges <= 0) return false;
+        const cat = getTankCatalog('zoro')!;
+        const skin = ZORO_SKINS[p.zoroSkin];
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+          p.eCharges = Math.max(0, p.eCharges - 1);
+          if (p.eRechargeTimer <= 0) p.eRechargeTimer = p.eRechargeInterval;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
-        p.windupTimer = 0.1;
-        p.windupSlot = 'r';
-        p.windupAimX = aimX;
-        p.windupAimY = aimY;
+
+        this.projectiles.push({
+          id: this.nextId++,
+          x: p.x + Math.cos(aimAngle) * 24,
+          y: p.y + Math.sin(aimAngle) * 24,
+          startX: p.x,
+          startY: p.y,
+          vx: Math.cos(aimAngle) * 800,
+          vy: Math.sin(aimAngle) * 800,
+          speed: 800,
+          radius: 68,
+          damage: Math.round(power * 3.22),
+          fromPlayer,
+          pierce: true,
+          hitIds: new Set(),
+          life: 480 / 800,
+          maxLife: 480 / 800,
+          color: skin.accentColor,
+          coreColor: '#ffffff',
+          slowDuration: 2.0,
+          slowPct: 0.5,
+          isSkill: true,
+          appliesOniMark: !isKakashiBorrowed,
+          trueDmgMissingPct: isKakashiBorrowed ? 0 : 0.05,
+          throughWalls: true,
+          zoroSkin: p.zoroSkin,
+          tankId: '10000077',
+          elapsed: 0,
+        });
+
+        this.spawnSpriteEffect(
+          'skill_suolong03',
+          p.x + Math.cos(aimAngle) * 16,
+          p.y + Math.sin(aimAngle) * 16,
+          aimAngle,
+          1.34,
+          false,
+          false,
+          '10000077',
+          undefined,
+          owner,
+          1,
+          undefined,
+          false
+        );
+        this.playSpatialClip(cat.sounds.e, 0.65, p);
+        if (!isKakashiBorrowed) {
+          this.playActorVoice(p, 'skillE', { priority: 2, cooldownMs: 250 });
+        }
+        return true;
+      }
+      case 'apocalypse': {
+        const cat = getTankCatalog('apocalypse')!;
+        const dirX = Math.cos(aimAngle);
+        const dirY = Math.sin(aimAngle);
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        if (this.mode === 'pvp') {
+          const opp = this.getOpponentFighter(p);
+          if (opp && isPointInCone(opp.x, opp.y, p.x, p.y, aimX, aimY, 168 + opp.radius, 30)) {
+            const px = opp.x - p.x;
+            const py = opp.y - p.y;
+            const dist = Math.max(1, Math.hypot(px, py));
+            const dest = this.computeWorldSafeMoveDest(opp.x, opp.y, px / dist, py / dist, 240, opp.radius);
+            opp.x = dest.x;
+            opp.y = dest.y;
+          }
+        } else if (!p.isBot) {
+          for (const en of this.enemies) {
+            if (en.aiState === 'ko') continue;
+            if (isPointInCone(en.x, en.y, p.x, p.y, aimX, aimY, 168 + en.radius, 30)) {
+              const px = en.x - p.x;
+              const py = en.y - p.y;
+              const dist = Math.max(1, Math.hypot(px, py));
+              const dest = this.computeWorldSafeMoveDest(en.x, en.y, px / dist, py / dist, 240, en.radius);
+              en.x = dest.x;
+              en.y = dest.y;
+            }
+          }
+        }
+        const sb = cat.skillBullets.e!;
+        const pelletBudget = new Map<number, number>();
+        const pelletCap = Math.round(power * 2.5);
+        const pelletDmg = Math.round(power * 1.6);
+        for (const deg of [-15, -7.5, 0, 7.5, 15]) {
+          const dir = aimAngle + (deg * Math.PI) / 180;
+          this.projectiles.push({
+            id: this.nextId++,
+            x: p.x + Math.cos(dir) * 18,
+            y: p.y + Math.sin(dir) * 18,
+            startX: p.x,
+            startY: p.y,
+            vx: Math.cos(dir) * 857,
+            vy: Math.sin(dir) * 857,
+            speed: 857,
+            radius: 11,
+            damage: pelletDmg,
+            fromPlayer,
+            isSkill: true,
+            life: 600 / 857,
+            maxLife: 600 / 857,
+            color: '#fbbf24',
+            coreColor: '#ffffff',
+            slowDuration: 2.0,
+            slowPct: 0.5,
+            throughWalls: true,
+            pelletBudget,
+            pelletCap,
+            tankId: '10000072',
+            bulletUrl: sb.url,
+            bulletCols: sb.frameCount,
+            bulletFrameWidth: sb.frameWidth,
+            bulletFrameHeight: sb.frameHeight,
+            bulletFps: sb.fps,
+            bulletRenderWidth: sb.renderWidth * 0.8,
+            bulletRenderHeight: sb.renderHeight * 0.8,
+            impactAnim: 'tianqi02_blow',
+            impactAnimScale: 0.56,
+            elapsed: 0,
+          });
+        }
+        this.spawnSpriteEffect('skill_tianqi02', p.x, p.y, aimAngle, 0.72, false, false, '10000072', undefined, owner, 1.05);
+        this.spawnSpriteEffect('skill_tianqi03', p.x + dirX * 26, p.y + dirY * 26, aimAngle, 0.64, false, false, '10000072', undefined, owner, 1.1);
+        for (const deg of [-15, 0, 15]) {
+          const coneAng = aimAngle + (deg * Math.PI) / 180;
+          this.spawnSpriteEffect(
+            'tianqi02_blow',
+            p.x + Math.cos(coneAng) * 115,
+            p.y + Math.sin(coneAng) * 115,
+            coneAng,
+            0.54,
+            false,
+            false,
+            '10000072',
+            undefined,
+            owner,
+            1.15
+          );
+        }
+        this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 16, '#fbbf24', 80, 260, 3.6, true);
+        this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 12, '#38bdf8', 70, 230, 3.2, true);
+        this.playSpatialClip(cat.sounds.e, 0.65, p);
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.32);
         return true;
       }
       case 'chopper': {
-        if (p.rCharges <= 0) return false;
+        if (!isKakashiBorrowed && p.eCharges <= 0) return false;
         this.triggerTankSpriteAttack(p);
         const cat = getTankCatalog('chopper')!;
-        const sb = cat.skillBullets.r!;
+        const sb = cat.skillBullets.e!;
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
-        p.rCharges = Math.max(0, p.rCharges - 1);
-        if (p.rRechargeTimer <= 0) p.rRechargeTimer = p.rRechargeInterval;
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+          p.eCharges = Math.max(0, p.eCharges - 1);
+          if (p.eRechargeTimer <= 0) p.eRechargeTimer = p.eRechargeInterval;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
 
@@ -5159,6 +4623,7 @@ export class GameEngine {
           slowPct: 0.4,
           knockbackDist: 240,
           stopOnWalls: true,
+          isSkill: true,
           isSpherical: true,
           tankId: '10000029',
           bulletUrl: sb.url,
@@ -5172,7 +4637,6 @@ export class GameEngine {
           impactAnimScale: 1.08,
           elapsed: 0,
         });
-        // Traveling 3D-style energy sphere riding the Chopper R wave + cast sphere burst
         this.spawnSpriteEffect(
           'buff_xiaolimao01',
           p.x + dirX * 44,
@@ -5217,9 +4681,11 @@ export class GameEngine {
         );
         this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 14, '#f472b6', 60, 210, 3.6, true);
         this.spawnBurst(p.x + dirX * 26, p.y + dirY * 26, 10, '#34d399', 50, 180, 3.2, true);
-        this.playSpatialClip(cat.sounds.r, 0.65, p);
+        this.playSpatialClip(cat.sounds.e, 0.65, p);
         this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.24);
-        this.playActorVoice(p, 'skillR', { priority: 2, cooldownMs: 250 });
+        if (!isKakashiBorrowed) {
+          this.playActorVoice(p, 'skillE', { priority: 2, cooldownMs: 250 });
+        }
         return true;
       }
       case 'panda': {
@@ -5234,8 +4700,10 @@ export class GameEngine {
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
         if (dist < 10) return false;
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         p.iframeTimer = Math.max(p.iframeTimer, dist / 720);
@@ -5248,7 +4716,7 @@ export class GameEngine {
           hitIds: new Set(),
         };
         this.spawnSpriteEffect('buff_xiongmao03', p.x, p.y, 0, 0.96, true, true, '10000003', 'pandaRoll', owner, 1, undefined, true);
-        this.playSpatialClip(cat.sounds.r, 0.65, p);
+        this.playSpatialClip(cat.sounds.e, 0.65, p);
         return true;
       }
       case 'thor': {
@@ -5256,8 +4724,10 @@ export class GameEngine {
         const dist = Math.min(600, Math.hypot(aimX - p.x, aimY - p.y));
         const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
         const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         this.triggerTankSpriteAttack(p);
@@ -5281,16 +4751,11 @@ export class GameEngine {
           tickTimer: 0,
           ticksLeft: 0,
         });
-        this.playSpatialClip(getTankCatalog('thor')?.sounds.r, p.isBot ? 0.24 : 0.38, p);
+        this.playSpatialClip(getTankCatalog('thor')?.sounds.e, p.isBot ? 0.24 : 0.38, p);
         this.sfx.playThorRCast((p.isBot ? 0.22 : 0.36) * this.getActorSkillAudioScale(p));
         return true;
       }
       case 'kakashi': {
-        if (p.rCd > 0) return false;
-        if (p.mana < cost) {
-          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
-          return false;
-        }
         const cat = getTankCatalog('kakashi')!;
         const dest = this.computeWorldSafeMoveDest(
           p.x,
@@ -5304,8 +4769,10 @@ export class GameEngine {
         if (dist < 10) return false;
         this.breakKakashiStealth(p);
         const effPower = getKakashiEffectivePower(p);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         this.triggerTankSpriteAttack(p);
@@ -5326,13 +4793,15 @@ export class GameEngine {
         this.grantKakashiEmpower(p);
         this.spawnBurst(p.x, p.y, 16, '#38bdf8', 65, 220, 3.4, true);
         this.spawnFloatingText(p.x, p.y - 34, 'LÔI THIẾT ĐAO!', '#38bdf8', 1.15);
-        this.playSpatialClip(cat.sounds.r, p.isBot ? 0.45 : 0.72, p);
+        this.playSpatialClip(cat.sounds.e, p.isBot ? 0.45 : 0.72, p);
         return true;
       }
       case 'doraemon': {
-        endDoraemonFlight(p);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          endDoraemonFlight(p);
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         const dest = this.computeWorldBlinkDest(p.x, p.y, aimX, aimY, 600, p.radius);
@@ -5340,7 +4809,7 @@ export class GameEngine {
         const speed = 820;
         const flyLife = Math.max(0.08, flyDist / speed);
         const cat = getTankCatalog('doraemon')!;
-        const sb = cat.skillBullets.r!;
+        const sb = cat.skillBullets.e!;
         const dirX = flyDist > 1 ? (dest.x - p.x) / flyDist : Math.cos(aimAngle);
         const dirY = flyDist > 1 ? (dest.y - p.y) / flyDist : Math.sin(aimAngle);
         this.projectiles.push({
@@ -5356,6 +4825,7 @@ export class GameEngine {
           damage: 0,
           powerSnapshot: power,
           fromPlayer,
+          isSkill: true,
           life: flyLife,
           maxLife: flyLife,
           color: '#e879f9',
@@ -5377,7 +4847,7 @@ export class GameEngine {
           elapsed: 0,
         });
         this.spawnBurst(p.x + dirX * 18, p.y + dirY * 18, 12, '#e879f9', 45, 160, 3.0, true);
-        this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.78, p);
+        this.playSpatialClip(cat.sounds.e, p.isBot ? 0.5 : 0.78, p);
         this.sfx.playDoraemonPortal((p.isBot ? 0.5 : 0.78) * this.getActorSkillAudioScale(p));
         return true;
       }
@@ -5391,9 +4861,11 @@ export class GameEngine {
           p.radius
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
-        applyLuffyRCooldownReset(p);
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+          applyLuffyRCooldownReset(p);
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         if (dist >= 12) {
@@ -5419,15 +4891,17 @@ export class GameEngine {
         this.spawnSpriteEffect('normal_bullet_blow', p.x, p.y, aimAngle, 0.95, false, false, '10000046', undefined, owner, 1, undefined, true);
         this.spawnSpriteEffect('fxstart_xiangpijuquan', p.x + Math.cos(aimAngle) * 76, p.y + Math.sin(aimAngle) * 76, aimAngle, 1.05, false, false, '10000046', undefined, owner, 0.65, undefined, true);
         this.spawnBurst(p.x, p.y, 16, '#facc15', 60, 210, 3.6, true);
-        this.playSpatialClip(getTankCatalog('luffy')?.sounds.r, p.isBot ? 0.5 : 0.78, p);
+        this.playSpatialClip(getTankCatalog('luffy')?.sounds.e, p.isBot ? 0.5 : 0.78, p);
         this.sfx.playLuffyGiant((p.isBot ? 0.45 : 0.7) * this.getActorSkillAudioScale(p));
         this.emitHud(true);
         return true;
       }
       case 'sasuke': {
-        this.handleSasukeOffensiveAction(p);
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          this.handleSasukeOffensiveAction(p);
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         p.sasukeCounterStanceTimer = 4.0;
@@ -5454,8 +4928,10 @@ export class GameEngine {
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
         if (dist < 10) return false;
-        p.mana -= cost;
-        p.rCd = p.rMaxCd;
+        if (!isKakashiBorrowed) {
+          p.mana -= manaCost;
+          p.eCd = p.eMaxCd;
+        }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         this.triggerTankSpriteAttack(p);
@@ -5486,8 +4962,465 @@ export class GameEngine {
           undefined,
           true
         );
-        this.playSpatialClip(cat.sounds.r, p.isBot ? 0.4 : 0.6, p);
+        this.playSpatialClip(cat.sounds.e, p.isBot ? 0.4 : 0.6, p);
         this.spawnBurst(p.x, p.y, 12, '#f97316', 55, 200, 3.2, true);
+        return true;
+      }
+    }
+  }
+
+  private tryActorCastR(p: Player, aimX: number, aimY: number): boolean {
+    if (p.stunTimer > 0 || p.silenceTimer > 0 || p.windupTimer > 0 || p.forcedMotion) return false;
+    const owner = this.getActorOwnerKey(p);
+    const activeKamui =
+      p.heroId === 'kakashi'
+        ? this.zones.find((z) => z.kind === 'kakashiKamui' && z.owner === owner && !z.detonated && z.life > 0)
+        : undefined;
+
+    if (activeKamui) {
+      // Allow manual recast to cancel Kamui without dealing expiry blast damage (must be open >= 0.2s)
+      if (activeKamui.delay > 0 || activeKamui.maxLife - activeKamui.life < 0.2) {
+        return false;
+      }
+      activeKamui.detonated = true;
+      activeKamui.life = 0;
+      this.zones = this.zones.filter((z) => z.id !== activeKamui.id);
+      this.spriteEffects = this.spriteEffects.filter((fx) => fx.attachZoneId !== activeKamui.id);
+      this.spawnBurst(activeKamui.x, activeKamui.y, 18, '#818cf8', 50, 190, 3.2, true);
+      this.spawnFloatingText(p.x, p.y - 34, 'ĐÓNG KAMUI!', '#818cf8', 1.05);
+      this.emitHud(true);
+      return true;
+    }
+
+    const fromPlayer = !p.isBot;
+    const cost = getRpgEffectiveSkillCost(p, 'r');
+    const power = p.heroId === 'kakashi' ? getKakashiEffectivePower(p) : getPlayerPower(p);
+    const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
+
+    if (p.heroId === 'zoro') {
+      const cat = getTankCatalog('zoro')!;
+      if (p.reflectCharges > 0) {
+        p.reflectCharges = Math.max(0, p.reflectCharges - 1);
+        if (p.reflectCharges === 0) p.reflectWindowTimer = 0;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        this.projectiles.push({
+          id: this.nextId++,
+          x: p.x + Math.cos(aimAngle) * 26,
+          y: p.y + Math.sin(aimAngle) * 26,
+          startX: p.x,
+          startY: p.y,
+          vx: Math.cos(aimAngle) * 860,
+          vy: Math.sin(aimAngle) * 860,
+          speed: 860,
+          radius: 72,
+          damage: Math.round(power * 1.5),
+          fromPlayer,
+          pierce: true,
+          hitIds: new Set(),
+          life: 0.9,
+          maxLife: 0.9,
+          color: '#ffd166',
+          coreColor: '#ffffff',
+          appliesOniMark: true,
+          throughWalls: true,
+          zoroSkin: p.zoroSkin,
+          tankId: '10000077',
+          elapsed: 0,
+        });
+
+        this.spawnSpriteEffect(
+          'skill_suolong05',
+          p.x,
+          p.y,
+          0,
+          1.16,
+          false,
+          false,
+          '10000077',
+          undefined,
+          owner,
+          1,
+          undefined,
+          false
+        );
+        this.playSpatialClip(cat.sounds.rProjectile, 0.68, p);
+        this.playActorVoice(p, 'skillR', { priority: 2, variantIndex: 1 });
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.42);
+        return true;
+      }
+      if (p.rCd > 0) return false;
+      if (p.mana < cost) {
+        if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
+        return false;
+      }
+      p.mana -= cost;
+      p.rCd = p.rMaxCd;
+      p.facingAngle = aimAngle;
+      p.attackTimer = 0.24;
+      p.parryTimer = 2.0;
+      this.spawnSpriteEffect(
+        'skill_suolong04',
+        p.x,
+        p.y,
+        0,
+        1.06,
+        true,
+        true,
+        '10000077',
+        'zoroParry',
+        owner,
+        1,
+        undefined,
+        false
+      );
+      this.playSpatialClip(cat.sounds.r, 0.68, p);
+      this.playActorVoice(p, 'skillR', { priority: 2, variantIndex: 0 });
+      this.spawnFloatingText(p.x, p.y - 34, 'ĐỠ ĐÒN TAM ĐAO!', '#fbbf24', 1.1);
+      return true;
+    }
+
+    if (p.rCd > 0) return false;
+    if (p.mana < cost) {
+      if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Thiếu Mana!', '#94a3b8', 0.9);
+      return false;
+    }
+
+    switch (p.heroId) {
+      case 'apocalypse': {
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        p.windupTimer = 0.1;
+        p.windupSlot = 'r';
+        p.windupAimX = aimX;
+        p.windupAimY = aimY;
+        return true;
+      }
+      case 'chopper': {
+        if (p.chopperAura) return false;
+        const cat = getTankCatalog('chopper')!;
+        p.mana -= cost;
+        p.rCd = 6.0;
+        p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
+        p.chopperAura = { remaining: 6.0, tickTimer: 0.5, power };
+        p.damageReduction = Math.max(p.damageReduction, 0.5);
+        p.damageReductionTimer = Math.max(p.damageReductionTimer, 6.0);
+        p.speedBoostTimer = Math.max(p.speedBoostTimer, 6.0);
+        p.speedBoostPct = Math.max(p.speedBoostPct, 0.5);
+        this.zones.push({
+          id: this.nextId++,
+          kind: 'chopperAura',
+          owner,
+          x: p.x,
+          y: p.y,
+          radius: 300,
+          delay: 0,
+          life: 6.0,
+          maxLife: 6.0,
+          detonated: true,
+          damage: 0,
+          power,
+          tickTimer: 0.5,
+          ticksLeft: 0,
+        });
+        this.spawnSpriteEffect('skill_xiaolimao02', p.x, p.y, 0, 0.72, true, false, '10000029', undefined, owner);
+        this.spawnSpriteEffect('buff_xiaolimao02', p.x, p.y, 0, 0.85, true, true, '10000029', 'chopperAura', owner);
+        this.playSpatialClip(cat.sounds.r, 0.65, p);
+        this.playActorVoice(p, 'skillR', { priority: 2, cooldownMs: 300 });
+        return true;
+      }
+      case 'panda': {
+        if (p.pandaAura) return false;
+        let target: { id: number; x: number; y: number } | null = null;
+        if (this.mode === 'pvp') {
+          const opp = this.getOpponentFighter(p);
+          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 336 + opp.radius) {
+            target = opp;
+          }
+        } else if (!p.isBot) {
+          let bestDist = Infinity;
+          for (const en of this.enemies) {
+            if (en.aiState === 'ko') continue;
+            if (Math.hypot(en.x - p.x, en.y - p.y) > 336 + en.radius) continue;
+            const dAim = Math.hypot(en.x - aimX, en.y - aimY);
+            if (dAim < bestDist) {
+              bestDist = dAim;
+              target = en;
+            }
+          }
+        }
+        if (!target) {
+          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Cần mục tiêu gần!', '#f59e0b', 0.9);
+          return false;
+        }
+        p.mana -= cost;
+        p.rCd = 5.1;
+        p.facingAngle = Math.atan2(target.y - p.y, target.x - p.x);
+        p.attackTimer = 0.24;
+        p.windupTimer = 0.1;
+        p.windupSlot = 'r';
+        p.windupAimX = target.x;
+        p.windupAimY = target.y;
+        p.windupTargetId = target.id;
+        return true;
+      }
+      case 'thor': {
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        p.windupTimer = 0.15;
+        p.windupSlot = 'r';
+        p.windupAimX = aimX;
+        p.windupAimY = aimY;
+        return true;
+      }
+      case 'kakashi': {
+        this.breakKakashiStealth(p);
+        const cat = getTankCatalog('kakashi')!;
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
+        const kamuiZoneId = this.nextId++;
+        this.spawnSpriteEffect('si_fuzhirenzhe_k01', p.x, p.y, 0, 1.05, false, false, '10000055', undefined, owner, 1, undefined, true);
+        this.zones.push({
+          id: kamuiZoneId,
+          kind: 'kakashiKamui',
+          owner,
+          x: p.x,
+          y: p.y,
+          radius: 192,
+          delay: 0.25,
+          life: 3.0,
+          maxLife: 3.0,
+          detonated: false,
+          damage: 0,
+          power,
+          tickTimer: 1.0,
+          ticksLeft: 3,
+        });
+        this.grantKakashiEmpower(p);
+        this.spawnBurst(p.x, p.y, 20, '#818cf8', 55, 220, 3.6, true);
+        this.spawnFloatingText(p.x, p.y - 36, 'KHÔNG GIAN THẦN UY!', '#818cf8', 1.12);
+        this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.82, p);
+        return true;
+      }
+      case 'doraemon': {
+        endDoraemonFlight(p);
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        const bounds = this.getActiveWorldBounds();
+        const dist = Math.min(480, Math.max(40, Math.hypot(aimX - p.x, aimY - p.y)));
+        const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
+        const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
+        const flyDist = Math.hypot(tx - p.x, ty - p.y);
+        const speed = 760;
+        const flyLife = Math.max(0.08, flyDist / speed);
+        const cueId = this.nextId++;
+        this.zones.push({
+          id: cueId,
+          kind: 'doraemonSpaceCue',
+          owner,
+          x: tx,
+          y: ty,
+          radius: 168,
+          delay: 0,
+          life: flyLife + 0.3,
+          maxLife: flyLife + 0.3,
+          detonated: false,
+          damage: 0,
+          power,
+          tickTimer: 0,
+          ticksLeft: 0,
+        });
+        const cat = getTankCatalog('doraemon')!;
+        const sb = cat.skillBullets.r!;
+        this.projectiles.push({
+          id: this.nextId++,
+          x: p.x + Math.cos(aimAngle) * 20,
+          y: p.y + Math.sin(aimAngle) * 20,
+          startX: p.x,
+          startY: p.y,
+          vx: ((tx - p.x) / Math.max(1, flyDist)) * speed,
+          vy: ((ty - p.y) / Math.max(1, flyDist)) * speed,
+          speed,
+          radius: 22,
+          damage: Math.round(power * 3.35),
+          powerSnapshot: power,
+          fromPlayer,
+          life: flyLife,
+          maxLife: flyLife,
+          color: '#818cf8',
+          coreColor: '#e0f2fe',
+          isSkill: true,
+          throughWalls: true,
+          passThroughUnits: true,
+          targetX: tx,
+          targetY: ty,
+          isDoraemonSpaceOrb: true,
+          doraemonCueZoneId: cueId,
+          tankId: '10000080',
+          bulletUrl: sb.url,
+          bulletCols: sb.frameCount,
+          bulletFrameWidth: sb.frameWidth,
+          bulletFrameHeight: sb.frameHeight,
+          bulletFps: sb.fps,
+          bulletRenderWidth: sb.renderWidth * 1.15,
+          bulletRenderHeight: sb.renderHeight * 1.15,
+          isSpherical: true,
+          elapsed: 0,
+        });
+        this.spawnBurst(p.x + Math.cos(aimAngle) * 20, p.y + Math.sin(aimAngle) * 20, 12, '#818cf8', 45, 160, 3.0, true);
+        this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.78, p);
+        this.sfx.playDoraemonSpace((p.isBot ? 0.5 : 0.78) * this.getActorSkillAudioScale(p));
+        return true;
+      }
+      case 'luffy': {
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.luffyChannelTimer = 1.0;
+        p.luffyChannelAngle = aimAngle;
+        const dirX = Math.cos(aimAngle);
+        const dirY = Math.sin(aimAngle);
+        this.delayedEvents = this.delayedEvents.filter(
+          (ev) => !(ev.kind === 'luffyGatlingWave' && (ev.owner ?? 'player') === owner)
+        );
+        for (let i = 0; i < 5; i++) {
+          this.delayedEvents.push({
+            id: this.nextId++,
+            remaining: i * 0.2,
+            owner,
+            kind: 'luffyGatlingWave',
+            dirX,
+            dirY,
+            power,
+          });
+        }
+        this.playSpatialClip(getTankCatalog('luffy')?.sounds.r, p.isBot ? 0.5 : 0.78, p);
+        this.spawnFloatingText(p.x, p.y - 34, 'CAO SU SÚNG MÁY!', '#ef4444', 1.1);
+        return true;
+      }
+      case 'sasuke': {
+        this.handleSasukeOffensiveAction(p);
+        if (p.sasukeIndraReadyTimer > 0) {
+          p.sasukeIndraReadyTimer = 0;
+          p.rCd = p.rMaxCd;
+          p.facingAngle = aimAngle;
+          p.attackTimer = 0.24;
+          const bounds = this.getActiveWorldBounds();
+          const dist = Math.min(600, Math.hypot(aimX - p.x, aimY - p.y));
+          const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
+          const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
+          this.zones.push({
+            id: this.nextId++,
+            kind: 'sasukeIndraCue',
+            owner,
+            x: tx,
+            y: ty,
+            radius: 192,
+            delay: 0.45,
+            life: 0.55,
+            maxLife: 0.55,
+            detonated: false,
+            damage: Math.max(1, Math.round(power * 3.87)),
+            power,
+            tickTimer: 0,
+            ticksLeft: 0,
+          });
+          this.spawnSpriteEffect('slow01', tx, ty, 0, 1.35, false, false, '10000093', undefined, owner);
+          this.spawnBurst(tx, ty, 16, '#a855f7', 55, 195, 3.2, true);
+          this.spawnFloatingText(tx, ty - 34, 'MŨI TÊN INDRA!', '#c084fc', 1.12);
+          this.playSpatialClip(getTankCatalog('sasuke')?.sounds.rProjectile, p.isBot ? 0.48 : 0.78, p);
+          this.sfx.playSasukeIndra((p.isBot ? 0.52 : 0.85) * this.getActorSkillAudioScale(p));
+          return true;
+        }
+        p.mana -= cost;
+        p.rCd = 0.25;
+        p.sasukeIndraReadyTimer = 8.0;
+        p.sasukeSusanooTimer = 8.0;
+        p.damageReduction = Math.max(p.damageReduction, 0.25);
+        p.damageReductionTimer = Math.max(p.damageReductionTimer, 8.0);
+        p.attackTimer = 0.24;
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'sasukeSusanoo' && fx.attachOwner === owner)
+        );
+        this.spawnSpriteEffect('buff_zuozhu', p.x, p.y, 0, 0.96, true, true, '10000093', 'sasukeSusanoo', owner, 1, undefined, false, undefined, 8.0);
+        this.spawnSpriteEffect('buff_zuozhu5', p.x, p.y, 0, 0.82, true, true, '10000093', 'sasukeSusanoo', owner, 1, undefined, false, undefined, 8.0);
+        this.spawnSpriteEffect('buff_zuozhu02', p.x, p.y, 0, 0.72, false, false, '10000093', undefined, owner);
+        this.zones.push({
+          id: this.nextId++,
+          kind: 'sasukeSusanooRing',
+          owner,
+          x: p.x,
+          y: p.y,
+          radius: 192,
+          delay: 0,
+          life: 0.9,
+          maxLife: 0.9,
+          detonated: false,
+          damage: 0,
+          power,
+          tickTimer: 0,
+          ticksLeft: 0,
+        });
+        this.spawnBurst(p.x, p.y, 26, '#a855f7', 75, 270, 4.2, true);
+        this.spawnFloatingText(p.x, p.y - 38, 'SUSANOO!', '#c084fc', 1.18);
+        this.playSpatialClip(getTankCatalog('sasuke')?.sounds.r, p.isBot ? 0.55 : 0.85, p);
+        this.sfx.playSasukeSusanoo((p.isBot ? 0.56 : 0.9) * this.getActorSkillAudioScale(p));
+
+        const burstDmg = Math.max(1, Math.round(power * 2.46));
+        if (this.mode === 'pvp') {
+          const opp = this.getOpponentFighter(p);
+          if (opp && opp.hp > 0 && Math.hypot(opp.x - p.x, opp.y - p.y) <= 192 + opp.radius) {
+            opp.sasukeEMarkTimer = 3.0;
+            this.damageFighter(opp, p, burstDmg, p.x, p.y, {
+              knockback: 140,
+              isCrit: true,
+              isSkill: true,
+              slowDuration: 2.0,
+              slowPct: 0.5,
+              appliesAmaterasu: true,
+              amaterasuForm: true,
+            });
+          }
+        } else if (!p.isBot) {
+          for (const en of this.enemies) {
+            if (en.aiState === 'ko') continue;
+            if (Math.hypot(en.x - p.x, en.y - p.y) <= 192 + en.radius) {
+              en.sasukeEMarkTimer = 3.0;
+              en.slowTimer = Math.max(en.slowTimer, 2.0);
+              en.slowPct = Math.max(en.slowPct, 0.5);
+              this.damageEnemy(en, burstDmg, Math.atan2(en.y - p.y, en.x - p.x), 140, true, true, {
+                appliesAmaterasu: true,
+                amaterasuForm: true,
+                amaterasuPower: power,
+              });
+            }
+          }
+        }
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.34);
+        return true;
+      }
+      case 'naruto':
+      default: {
+        p.mana -= cost;
+        p.rCd = p.rMaxCd;
+        p.facingAngle = aimAngle;
+        p.attackTimer = 0.24;
+        p.windupTimer = 0.5;
+        p.windupSlot = 'r';
+        p.windupAimX = aimX;
+        p.windupAimY = aimY;
+        this.spawnSpriteEffect('yingfenshenjiansu', p.x, p.y, 0, 0.68, true, false, '10000044', undefined, owner, 2.2);
+        this.spawnBurst(p.x, p.y, 12, '#fdba74', 45, 160, 3.0, true);
         return true;
       }
     }
@@ -5702,8 +5635,8 @@ export class GameEngine {
     const inKamuiStasis = p.hp > 0 && this.isUnitInKamuiStasis(p.x, p.y);
     if (inKamuiStasis) {
       if (p.comboRuntime) this.cancelActorCombo(p, false);
-      if (p.heroId === 'kakashi' && input.wantsE) {
-        this.executeActorSkillWithRing(p, 'e', input.aimX, input.aimY);
+      if (p.heroId === 'kakashi' && input.wantsR) {
+        this.executeActorSkillWithRing(p, 'r', input.aimX, input.aimY);
       }
       p.forcedMotion = null;
       p.vx *= Math.pow(0.03, dt);
@@ -6038,8 +5971,6 @@ export class GameEngine {
         }
         p.comboStep = (p.comboStep % 3) + 1;
         p.comboResetTimer = 1.65;
-        p.squashX = 1.14;
-        p.squashY = 0.88;
 
         const sb = cat?.skillBullets.q;
         const speed = stats.speedWorld || 840;
@@ -6170,8 +6101,6 @@ export class GameEngine {
         this.resolveEntityWorld(p, p.radius);
         p.comboStep = (p.comboStep % 3) + 1;
         p.comboResetTimer = 1.65;
-        p.squashX = 1.16;
-        p.squashY = 0.86;
 
         this.spawnSpriteEffect(
           'sakuga_thunder_slash_01',
@@ -6218,8 +6147,6 @@ export class GameEngine {
 
       p.comboStep = (p.comboStep % 3) + 1;
       p.comboResetTimer = 1.65;
-      p.squashX = 1.16;
-      p.squashY = 0.86;
 
       const sakuga = resolveMeleeSakugaComboVfx(p.heroId, p.comboStep);
       const slashColor = isZoroScatter
@@ -6237,7 +6164,7 @@ export class GameEngine {
       const scatterScaleMult = isZoroScatter ? 1.24 : 1;
 
       if (sakuga) {
-        const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.55);
+        const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.92);
         this.spawnSpriteEffect(
           sakuga.slashAnim,
           p.x + Math.cos(angle) * primaryOffset,
@@ -6259,7 +6186,7 @@ export class GameEngine {
         );
         if (sakuga.secondarySlash) {
           const sec = sakuga.secondarySlash;
-          const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.55);
+          const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.92);
           this.spawnSpriteEffect(
             sec.anim,
             p.x + Math.cos(angle) * secOffset,
@@ -6282,7 +6209,7 @@ export class GameEngine {
         }
         if (sakuga.finisherBurst) {
           const burst = sakuga.finisherBurst;
-          const burstOffset = Math.min(burst.forwardOffset, stats.rangeWorld * 0.65);
+          const burstOffset = Math.min(burst.forwardOffset, stats.rangeWorld);
           this.spawnSpriteEffect(
             burst.anim,
             p.x + Math.cos(angle) * burstOffset,
@@ -6429,7 +6356,6 @@ export class GameEngine {
 
       if (hits.length > 0) {
         this.hitstopTimer = Math.max(this.hitstopTimer, anyCrit ? 0.044 : 0.025);
-        this.shakeTrauma = Math.min(1, this.shakeTrauma + (anyCrit ? 0.32 : 0.16));
         this.sfx.playHit(anyCrit, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
       }
       if (cat?.sounds.basic) {
@@ -6584,7 +6510,7 @@ export class GameEngine {
     damageScale: number
   ): void {
     const cat = getTankCatalog('naruto')!;
-    const sb = cat.skillBullets.e!;
+    const sb = cat.skillBullets.r!;
     const bounds = this.getActiveWorldBounds();
     const rawAimAngle = Math.atan2(aimY - originY, aimX - originX);
     const rawDist = Math.hypot(aimX - originX, aimY - originY);
@@ -6685,8 +6611,6 @@ export class GameEngine {
     const animDur = Math.max(0.22, stats.hitDelay + 0.1);
     clone.attackDuration = animDur;
     clone.attackTimer = animDur;
-    clone.squashX = 1.16;
-    clone.squashY = 0.86;
 
     if (dashDistance > 4 && !clone.forcedMotion) {
       const dest = this.computeWorldSafeMoveDest(
@@ -6721,7 +6645,7 @@ export class GameEngine {
     const sakuga = resolveMeleeSakugaComboVfx('naruto', clone.comboStep);
     const slashColor = sakuga?.accentColor ?? '#fb923c';
     if (sakuga) {
-      const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.55);
+      const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.92);
       this.spawnSpriteEffect(
         sakuga.slashAnim,
         clone.x + Math.cos(angle) * primaryOffset,
@@ -6743,7 +6667,7 @@ export class GameEngine {
       );
       if (sakuga.secondarySlash) {
         const sec = sakuga.secondarySlash;
-        const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.55);
+        const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.92);
         this.spawnSpriteEffect(
           sec.anim,
           clone.x + Math.cos(angle) * secOffset,
@@ -7299,13 +7223,10 @@ export class GameEngine {
 
     if (hits.length > 0) {
       this.hitstopTimer = Math.max(this.hitstopTimer, step.hitstopSec);
-      this.shakeTrauma = Math.min(1, this.shakeTrauma + step.shake);
       this.sfx.playHit(isFinisher, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
       if (p.heroId === 'naruto') {
         this.narutoFocusTargetByOwner[owner] = { id: hits[0].id, timer: 2.0 };
       }
-    } else if (step.isFinisher && step.shake > 0) {
-      this.shakeTrauma = Math.min(1, this.shakeTrauma + step.shake * 0.45);
     }
 
     if (this.mode === 'pvp') {
@@ -8982,7 +8903,7 @@ export class GameEngine {
     this.spawnSpriteEffect('si_xuanwo_k01', proj.x, proj.y, 0, 1.05, false, true, '10000044', undefined, owner, 1, undefined, false, vortexZoneId, 4.0);
     this.spawnBurst(proj.x, proj.y, 24, '#f97316', 75, 290, 4.2, true);
     this.spawnBurst(proj.x, proj.y, 16, '#fef08a', 55, 220, 3.2, true);
-    this.playSpatialClip(cat?.sounds.e, proj.fromPlayer ? 0.85 : 0.55, proj);
+    this.playSpatialClip(cat?.sounds.r, proj.fromPlayer ? 0.85 : 0.55, proj);
 
     if (this.mode === 'pvp') {
       const target = proj.fromPlayer ? this.bot : this.player;
@@ -9160,7 +9081,7 @@ export class GameEngine {
     this.spawnSpriteEffect('si_fuzhirenzhe_k03', z.x, z.y, 0, 1.18, false, false, '10000055', undefined, z.owner, 1, undefined, true);
     this.spawnBurst(z.x, z.y, 28, '#818cf8', 85, 310, 4.4, true);
     this.spawnBurst(z.x, z.y, 16, '#38bdf8', 60, 240, 3.4, true);
-    this.playSpatialClip(cat?.sounds.e, z.owner === 'bot' ? 0.55 : 0.85, z);
+    this.playSpatialClip(cat?.sounds.r, z.owner === 'bot' ? 0.55 : 0.85, z);
     if (!ownerActor || ownerActor.hp <= 0) return;
     const effPower = ownerActor.heroId === 'kakashi' ? getKakashiEffectivePower(ownerActor) : getPlayerPower(ownerActor);
     const blastDmg = Math.max(1, Math.round(effPower * 3.39));

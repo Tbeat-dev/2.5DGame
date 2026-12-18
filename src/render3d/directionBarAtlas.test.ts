@@ -7,6 +7,9 @@ import {
   DIRECTION_ATLAS_HEIGHT,
   DIRECTION_ATLAS_WIDTH,
   DIRECTION_BAR_COUNT,
+  DIRECTION_BAR_WIDTH_COMPENSATION,
+  VISUAL_DIRECTION_ARROW_LENGTH_SCALE,
+  VISUAL_DIRECTION_ARROW_WIDTH_SCALE,
   buildDirectionBarGeometry3D,
   computeDirectionBarLayout3D,
   resolveDirectionBarSpec,
@@ -75,4 +78,9 @@ test('computeDirectionBarLayout3D preserves center emblem 1:1 width-to-height ra
   const longLeftRail = longLayout.segments[1].x1 - longLayout.segments[1].x0;
   assert.ok(longLeftRail > shortLeftRail);
   assert.ok(NAV_BAR_SPRITES.length >= 18);
+
+  // Compact non-gaudy visual scale factors for directional aiming bars
+  assert.ok(DIRECTION_BAR_WIDTH_COMPENSATION < 1.0);
+  assert.ok(VISUAL_DIRECTION_ARROW_LENGTH_SCALE < 0.75);
+  assert.ok(VISUAL_DIRECTION_ARROW_WIDTH_SCALE < 0.75);
 });

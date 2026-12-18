@@ -567,9 +567,9 @@ export const TANK_CATALOG_DATA = {
       "basicImpact": null,
       "death": "/audio/shared/deadtank2.mp3",
       "q": "/heroes/panda/audio/xiongmao_hudun.mp3",
-      "e": "/heroes/panda/audio/xiongmao_shengnongdaxia.mp3",
+      "e": "/heroes/panda/audio/xiongmao_r.mp3",
       "eBuff": null,
-      "r": "/heroes/panda/audio/xiongmao_r.mp3",
+      "r": "/heroes/panda/audio/xiongmao_shengnongdaxia.mp3",
       "rProjectile": null
     },
     "skillBullets": {
@@ -2380,15 +2380,13 @@ export const TANK_CATALOG_DATA = {
       "basicImpact": null,
       "death": "/audio/shared/deadtank2.mp3",
       "q": "/heroes/chopper/audio/xiaolimao_xiuli.mp3",
-      "e": "/heroes/chopper/audio/xiaolimao4.mp3",
+      "e": "/heroes/chopper/audio/xiaolimao_r.mp3",
       "eBuff": "/heroes/chopper/audio/anqila_k_02.mp3",
-      "r": "/heroes/chopper/audio/xiaolimao_r.mp3",
+      "r": "/heroes/chopper/audio/xiaolimao4.mp3",
       "rProjectile": null
     },
     "skillBullets": {
-      "e": null,
-      "q": null,
-      "r": {
+      "e": {
         "url": "/heroes/chopper/vfx/bullet_xiaolimao02.png",
         "frameWidth": 253,
         "frameHeight": 261,
@@ -2397,6 +2395,8 @@ export const TANK_CATALOG_DATA = {
         "renderWidth": 50,
         "renderHeight": 50
       },
+      "q": null,
+      "r": null,
       "reflect": null
     },
     "animations": {
@@ -4373,15 +4373,7 @@ export const TANK_CATALOG_DATA = {
       "rProjectile": null
     },
     "skillBullets": {
-      "e": {
-        "url": "/heroes/thor/vfx/bullet_leishenk.png",
-        "frameWidth": 159,
-        "frameHeight": 146,
-        "frameCount": 5,
-        "fps": 24,
-        "renderWidth": 46,
-        "renderHeight": 46
-      },
+      "e": null,
       "q": {
         "url": "/heroes/thor/vfx/bullet_leishene.png",
         "frameWidth": 81,
@@ -4391,7 +4383,15 @@ export const TANK_CATALOG_DATA = {
         "renderWidth": 38,
         "renderHeight": 38
       },
-      "r": null,
+      "r": {
+        "url": "/heroes/thor/vfx/bullet_leishenk.png",
+        "frameWidth": 159,
+        "frameHeight": 146,
+        "frameCount": 5,
+        "fps": 24,
+        "renderWidth": 46,
+        "renderHeight": 46
+      },
       "reflect": null
     },
     "animations": {
@@ -6364,9 +6364,9 @@ export const TANK_CATALOG_DATA = {
       "basicImpact": null,
       "death": "/audio/shared/deadtank2.mp3",
       "q": "/heroes/naruto/audio/minrenliandan.mp3",
-      "e": "/heroes/naruto/audio/shoulijian.mp3",
+      "e": "/heroes/naruto/audio/xuanwo1.mp3",
       "eBuff": null,
-      "r": "/heroes/naruto/audio/xuanwo1.mp3",
+      "r": "/heroes/naruto/audio/shoulijian.mp3",
       "rProjectile": null
     },
     "skillBullets": {
@@ -6379,7 +6379,8 @@ export const TANK_CATALOG_DATA = {
         "renderWidth": 68,
         "renderHeight": 96
       },
-      "e": {
+      "e": null,
+      "r": {
         "url": "/heroes/naruto/vfx/bullet_xuanwo_k.png",
         "frameWidth": 167,
         "frameHeight": 168,
@@ -6388,7 +6389,6 @@ export const TANK_CATALOG_DATA = {
         "renderWidth": 88,
         "renderHeight": 88
       },
-      "r": null,
       "reflect": null
     },
     "animations": {
@@ -10740,9 +10740,9 @@ export const TANK_CATALOG_DATA = {
       "basicImpact": "/heroes/kakashi/audio/routibaozha2.mp3",
       "death": "/audio/shared/deadtank2.mp3",
       "q": "/heroes/kakashi/audio/xuanwo1.mp3",
-      "e": "/heroes/kakashi/audio/zhuge_e_03.mp3",
+      "e": "/heroes/kakashi/audio/kakaxi2.mp3",
       "eBuff": null,
-      "r": "/heroes/kakashi/audio/kakaxi2.mp3",
+      "r": "/heroes/kakashi/audio/zhuge_e_03.mp3",
       "rProjectile": "/heroes/kakashi/audio/kakaxi4.mp3"
     },
     "skillBullets": {
@@ -13223,23 +13223,13 @@ export const TANK_CATALOG_DATA = {
       "basicImpact": null,
       "death": "/audio/shared/deadtank2.mp3",
       "q": "/heroes/apocalypse/audio/tianqi_e.mp3",
-      "e": "/heroes/apocalypse/audio/tianqi_k_01.mp3",
+      "e": "/heroes/apocalypse/audio/tianqi_p.mp3",
       "eBuff": null,
-      "r": "/heroes/apocalypse/audio/tianqi_p.mp3",
+      "r": "/heroes/apocalypse/audio/tianqi_k_01.mp3",
       "rProjectile": null
     },
     "skillBullets": {
       "e": {
-        "url": "/heroes/apocalypse/vfx/bullet_tianqi02.png",
-        "frameWidth": 83,
-        "frameHeight": 191,
-        "frameCount": 6,
-        "fps": 24,
-        "renderWidth": 32,
-        "renderHeight": 66
-      },
-      "q": null,
-      "r": {
         "url": "/heroes/apocalypse/vfx/bullet_tianqi03.png",
         "frameWidth": 167,
         "frameHeight": 215,
@@ -13247,6 +13237,16 @@ export const TANK_CATALOG_DATA = {
         "fps": 24,
         "renderWidth": 46,
         "renderHeight": 60
+      },
+      "q": null,
+      "r": {
+        "url": "/heroes/apocalypse/vfx/bullet_tianqi02.png",
+        "frameWidth": 83,
+        "frameHeight": 191,
+        "frameCount": 6,
+        "fps": 24,
+        "renderWidth": 32,
+        "renderHeight": 66
       },
       "reflect": null
     },
@@ -17293,15 +17293,6 @@ export const TANK_CATALOG_DATA = {
     "skillBullets": {
       "q": null,
       "e": {
-        "url": "/heroes/doraemon/vfx/bullet_lanpangzi03.png",
-        "frameWidth": 147,
-        "frameHeight": 142,
-        "frameCount": 8,
-        "fps": 20,
-        "renderWidth": 88,
-        "renderHeight": 85
-      },
-      "r": {
         "url": "/heroes/doraemon/vfx/bullet_lanpangzi02.png",
         "frameWidth": 143,
         "frameHeight": 136,
@@ -17309,6 +17300,15 @@ export const TANK_CATALOG_DATA = {
         "fps": 18,
         "renderWidth": 82,
         "renderHeight": 78
+      },
+      "r": {
+        "url": "/heroes/doraemon/vfx/bullet_lanpangzi03.png",
+        "frameWidth": 147,
+        "frameHeight": 142,
+        "frameCount": 8,
+        "fps": 20,
+        "renderWidth": 88,
+        "renderHeight": 85
       },
       "reflect": null
     },

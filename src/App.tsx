@@ -1,3 +1,4 @@
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
@@ -5,6 +6,7 @@ import { NavigationBar } from './components/NavigationBar';
 import { StateModals } from './components/StateModals';
 import { TitleOverlay } from './components/TitleOverlay';
 import { WorldLoadOverlay } from './components/WorldLoadOverlay';
+import { isFullscreenActive, toggleAppFullscreen } from './utils/fullscreen';
 import { GameEngine, type MinimapState } from './game/engine';
 import {
   FLASH_SPELL_COOLDOWN,
@@ -170,6 +172,7 @@ const INITIAL_HUD: HUDState = {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const world3dContainerRef = useRef<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const renderer3dRef = useRef<WorldRenderer | null>(null);
   const hpFillRef = useRef<HTMLDivElement | null>(null);
@@ -196,6 +199,11 @@ export default function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [chunkDebugOpen, setChunkDebugOpen] = useState(false);
   const [chunkDebugStats, setChunkDebugStats] = useState<ChunkDebugStats | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(() =>
+    typeof document !== 'undefined' ? isFullscreenActive(document) : false
+  );
+  const [isFullscreenFallback, setIsFullscreenFallback] = useState(false);
+  const [fullscreenNotice, setFullscreenNotice] = useState<string | null>(null);
 
   const cameraPresetRef = useRef<CameraPresetId>(cameraPreset);
   cameraPresetRef.current = cameraPreset;
@@ -396,6 +404,59 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const syncFullscreen = () => {
+      const nativeActive = isFullscreenActive(document);
+      if (nativeActive) {
+        setIsFullscreenFallback(false);
+        setIsFullscreen(true);
+        setFullscreenNotice(null);
+      } else {
+        setIsFullscreen(isFullscreenFallback);
+      }
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    document.addEventListener('mozfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+      document.removeEventListener('mozfullscreenchange', syncFullscreen);
+    };
+  }, [isFullscreenFallback]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isFullscreen) {
+      document.documentElement.dataset.appFullscreen = 'true';
+    } else {
+      delete document.documentElement.dataset.appFullscreen;
+    }
+    if (isFullscreenFallback) {
+      document.documentElement.dataset.appFullscreenFallback = 'true';
+    } else {
+      delete document.documentElement.dataset.appFullscreenFallback;
+    }
+  }, [isFullscreen, isFullscreenFallback]);
+
+  useEffect(() => {
+    if (!fullscreenNotice) return;
+    const id = window.setTimeout(() => setFullscreenNotice(null), 7000);
+    return () => window.clearTimeout(id);
+  }, [fullscreenNotice]);
+
+  useEffect(() => {
+    if (!isFullscreenFallback) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        setIsFullscreenFallback(false);
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [isFullscreenFallback]);
+
+  useEffect(() => {
     if (!chunkDebugOpen) return;
     const sync = () => {
       const r = renderer3dRef.current;
@@ -449,8 +510,34 @@ export default function App() {
     renderer3dRef.current?.requestImmediateSync();
   };
 
+  const handleToggleFullscreen = () => {
+    void toggleAppFullscreen(document, isFullscreenFallback, {
+      fallbackElement: mainRef.current,
+      onScrollHideChrome: () => {
+        try {
+          window.scrollTo(0, 1);
+        } catch {
+          // Ignore scroll errors
+        }
+      },
+      onFallbackNotice: (reason) => {
+        setFullscreenNotice(
+          reason === 'unsupported'
+            ? 'Trình duyệt trên thiết bị này không hỗ trợ toàn màn hình web (ví dụ iPhone/iPad Safari). Bấm Chia sẻ → "Thêm vào MH chính" để chơi toàn màn hình.'
+            : 'Trình duyệt hoặc khung xem hiện tại đang chặn toàn màn hình. Hãy mở trực tiếp bằng Chrome hoặc Safari.'
+        );
+      },
+    }).then(({ active, usedFallback }) => {
+      setIsFullscreenFallback(usedFallback);
+      setIsFullscreen(active);
+      if (!usedFallback) {
+        setFullscreenNotice(null);
+      }
+    });
+  };
+
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0c121b]">
+    <main ref={mainRef} className="relative w-screen h-dvh overflow-hidden bg-[#0c121b]">
       <div className="fixed inset-0">
         <canvas
           ref={canvasRef}
@@ -464,6 +551,57 @@ export default function App() {
           className="fixed inset-0 block pointer-events-auto"
         />
       </div>
+
+      {/* Lobby Fullscreen Toggle (visible on title lobby screen) */}
+      {hud.phase === 'title' && (
+        <div className="fixed top-2.5 right-3 sm:top-4 sm:right-4 z-20 pointer-events-auto">
+          <NavigationBar
+            variant={isFullscreen ? 'capsule_glow' : 'capsule_wide'}
+            selected={isFullscreen}
+            tone="arcane"
+            barHeight={38}
+            tabIndex={-1}
+            data-testid="lobby-fullscreen-button"
+            aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+            aria-pressed={isFullscreen}
+            title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Mở toàn màn hình'}
+            leftSlot={
+              isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" aria-hidden="true" />
+              )
+            }
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleToggleFullscreen();
+            }}
+            contentClassName="px-3.5"
+            className="text-[11px] font-bold text-[#e6f7ff] whitespace-nowrap touch-manipulation"
+          >
+            {isFullscreen ? 'Thoát Toàn Màn Hình' : 'Toàn Màn Hình'}
+          </NavigationBar>
+        </div>
+      )}
+
+      {fullscreenNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="fullscreen-notice"
+          className="fixed top-14 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-sm z-40 pointer-events-auto flex items-start gap-2 rounded-md border border-[#3bf0e4]/45 bg-[#0b131f]/95 px-3 py-2 text-[11px] leading-snug text-[#dff4ff] shadow-lg backdrop-blur-md"
+        >
+          <span className="flex-1">{fullscreenNotice}</span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setFullscreenNotice(null)}
+            className="shrink-0 px-1.5 py-0.5 rounded text-xs font-bold text-[#8fb3cc] hover:text-white cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Camera Presets + Graphics Settings Trigger on Title Screen (moved into HUD/Modal during gameplay to keep combat cluster clear) */}
       {worldReady && hud.phase === 'title' && (
@@ -611,6 +749,8 @@ export default function App() {
         settings={graphicsSettings}
         keyBindings={keyBindings}
         cameraPreset={cameraPreset}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
         onChangeCameraPreset={setCameraPreset}
         onChange={setGraphicsSettings}
         onChangeKeyBindings={setKeyBindings}

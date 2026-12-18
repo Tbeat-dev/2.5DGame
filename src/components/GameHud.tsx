@@ -733,7 +733,7 @@ export function GameHud({
             )}
             {hud.kakashiKamuiActive && (
               <span className="px-2 py-0.5 rounded bg-indigo-950/90 border border-indigo-400/70 text-indigo-300">
-                Kamui ({formatKeyCodeLabel(keyBindings.skillE)} để hủy)
+                Kamui ({formatKeyCodeLabel(keyBindings.skillR)} để hủy)
               </span>
             )}
             {hud.kakashiStacks > 0 && (
@@ -778,7 +778,7 @@ export function GameHud({
             )}
             {hud.sasukeIndraReady && (
               <span className="px-2 py-0.5 rounded bg-indigo-950/90 border border-indigo-400/75 text-indigo-200">
-                Mũi Tên Indra ({formatKeyCodeLabel(keyBindings.skillE)} · 0 MP)
+                Mũi Tên Indra ({formatKeyCodeLabel(keyBindings.skillR)} · 0 MP)
               </span>
             )}
             {hud.sasukeCounterStanceActive && (
@@ -788,7 +788,7 @@ export function GameHud({
             )}
             {hud.sasukeCounterReady && (
               <span className="px-2 py-0.5 rounded bg-violet-950/90 border border-violet-400/75 text-violet-200">
-                Phản Công ({formatKeyCodeLabel(keyBindings.skillR)} · 0 MP)
+                Phản Công ({formatKeyCodeLabel(keyBindings.skillE)} · 0 MP)
               </span>
             )}
             {hud.sasukeStealthActive && (
@@ -1072,7 +1072,7 @@ export function GameHud({
                   ? getHeroSpec(hud.kakashiBorrowedHeroId).skills.e
                   : null;
               const isKamuiRecast =
-                hud.heroId === 'kakashi' && slot === 'e' && hud.kakashiKamuiActive;
+                hud.heroId === 'kakashi' && slot === 'r' && hud.kakashiKamuiActive;
               const displayShortName = borrowedE
                 ? borrowedE.shortName
                 : isKamuiRecast

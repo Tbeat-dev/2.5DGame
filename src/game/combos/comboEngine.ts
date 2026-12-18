@@ -272,58 +272,6 @@ export function evaluateComboPose(step: ResolvedComboStep, elapsed: number): Com
   const dur = Math.max(0.05, step.duration);
   const p = clamp(elapsed / dur, 0, 1);
 
-  const firstHitP = step.hitTimes.length > 0 ? clamp(step.hitTimes[0] / dur, 0.15, 0.85) : 0.4;
-  const lastHitP =
-    step.hitTimes.length > 0 ? clamp(step.hitTimes[step.hitTimes.length - 1] / dur, 0.2, 0.9) : 0.5;
-
-  let tiltRad = 0;
-  if (step.spinTurns && step.spinTurns > 0) {
-    const [s0, s1] = step.spinWindow ?? [0.15, 0.85];
-    if (p >= s0 && p <= s1) {
-      const sp = clamp((p - s0) / Math.max(0.01, s1 - s0), 0, 1);
-      tiltRad = sp * step.spinTurns * Math.PI * 2;
-    }
-  } else {
-    const windupTilt = step.windupTiltRad ?? 0;
-    const peakTilt = step.tiltPeakRad ?? 0;
-    if (p < firstHitP) {
-      const wp = p / Math.max(0.01, firstHitP);
-      tiltRad = wp < 0.65 ? lerp(0, windupTilt, wp / 0.65) : lerp(windupTilt, peakTilt, (wp - 0.65) / 0.35);
-    } else if (p < lastHitP + 0.18) {
-      tiltRad = peakTilt;
-    } else {
-      const rp = clamp((p - (lastHitP + 0.18)) / Math.max(0.01, 1 - (lastHitP + 0.18)), 0, 1);
-      tiltRad = lerp(peakTilt, 0, rp);
-    }
-  }
-
-  let liftMeters = 0;
-  if (step.bounceMeters && step.bounceMeters > 0) {
-    const b0 = Math.max(0.05, firstHitP - 0.15);
-    const b1 = Math.min(0.92, lastHitP + 0.22);
-    if (p >= b0 && p <= b1) {
-      const bp = (p - b0) / Math.max(0.01, b1 - b0);
-      liftMeters = Math.sin(bp * Math.PI) * step.bounceMeters;
-    }
-  }
-
-  let squashX = 1;
-  let squashY = 1;
-  const [wSx, wSy] = step.windupSquash ?? [0.94, 1.06];
-  const [hSx, hSy] = step.hitSquash ?? [1.16, 0.86];
-  if (p < firstHitP) {
-    const wp = Math.sin((p / Math.max(0.01, firstHitP)) * Math.PI * 0.5);
-    squashX = lerp(1, wSx, wp);
-    squashY = lerp(1, wSy, wp);
-  } else if (p <= lastHitP + 0.14) {
-    squashX = hSx;
-    squashY = hSy;
-  } else {
-    const rp = clamp((p - (lastHitP + 0.14)) / Math.max(0.01, 1 - (lastHitP + 0.14)), 0, 1);
-    squashX = lerp(hSx, 1, rp);
-    squashY = lerp(hSy, 1, rp);
-  }
-
   let lungeSpeedWorld = 0;
   if (step.lungeWorld > 0) {
     const [l0, l1] = step.lungeWindow ?? [0.05, 0.48];
@@ -336,10 +284,10 @@ export function evaluateComboPose(step: ResolvedComboStep, elapsed: number): Com
   }
 
   return {
-    tiltRad,
-    liftMeters,
-    squashX,
-    squashY,
+    tiltRad: 0,
+    liftMeters: 0,
+    squashX: 1,
+    squashY: 1,
     lungeSpeedWorld,
   };
 }

@@ -15,7 +15,7 @@ export const UNIFIED_ORNATE_RING_VARIANT = 0;
  * Radial thickness compression factor applied once when preparing the shared atlas texture.
  * Keeps the circular perimeter radius invariant while making the border rim and finials ~44% slimmer.
  */
-export const ORNATE_RING_BORDER_THICKNESS_SCALE = 0.56;
+export const ORNATE_RING_BORDER_THICKNESS_SCALE = 0.48;
 
 /**
  * The main circular band of each ornate ring sits at ~88% of its outer diamond finial extent.
@@ -24,8 +24,14 @@ export const ORNATE_RING_BORDER_THICKNESS_SCALE = 0.56;
  */
 export const ORNATE_RING_BAND_SCALE_COMPENSATION = 1.13;
 
+/**
+ * Compact visual multiplier for skill range / cast / zone rings so indicators look crisp
+ * and restrained without shrinking any logical combat hitboxes.
+ */
+export const VISUAL_SKILL_RING_SCALE = 0.46;
+
 export const DEFAULT_SILVER_RING_COLOR = 0xeef4ff;
-export const DEFAULT_SILVER_RING_OPACITY = 0.8;
+export const DEFAULT_SILVER_RING_OPACITY = 0.56;
 export const DEFAULT_RING_FADE_IN_SEC = 0.09;
 export const DEFAULT_RING_FADE_OUT_SEC = 0.36;
 
@@ -55,15 +61,15 @@ export function getHeroRingColor(heroId: HeroId): number {
  */
 export const HERO_SKILL_RING_VARIANTS: Record<HeroId, Record<SkillSlot, number>> = {
   zoro: { q: 0, e: 4, r: 2 },
-  chopper: { q: 1, e: 5, r: 8 },
-  naruto: { q: 2, e: 10, r: 7 },
-  apocalypse: { q: 3, e: 9, r: 6 },
-  luffy: { q: 4, e: 2, r: 7 },
-  panda: { q: 5, e: 8, r: 0 },
-  thor: { q: 6, e: 3, r: 11 },
-  kakashi: { q: 7, e: 10, r: 1 },
-  doraemon: { q: 8, e: 3, r: 9 },
-  sasuke: { q: 9, e: 11, r: 10 },
+  chopper: { q: 1, e: 8, r: 5 },
+  naruto: { q: 2, e: 7, r: 10 },
+  apocalypse: { q: 3, e: 6, r: 9 },
+  luffy: { q: 4, e: 7, r: 2 },
+  panda: { q: 5, e: 0, r: 8 },
+  thor: { q: 6, e: 11, r: 3 },
+  kakashi: { q: 7, e: 1, r: 10 },
+  doraemon: { q: 8, e: 9, r: 3 },
+  sasuke: { q: 9, e: 10, r: 11 },
 };
 
 export function resolveHeroSkillRingVariant(heroId: HeroId, slot: SkillSlot | null): number {
@@ -80,19 +86,19 @@ export function resolveZoneRingVariant(zoneKind: ZoneEffect['kind'], heroId: Her
     case 'thorStrikeCue':
       return 11;
     case 'thorField':
-      return 6;
+      return 3;
     case 'narutoVortex':
       return 10;
     case 'kakashiKamui':
-      return 7;
+      return 10;
     case 'doraemonSpaceCue':
-      return 9;
+      return 3;
     case 'doraemonPortal':
-      return 8;
+      return 9;
     case 'sasukeIndraCue':
       return 11;
     case 'sasukeSusanooRing':
-      return 9;
+      return 11;
     default:
       return resolveHeroSkillRingVariant(heroId, 'e');
   }
@@ -267,11 +273,11 @@ export function shouldSpawnCastRingForSkill(
   isBot: boolean
 ): boolean {
   if (isBot) return false;
-  if (heroId === 'chopper' && slot === 'e') return false; // chopperAura zone renders ornate ring
-  if (heroId === 'thor' && slot === 'r') return false; // thorStrikeCue zone renders ornate ring
-  if (heroId === 'kakashi' && slot === 'e') return false; // kakashiKamui zone renders ornate ring
-  if (heroId === 'doraemon' && slot === 'e') return false; // doraemonSpaceCue zone renders ornate ring
-  if (heroId === 'sasuke' && slot === 'e') return false; // sasukeSusanooRing / sasukeIndraCue renders ornate ring
+  if (heroId === 'chopper' && slot === 'r') return false; // chopperAura zone renders ornate ring
+  if (heroId === 'thor' && slot === 'e') return false; // thorStrikeCue zone renders ornate ring
+  if (heroId === 'kakashi' && slot === 'r') return false; // kakashiKamui zone renders ornate ring
+  if (heroId === 'doraemon' && slot === 'r') return false; // doraemonSpaceCue zone renders ornate ring
+  if (heroId === 'sasuke' && slot === 'r') return false; // sasukeSusanooRing / sasukeIndraCue renders ornate ring
   return true;
 }
 
@@ -351,15 +357,15 @@ export function resolveSkillCastRingOptions(
 
   // Active hold duration synchronized to skill pacing (auto-extended while caster is actively executing)
   let duration = 0.54;
-  if (heroId === 'thor' && slot === 'r') {
+  if (heroId === 'thor' && slot === 'e') {
     duration = 1.05;
-  } else if (heroId === 'thor' && slot === 'e') {
+  } else if (heroId === 'thor' && slot === 'r') {
     duration = 0.9;
-  } else if (heroId === 'luffy' && slot === 'e') {
+  } else if (heroId === 'luffy' && slot === 'r') {
     duration = 1.15;
-  } else if (heroId === 'chopper' && slot === 'e') {
+  } else if (heroId === 'chopper' && slot === 'r') {
     duration = 1.0;
-  } else if (heroId === 'kakashi' && slot === 'e') {
+  } else if (heroId === 'kakashi' && slot === 'r') {
     duration = 0.95;
   } else if (config.type === 'area') {
     duration = 0.78;

@@ -33,7 +33,10 @@ export function TitleOverlay({
   const botSpec = getHeroSpec(selectedBotHero);
 
   return (
-    <div className="fixed inset-0 z-10 flex flex-col justify-between p-4 pb-16 sm:p-6 md:p-10 pointer-events-none overflow-y-auto">
+    <div
+      data-testid="title-overlay-scroll"
+      className="fixed inset-0 z-10 overflow-y-auto overflow-x-hidden pointer-events-auto touch-pan-y overscroll-y-contain mobile-scroll-y"
+    >
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none"
@@ -43,7 +46,8 @@ export function TitleOverlay({
         }}
       />
 
-      <div className="relative z-10 max-w-4xl mt-2 md:mt-4 pointer-events-auto">
+      <div className="relative z-10 min-h-full flex flex-col justify-between px-4 pt-14 pb-20 sm:p-6 sm:pb-16 md:p-10">
+        <div className="max-w-4xl mt-2 md:mt-4">
         {/* Bespoke SVG Title Crest & Lockup */}
         <div className="mb-3">
           <svg
@@ -320,9 +324,9 @@ export function TitleOverlay({
         </div>
 
         <AtlasDivider variant="divider_lotus" height={16} className="mt-3 max-w-md justify-start" />
-      </div>
+        </div>
 
-      <div className="relative z-10 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-[#9cb2c9] tracking-wide">
+        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-[#9cb2c9] tracking-wide">
         <span>
           {formatKeyCodeLabel(keyBindings.moveUp)}/
           {formatKeyCodeLabel(keyBindings.moveDown)}/
@@ -352,6 +356,7 @@ export function TitleOverlay({
         <span>{formatKeyCodeLabel(keyBindings.openChest)} Mở rương</span>
         <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
         <span>Esc Tạm dừng</span>
+        </div>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   DEFAULT_SILVER_RING_COLOR,
   ORNATE_RING_BAND_SCALE_COMPENSATION,
   UNIFIED_ORNATE_RING_VARIANT,
+  VISUAL_SKILL_RING_SCALE,
   getHeroRingColor,
   resolveHeroSkillRingVariant,
 } from './ornateRingAtlas';
@@ -12,6 +13,8 @@ import {
   DIRECTION_ATLAS_HEIGHT,
   DIRECTION_ATLAS_URL,
   DIRECTION_ATLAS_WIDTH,
+  VISUAL_DIRECTION_ARROW_LENGTH_SCALE,
+  VISUAL_DIRECTION_ARROW_WIDTH_SCALE,
   buildDirectionBarGeometry3D,
   renderNormalizedDirectionAtlasToCanvas,
   resolveHeroDirectionBarSpec,
@@ -65,10 +68,10 @@ function buildDirectionArrowGeometry(
   chevronGeo: THREE.BufferGeometry;
 } {
   const safeLen = Math.max(0.5, length);
-  const halfW = Math.max(0.25, width * 0.5);
-  const headLen = Math.min(safeLen * 0.32, Math.max(halfW * 1.15, 1.4));
+  const halfW = Math.max(0.2, width * 0.5);
+  const headLen = Math.min(safeLen * 0.28, Math.max(halfW * 1.05, 1.1));
   const shaftLen = Math.max(0.1, safeLen - headLen);
-  const headHalfW = halfW * 1.15;
+  const headHalfW = halfW * 1.08;
 
   const verts = new Float32Array([
     0, 0, -halfW,
@@ -284,43 +287,43 @@ export class SkillIndicator3D {
 
     this.rangeFillMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: ringAtlas ? 0.045 : 0.05,
+      opacity: 0.012,
       ...commonMeshOpts,
     });
 
     this.rangeRingMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.24,
+      opacity: 0.14,
       ...commonMeshOpts,
     });
 
     this.rangeLineMat = new THREE.LineBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.45,
+      opacity: 0.24,
       ...commonLineOpts,
     });
 
     this.shapeFillMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: ringAtlas ? 0.16 : 0.24,
+      opacity: ringAtlas ? 0.05 : 0.1,
       ...commonMeshOpts,
     });
 
     this.shapeRingMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.36,
+      opacity: 0.2,
       ...commonMeshOpts,
     });
 
     this.shapeBorderMat = new THREE.LineBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.88,
+      opacity: 0.46,
       ...commonLineOpts,
     });
 
     this.chevronMat = new THREE.LineBasicMaterial({
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.68,
+      opacity: 0.36,
       ...commonLineOpts,
     });
 
@@ -329,7 +332,7 @@ export class SkillIndicator3D {
       this.ornateRangeMat = new THREE.MeshBasicMaterial({
         map: sharedTex,
         color: DEFAULT_SILVER_RING_COLOR,
-        opacity: 0.78,
+        opacity: 0.34,
         ...commonMeshOpts,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,
@@ -337,7 +340,7 @@ export class SkillIndicator3D {
       this.ornateShapeMat = new THREE.MeshBasicMaterial({
         map: sharedTex,
         color: DEFAULT_SILVER_RING_COLOR,
-        opacity: 0.88,
+        opacity: 0.46,
         ...commonMeshOpts,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,
@@ -460,7 +463,7 @@ export class SkillIndicator3D {
     this.directionAtlasMat = new THREE.MeshBasicMaterial({
       map: this.directionAtlasTex,
       color: DEFAULT_SILVER_RING_COLOR,
-      opacity: 0.92,
+      opacity: 0.5,
       ...commonMeshOpts,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
@@ -589,14 +592,15 @@ export class SkillIndicator3D {
     this.applyRingVariant(resolveHeroSkillRingVariant(heroId, aim.slot));
 
     const castRange3D = Math.max(0.5, aim.castRange / worldScaleK);
+    const visualRangeRing3D = Math.max(0.5, castRange3D * VISUAL_SKILL_RING_SCALE);
 
-    // Outer cast-range circle follows player
+    // Outer cast-range circle follows player (compact visual footprint)
     this.rangeGroup.visible = aim.type !== 'self';
     if (this.rangeGroup.visible) {
       this.rangeGroup.position.set(origin3DX, originGroundY + GROUND_LIFT_BASE, origin3DZ);
-      this.rangeGroup.scale.set(castRange3D, 1, castRange3D);
+      this.rangeGroup.scale.set(visualRangeRing3D, 1, visualRangeRing3D);
       if (this.rangeOrnateMesh) {
-        this.rangeOrnateMesh.rotation.y = simTime * 0.12;
+        this.rangeOrnateMesh.rotation.y = simTime * 0.08;
       }
     }
 
@@ -606,33 +610,40 @@ export class SkillIndicator3D {
     this.areaGroup.visible = aim.type === 'area';
 
     if (aim.type === 'self') {
-      const r3d = Math.max(0.5, (aim.radius > 0 ? aim.radius : aim.castRange) / worldScaleK);
+      const r3d = Math.max(
+        0.5,
+        ((aim.radius > 0 ? aim.radius : aim.castRange) / worldScaleK) * VISUAL_SKILL_RING_SCALE
+      );
       this.selfGroup.position.set(origin3DX, originGroundY + GROUND_LIFT_SHAPE, origin3DZ);
       this.selfGroup.scale.set(r3d, 1, r3d);
       if (this.selfOrnateMesh) {
-        this.selfOrnateMesh.rotation.y = simTime * 0.18;
+        this.selfOrnateMesh.rotation.y = simTime * 0.1;
       }
       return;
     }
 
     if (aim.type === 'direction') {
-      const width3D = Math.max(0.4, aim.width / worldScaleK);
+      const dirLength3D = Math.max(0.5, castRange3D * VISUAL_DIRECTION_ARROW_LENGTH_SCALE);
+      const dirWidth3D = Math.max(
+        0.32,
+        (aim.width / worldScaleK) * VISUAL_DIRECTION_ARROW_WIDTH_SCALE
+      );
       const dirSpec = resolveHeroDirectionBarSpec(heroId, aim.slot);
-      const dirAtlasKey = `${dirSpec.name}|${castRange3D.toFixed(2)}|${width3D.toFixed(2)}`;
+      const dirAtlasKey = `${dirSpec.name}|${dirLength3D.toFixed(2)}|${dirWidth3D.toFixed(2)}`;
       if (dirAtlasKey !== this.lastDirAtlasKey) {
         this.lastDirAtlasKey = dirAtlasKey;
         this.directionAtlasMesh.geometry.dispose();
         this.directionAtlasMesh.geometry = buildDirectionBarGeometry3D(
           dirSpec,
-          castRange3D,
-          width3D
+          dirLength3D,
+          dirWidth3D
         );
       }
       if (!this.directionAtlasReady) {
-        const dirKey = `${castRange3D.toFixed(2)}|${width3D.toFixed(2)}`;
+        const dirKey = `${dirLength3D.toFixed(2)}|${dirWidth3D.toFixed(2)}`;
         if (dirKey !== this.lastDirKey) {
           this.lastDirKey = dirKey;
-          const next = buildDirectionArrowGeometry(castRange3D, width3D);
+          const next = buildDirectionArrowGeometry(dirLength3D, dirWidth3D);
           this.directionFillMesh.geometry.dispose();
           this.directionOutlineLine.geometry.dispose();
           this.directionChevrons.geometry.dispose();
@@ -641,7 +652,7 @@ export class SkillIndicator3D {
           this.directionChevrons.geometry = next.chevronGeo;
         }
       } else {
-        this.directionAtlasMat.opacity = 0.88 + 0.08 * Math.sin(simTime * 5.2);
+        this.directionAtlasMat.opacity = 0.5;
       }
       this.directionGroup.position.set(origin3DX, originGroundY + GROUND_LIFT_SHAPE, origin3DZ);
       this.directionGroup.rotation.set(0, aimAngleToThreeRotY(aim.aimAngle), 0);
@@ -658,18 +669,19 @@ export class SkillIndicator3D {
         this.coneFillMesh.geometry = next.fillGeo;
         this.coneOutlineLine.geometry = next.outlineGeo;
       }
+      const coneVisualRange3D = Math.max(0.5, castRange3D * VISUAL_DIRECTION_ARROW_LENGTH_SCALE);
       this.coneGroup.position.set(origin3DX, originGroundY + GROUND_LIFT_SHAPE, origin3DZ);
       this.coneGroup.rotation.set(0, aimAngleToThreeRotY(aim.aimAngle), 0);
-      this.coneGroup.scale.set(castRange3D, 1, castRange3D);
+      this.coneGroup.scale.set(coneVisualRange3D, 1, coneVisualRange3D);
       return;
     }
 
     // 'area'
-    const areaR3D = Math.max(0.5, aim.radius / worldScaleK);
+    const areaR3D = Math.max(0.45, (aim.radius / worldScaleK) * VISUAL_SKILL_RING_SCALE);
     this.areaGroup.position.set(target3DX, targetGroundY + GROUND_LIFT_LINE, target3DZ);
     this.areaGroup.scale.set(areaR3D, 1, areaR3D);
     if (this.areaOrnateMesh) {
-      this.areaOrnateMesh.rotation.y = -simTime * 0.22;
+      this.areaOrnateMesh.rotation.y = -simTime * 0.12;
     }
   }
 

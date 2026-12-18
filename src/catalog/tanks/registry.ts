@@ -161,19 +161,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 346301,
-        iconUrl: '/heroes/apocalypse/icons/buff_tianqi02.jpg',
-        name: 'Phi Đạn Bạo Phá (346301)',
-        shortName: 'Phi Đạn',
-        cooldownLabel: '25s',
-        cost: 65,
-        costLabel: '65 MP',
-        color: '#ef4444',
-        description:
-          'Bắn tên lửa xuyên tường tầm 840: nổ bán kính 120 tại địch đầu tiên gây 203%–518% AD theo quãng bay + choáng 0.5s.',
-      },
-      r: {
-        key: 'R',
         nativeId: 346401,
         iconUrl: '/heroes/apocalypse/vfx/bullet_tianqi03.png',
         name: 'Bách Phát Bách Trúng (346401)',
@@ -184,6 +171,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#fbbf24',
         description:
           'Đẩy lùi địch trong quạt 30° tầm 168 ra 240 và bắn 5 đạn (160% AD/viên, tối đa 250% lên 1 mục tiêu), làm chậm 50% 2s.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 346301,
+        iconUrl: '/heroes/apocalypse/icons/buff_tianqi02.jpg',
+        name: 'Phi Đạn Bạo Phá (346301)',
+        shortName: 'Phi Đạn',
+        cooldownLabel: '25s',
+        cost: 65,
+        costLabel: '65 MP',
+        color: '#ef4444',
+        description:
+          'Bắn tên lửa xuyên tường tầm 840: nổ bán kính 120 tại địch đầu tiên gây 203%–518% AD theo quãng bay + choáng 0.5s.',
       },
     },
   },
@@ -229,19 +229,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 304301,
-        iconUrl: '/heroes/chopper/icons/buff_xiaolimao02.jpg',
-        name: 'Hào Quang Bảo Hộ (304301)',
-        shortName: 'Hào Quang',
-        cooldownLabel: '25s (sau 6s)',
-        cost: 70,
-        costLabel: '70 MP',
-        color: '#8bcf76',
-        description:
-          'Bật hào quang 6s (tầm 300): mỗi 0.5s hồi 70% AP cho đồng minh; bản thân giảm 50% sát thương & tăng 50% tốc chạy.',
-      },
-      r: {
-        key: 'R',
         nativeId: 304401,
         iconUrl: '/heroes/chopper/icons/buff_xiaolimao01.jpg',
         name: 'Lộc Lộc Ba (304401)',
@@ -253,6 +240,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         maxCharges: 2,
         description:
           '2 tích trữ (hồi 8s/lần). Sóng năng lượng tầm 600 xuyên mục tiêu gây 226% AP, chậm 40% 2s & đẩy lùi 240.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 304301,
+        iconUrl: '/heroes/chopper/icons/buff_xiaolimao02.jpg',
+        name: 'Hào Quang Bảo Hộ (304301)',
+        shortName: 'Hào Quang',
+        cooldownLabel: '25s (sau 6s)',
+        cost: 70,
+        costLabel: '70 MP',
+        color: '#8bcf76',
+        description:
+          'Bật hào quang 6s (tầm 300): mỗi 0.5s hồi 70% AP cho đồng minh; bản thân giảm 50% sát thương & tăng 50% tốc chạy.',
       },
     },
   },
@@ -297,19 +297,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 301301,
-        iconUrl: '/heroes/panda/icons/buff_xiongmao03.jpg',
-        name: 'Mê Tung Đại Hiệp (301301)',
-        shortName: 'Mê Tung',
-        cooldownLabel: '20s (sau 5s)',
-        cost: 60,
-        costLabel: '60 MP',
-        color: '#f59e0b',
-        description:
-          'Áp sát địch trong 336 gây 233% AD (100% hút máu), bật hào quang 5s: mỗi 0.25s gây 25% AD + hút máu + chậm 50%; phản 50% AP khi trúng đòn năng lượng.',
-      },
-      r: {
-        key: 'R',
         nativeId: 301401,
         iconUrl: '/heroes/panda/icons/buff_xiongmao04.jpg',
         name: 'Dã Tính Lăn Lộn (301401)',
@@ -320,6 +307,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#fb923c',
         description:
           'Lăn 336 với tốc độ 720 qua địch: gây 171% AD, choáng 1s và làm chậm 50% trong 2s.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 301301,
+        iconUrl: '/heroes/panda/icons/buff_xiongmao03.jpg',
+        name: 'Mê Tung Đại Hiệp (301301)',
+        shortName: 'Mê Tung',
+        cooldownLabel: '20s (sau 5s)',
+        cost: 60,
+        costLabel: '60 MP',
+        color: '#f59e0b',
+        description:
+          'Áp sát địch trong 336 gây 233% AD (100% hút máu), bật hào quang 5s: mỗi 0.25s gây 25% AD + hút máu + chậm 50%; phản 50% AP khi trúng đòn năng lượng.',
       },
     },
   },
@@ -366,19 +366,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 313301,
-        iconUrl: '/heroes/thor/icons/buff_leishenk.jpg',
-        name: 'Búa Sét (313301)',
-        shortName: 'Búa Sét',
-        cooldownLabel: '25s',
-        cost: 70,
-        costLabel: '70 MP',
-        color: '#818cf8',
-        description:
-          'Trễ 0.15s ném búa tầm 720: nổ 170% AP bán kính 192 & để lại trường sét 4s (tồn tại cả khi chết), giật 4 lần x 85% AP + chậm 50%.',
-      },
-      r: {
-        key: 'R',
         nativeId: 313401,
         iconUrl: '/heroes/thor/icons/buff_leishenr.jpg',
         name: 'Thiên Lôi (313401)',
@@ -389,6 +376,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#fbbf24',
         description:
           'Đánh dấu vị trí trong tầm 600, sau 0.6s sét đánh bán kính 120 gây 229% AP năng lượng + choáng 1s.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 313301,
+        iconUrl: '/heroes/thor/icons/buff_leishenk.jpg',
+        name: 'Búa Sét (313301)',
+        shortName: 'Búa Sét',
+        cooldownLabel: '25s',
+        cost: 70,
+        costLabel: '70 MP',
+        color: '#818cf8',
+        description:
+          'Trễ 0.15s ném búa tầm 720: nổ 170% AP bán kính 192 & để lại trường sét 4s (tồn tại cả khi chết), giật 4 lần x 85% AP + chậm 50%.',
       },
     },
   },
@@ -434,19 +434,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 318301,
-        iconUrl: '/heroes/naruto/icons/buff_xuanwo_k.jpg',
-        name: 'Loa Toàn Phong Kiếm (318301)',
-        shortName: 'Phong Kiếm',
-        cooldownLabel: '25s',
-        cost: 50,
-        costLabel: '50 MP',
-        color: '#fb923c',
-        description:
-          'Vận 0.5s ném Rasenshuriken xuyên tường (choáng ngắt chiêu hoàn 5s): nổ 350% công & xoáy 4s (8×50% + Ấn 1.5x).',
-      },
-      r: {
-        key: 'R',
         nativeId: 318401,
         iconUrl: '/heroes/naruto/icons/buff_xuanwo_r.jpg',
         name: 'Loa Toàn Hoàn (318401)',
@@ -457,6 +444,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#facc15',
         description:
           'Lao tới 480, chạm địch nổ Rasengan 196% công bán kính 144, kéo vào tâm, choáng 0.6s, hồi 25 MP, +35% tốc 2s & lộn về 240.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 318301,
+        iconUrl: '/heroes/naruto/icons/buff_xuanwo_k.jpg',
+        name: 'Loa Toàn Phong Kiếm (318301)',
+        shortName: 'Phong Kiếm',
+        cooldownLabel: '25s',
+        cost: 50,
+        costLabel: '50 MP',
+        color: '#fb923c',
+        description:
+          'Vận 0.5s ném Rasenshuriken xuyên tường (choáng ngắt chiêu hoàn 5s): nổ 350% công & xoáy 4s (8×50% + Ấn 1.5x).',
       },
     },
   },
@@ -502,19 +502,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 330301,
-        iconUrl: '/heroes/kakashi/icons/buff_fuzhirenzhe_k.jpg',
-        name: 'Không Gian Thần Uy (330301)',
-        shortName: 'Kamui',
-        cooldownLabel: '30s',
-        cost: 75,
-        costLabel: '75 MP',
-        color: '#818cf8',
-        description:
-          'Sau trễ ngắn tạo không gian Kamui quanh bản thân bán kính 192 trong 3s: mọi mục tiêu bên trong (cả phe ta) bị ngưng đọng, gần như miễn dịch ST Vật Lý & Năng Lượng; Kakashi hồi (75%×Công) HP/giây. Hết 3s nổ gây (339%×Công) ST Năng Lượng, hoặc bấm E lần nữa để hủy sớm (không nổ ST).',
-      },
-      r: {
-        key: 'R',
         nativeId: 330401,
         iconUrl: '/heroes/kakashi/icons/buff_leiqie.jpg',
         name: 'Lôi Thiết Đao (330401)',
@@ -525,6 +512,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#38bdf8',
         description:
           'Lao tới điểm chỉ định (480), chạm địch đầu tiên nổ gây (175%×Công) ST Năng Lượng lên mục tiêu & địch quanh đó (bán kính 144), đẩy lùi và giảm 50% tốc chạy trong 2s.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 330301,
+        iconUrl: '/heroes/kakashi/icons/buff_fuzhirenzhe_k.jpg',
+        name: 'Không Gian Thần Uy (330301)',
+        shortName: 'Kamui',
+        cooldownLabel: '30s',
+        cost: 75,
+        costLabel: '75 MP',
+        color: '#818cf8',
+        description:
+          'Sau trễ ngắn tạo không gian Kamui quanh bản thân bán kính 192 trong 3s: mọi mục tiêu bên trong (cả phe ta) bị ngưng đọng, gần như miễn dịch ST Vật Lý & Năng Lượng; Kakashi hồi (75%×Công) HP/giây. Hết 3s nổ gây (339%×Công) ST Năng Lượng, hoặc bấm R lần nữa để hủy sớm (không nổ ST).',
       },
     },
   },
@@ -551,7 +551,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
     attackCooldown: 0.75,
     passiveName: 'Chong Chóng Tre & Phản Ứng Cặp Đôi',
     passiveSummary:
-      'Nhận sát thương tăng 25% tốc chạy trong 2s. HP dưới 30% (hồi 30s): kích hoạt Chong Chóng Tre 4s miễn khống chế & chọn mục tiêu, +50% tốc chạy (khi bay không vào cửa được; dùng Q/E/R sẽ hủy bay). Trúng đồng thời Bẫy Điện (Q) & Máy Tạo Lốc (E) nổ 10% HP tối đa ST Thực & định thân 2s.',
+      'Nhận sát thương tăng 25% tốc chạy trong 2s. HP dưới 30% (hồi 30s): kích hoạt Chong Chóng Tre 4s miễn khống chế & chọn mục tiêu, +50% tốc chạy (khi bay không vào cửa được; dùng Q/E/R sẽ hủy bay). Trúng đồng thời Bẫy Điện (Q) & Máy Tạo Lốc (R) nổ 10% HP tối đa ST Thực & định thân 2s.',
     introBark: 'Túi thần kỳ sẵn sàng! Cùng xem bảo bối thế kỷ 22 lợi hại thế nào nhé!',
     killBark: 'Haha! Không gì thoát nổi sức mạnh của Bảo Bối Thần Kỳ!',
     skills: {
@@ -570,19 +570,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
-        nativeId: 354301,
-        iconUrl: '/heroes/doraemon/icons/buff_lanpangzi03.jpg',
-        name: 'Máy Tạo Lốc (354301)',
-        shortName: 'Máy Tạo Lốc',
-        cooldownLabel: '25s',
-        cost: 60,
-        costLabel: '60 MP',
-        color: '#818cf8',
-        description:
-          'Ném lốc xuyên tường: nổ 335% ST Năng Lượng, hút địch vào tâm & suy yếu 3s (kèm Q nổ 10% HP ST Thực & định thân 2s).',
-      },
-      r: {
-        key: 'R',
         nativeId: 354401,
         iconUrl: '/heroes/doraemon/icons/buff_lanpangzi01.jpg',
         name: 'Cánh Cửa Thần Kỳ (354401)',
@@ -593,6 +580,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#f472b6',
         description:
           'Đặt cửa 4s: đồng minh vào ẩn 1s, chuyển tới Doraemon, hồi 213% Công HP; bất tử khi vào, trong cửa & 0.5s sau ra.',
+      },
+      r: {
+        key: 'R',
+        nativeId: 354301,
+        iconUrl: '/heroes/doraemon/icons/buff_lanpangzi03.jpg',
+        name: 'Máy Tạo Lốc (354301)',
+        shortName: 'Máy Tạo Lốc',
+        cooldownLabel: '25s',
+        cost: 60,
+        costLabel: '60 MP',
+        color: '#818cf8',
+        description:
+          'Ném lốc xuyên tường: nổ 335% ST Năng Lượng, hút địch vào tâm & suy yếu 3s (kèm Q nổ 10% HP ST Thực & định thân 2s).',
       },
     },
   },
@@ -638,6 +638,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
+        nativeId: 320301,
+        iconUrl: '/heroes/luffy/icons/buff_jurenzhiqiang.jpg',
+        name: 'Cự Nhân Chi Thương (320301)',
+        shortName: 'Cự Nhân',
+        cooldownLabel: '10s',
+        cost: 40,
+        costLabel: '40 MP',
+        color: '#facc15',
+        description:
+          'Lao tới 300px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s, tạo khiên 15% Máu tối đa trong 3s và lập tức hồi lại chiêu R.',
+      },
+      r: {
+        key: 'R',
         nativeId: 320201,
         iconUrl: '/heroes/luffy/icons/buff_xiangpijiguanqiang.jpg',
         name: 'Cao Su Súng Máy (320201)',
@@ -648,19 +661,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#ef4444',
         description:
           'Tụ lực 1s tung 5 loạt đấm hình nón 360px (mỗi loạt 91% Công) và làm chậm kẻ địch 25% trong 1s.',
-      },
-      r: {
-        key: 'R',
-        nativeId: 320301,
-        iconUrl: '/heroes/luffy/icons/buff_jurenzhiqiang.jpg',
-        name: 'Cự Nhân Chi Thương (320301)',
-        shortName: 'Cự Nhân',
-        cooldownLabel: '10s',
-        cost: 40,
-        costLabel: '40 MP',
-        color: '#facc15',
-        description:
-          'Lao tới 300px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s, tạo khiên 15% Máu tối đa trong 3s và lập tức hồi lại chiêu E.',
       },
     },
   },
@@ -694,7 +694,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       q: {
         key: 'Q',
         nativeId: 368201,
-        iconUrl: '/heroes/sasuke/icons/buff_zuozhu03.jpg',
+        iconUrl: '/heroes/sasuke/icons/buff_zuozhu05.jpg',
         name: 'Lôi Độn · Chidori (368201)',
         shortName: 'Chidori',
         cooldownLabel: '6s',
@@ -706,6 +706,19 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
       },
       e: {
         key: 'E',
+        nativeId: 368401,
+        iconUrl: '/heroes/sasuke/icons/buff_zuozhu03.jpg',
+        name: 'Thuấn Thân Thuật (368401)',
+        shortName: 'Thuấn Thân',
+        cooldownLabel: '8s',
+        cost: 0,
+        costLabel: '0 MP',
+        color: '#c084fc',
+        description:
+          'Trong 4s miễn nhiễm đòn đánh thường kế tiếp; khi chịu đòn để lại phân thân 3s, tàng hình 3s, giảm 75% hồi [Chidori] & đánh dấu kẻ tấn công. Tái kích hoạt (0 MP): dịch chuyển ra sau lưng mục tiêu gây 200% Công + choáng 1s, nhận khiên chặn 3 đòn (3s), +50% tốc chạy (3s) & hồi 30 chakra.',
+      },
+      r: {
+        key: 'R',
         nativeId: 368301,
         iconUrl: '/heroes/sasuke/icons/buff_zuozhu04.jpg',
         name: 'Susanoo & Mũi Tên Indra (368301)',
@@ -716,19 +729,6 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#a855f7',
         description:
           'Tiêu hao 100 MP vào trạng thái Susanoo 8s: giảm 25% sát thương phải chịu và đòn đánh thường kèm Amaterasu; khi kích hoạt gây 246% Công (192px), giảm 50% tốc độ & đánh dấu 3s. Tái kích hoạt (0 MP): bắn Mũi Tên Indra oanh tạc 387% Công (192px).',
-      },
-      r: {
-        key: 'R',
-        nativeId: 368401,
-        iconUrl: '/heroes/sasuke/icons/buff_zuozhu05.jpg',
-        name: 'Thuấn Thân Thuật (368401)',
-        shortName: 'Thuấn Thân',
-        cooldownLabel: '8s',
-        cost: 0,
-        costLabel: '0 MP',
-        color: '#c084fc',
-        description:
-          'Trong 4s miễn nhiễm đòn đánh thường kế tiếp; khi chịu đòn để lại phân thân 3s, tàng hình 3s, giảm 75% hồi [Chidori] & đánh dấu kẻ tấn công. Tái kích hoạt (0 MP): dịch chuyển ra sau lưng mục tiêu gây 200% Công + choáng 1s, nhận khiên chặn 3 đòn (3s), +50% tốc chạy (3s) & hồi 30 chakra.',
       },
     },
   },

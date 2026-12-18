@@ -8,6 +8,7 @@ import {
   ORNATE_RING_BORDER_THICKNESS_SCALE,
   ORNATE_RING_CELLS,
   ORNATE_RING_VARIANT_COUNT,
+  VISUAL_SKILL_RING_SCALE,
   computeOrnateRingUVRect,
   computeSlimRingSourceSample,
   evaluateRingLifecycle,
@@ -186,8 +187,12 @@ test('all 12 atlas ring variants and signature per-hero colors (Naruto yellow) a
   }
 
   // Persistent zone skills render via ZoneVisualRig directly (no duplicate cast ring)
-  assert.equal(shouldSpawnCastRingForSkill('chopper', 'e', false), false);
-  assert.equal(shouldSpawnCastRingForSkill('thor', 'r', false), false);
+  assert.ok(VISUAL_SKILL_RING_SCALE >= 0.4 && VISUAL_SKILL_RING_SCALE <= 0.6);
+  assert.equal(shouldSpawnCastRingForSkill('chopper', 'r', false), false);
+  assert.equal(shouldSpawnCastRingForSkill('thor', 'e', false), false);
+  assert.equal(shouldSpawnCastRingForSkill('kakashi', 'r', false), false);
+  assert.equal(shouldSpawnCastRingForSkill('doraemon', 'r', false), false);
+  assert.equal(shouldSpawnCastRingForSkill('sasuke', 'r', false), false);
   // Non-zone player skills spawn transient cast ring
   assert.equal(shouldSpawnCastRingForSkill('panda', 'q', false), true);
   assert.equal(shouldSpawnCastRingForSkill('zoro', 'q', false), true);

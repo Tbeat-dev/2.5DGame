@@ -111,24 +111,24 @@ export function getRpgSkillCost(heroId: HeroId, slot: 'q' | 'e' | 'r'): number {
     case 'zoro':
       return slot === 'q' ? 25 : slot === 'e' ? 20 : 35;
     case 'apocalypse':
-      return slot === 'q' ? 25 : slot === 'e' ? 35 : 40;
+      return slot === 'q' ? 25 : slot === 'e' ? 40 : 35;
     case 'chopper':
-      return slot === 'q' ? 25 : slot === 'e' ? 35 : 30;
+      return slot === 'q' ? 25 : slot === 'e' ? 30 : 35;
     case 'panda':
-      return slot === 'q' ? 25 : slot === 'e' ? 35 : 40;
+      return slot === 'q' ? 25 : slot === 'e' ? 40 : 35;
     case 'thor':
-      return slot === 'q' ? 20 : slot === 'e' ? 35 : 45;
+      return slot === 'q' ? 20 : slot === 'e' ? 45 : 35;
     case 'kakashi':
-      return slot === 'q' ? 10 : slot === 'e' ? 75 : 25;
+      return slot === 'q' ? 10 : slot === 'e' ? 25 : 75;
     case 'doraemon':
-      return slot === 'q' ? 25 : slot === 'e' ? 60 : 35;
+      return slot === 'q' ? 25 : slot === 'e' ? 35 : 60;
     case 'luffy':
-      return slot === 'q' ? 25 : slot === 'e' ? 55 : 40;
+      return slot === 'q' ? 25 : slot === 'e' ? 40 : 55;
     case 'sasuke':
-      return slot === 'e' ? 100 : 0;
+      return slot === 'r' ? 100 : 0;
     case 'naruto':
     default:
-      return slot === 'q' ? 25 : slot === 'e' ? 50 : 25;
+      return slot === 'q' ? 25 : slot === 'e' ? 25 : 50;
   }
 }
 
@@ -140,12 +140,12 @@ export function getRpgEffectiveSkillCost(
   slot: 'q' | 'e' | 'r'
 ): number {
   if (actor.heroId === 'sasuke') {
-    if (slot === 'e' && actor.sasukeIndraReadyTimer > 0) return 0;
-    if (slot === 'r' && actor.sasukeCounterMarkTimer > 0) return 0;
+    if (slot === 'r' && actor.sasukeIndraReadyTimer > 0) return 0;
+    if (slot === 'e' && actor.sasukeCounterMarkTimer > 0) return 0;
   }
   if (actor.heroId === 'kakashi') {
     if (slot === 'q' && actor.kakashiBorrowedHeroId) return 0;
-    if (slot === 'e' && actor.kakashiKamuiActive) return 0;
+    if (slot === 'r' && actor.kakashiKamuiActive) return 0;
   }
   return getRpgSkillCost(actor.heroId, slot);
 }
@@ -204,44 +204,44 @@ export function createInitialPlayer(
     rMaxCd = 10;
   } else if (heroId === 'apocalypse') {
     qMaxCd = 6;
-    eMaxCd = 25;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 25;
   } else if (heroId === 'chopper') {
     qMaxCd = 6;
-    eMaxCd = 25;
-    rMaxCd = 4;
-    rMaxCharges = 2;
-    rRechargeInterval = 8;
+    eMaxCd = 4;
+    eMaxCharges = 2;
+    eRechargeInterval = 8;
+    rMaxCd = 25;
   } else if (heroId === 'panda') {
     qMaxCd = 8;
-    eMaxCd = 20;
-    rMaxCd = 6;
+    eMaxCd = 6;
+    rMaxCd = 20;
   } else if (heroId === 'thor') {
     qMaxCd = 3;
     qMaxCharges = 2;
     qRechargeInterval = 6;
-    eMaxCd = 25;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 25;
   } else if (heroId === 'kakashi') {
     qMaxCd = 7;
-    eMaxCd = 30;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 30;
   } else if (heroId === 'doraemon') {
     qMaxCd = 8;
-    eMaxCd = 25;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 25;
   } else if (heroId === 'luffy') {
     qMaxCd = 8;
-    eMaxCd = 25;
-    rMaxCd = 10;
+    eMaxCd = 10;
+    rMaxCd = 25;
   } else if (heroId === 'sasuke') {
     qMaxCd = 6;
-    eMaxCd = 20;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 20;
   } else {
     qMaxCd = 5;
-    eMaxCd = 25;
-    rMaxCd = 8;
+    eMaxCd = 8;
+    rMaxCd = 25;
   }
 
   const spawnX = mode === 'pvp' ? PVP_PLAYER_SPAWN.x : 900;
@@ -1305,9 +1305,9 @@ export function computeLuffyPushCollisionDamage(targetMaxHp: number): number {
   return Math.max(4, Math.round(targetMaxHp * 0.05));
 }
 
-export function applyLuffyRCooldownReset(actor: Pick<Player, 'heroId' | 'eCd'>): boolean {
+export function applyLuffyRCooldownReset(actor: Pick<Player, 'heroId' | 'rCd'>): boolean {
   if (actor.heroId !== 'luffy') return false;
-  actor.eCd = 0;
+  actor.rCd = 0;
   return true;
 }
 
@@ -1343,7 +1343,7 @@ export function activateSasukeCounter(defender: Player, attackerId: number): boo
   defender.sasukeCounterMarkTimer = 3.0;
   defender.sasukeCounterTargetId = attackerId;
   defender.qCd = Number((defender.qCd * 0.25).toFixed(3));
-  defender.rCd = 0;
+  defender.eCd = 0;
   return true;
 }
 
@@ -2149,88 +2149,88 @@ export function stepPvpBotDecision(
         wantsQ = true;
       }
     } else if (bot.heroId === 'apocalypse') {
-      if (canR && (dist <= 210 || (dist <= 480 && hasLineOfSight))) {
-        wantsR = true;
-      } else if (canE && dist <= 740) {
+      if (canE && (dist <= 210 || (dist <= 480 && hasLineOfSight))) {
         wantsE = true;
+      } else if (canR && dist <= 740) {
+        wantsR = true;
       } else if (canQ && dist <= 450) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'chopper') {
       if (canQ && bot.hp < bot.maxHp * 0.76) {
         wantsQ = true;
-      } else if (canE && !bot.chopperAura && (bot.hp < bot.maxHp * 0.68 || dist <= 220)) {
-        wantsE = true;
-      } else if (canR && dist <= 540 && hasLineOfSight) {
+      } else if (canR && !bot.chopperAura && (bot.hp < bot.maxHp * 0.68 || dist <= 220)) {
         wantsR = true;
+      } else if (canE && dist <= 540 && hasLineOfSight) {
+        wantsE = true;
       }
     } else if (bot.heroId === 'panda') {
-      if (canE && !bot.pandaAura && dist <= 320 + opponent.radius) {
-        wantsE = true;
+      if (canR && !bot.pandaAura && dist <= 320 + opponent.radius) {
+        wantsR = true;
       } else if (canQ && dist <= 185 + opponent.radius) {
         wantsQ = true;
-      } else if (canR && canMove && dist <= 320 && dist >= 75) {
-        wantsR = true;
+      } else if (canE && canMove && dist <= 320 && dist >= 75) {
+        wantsE = true;
       }
     } else if (bot.heroId === 'thor') {
-      if (canR && dist <= 560) {
-        wantsR = true;
-      } else if (canE && dist <= 660) {
+      if (canE && dist <= 560) {
         wantsE = true;
+      } else if (canR && dist <= 660) {
+        wantsR = true;
       } else if (canQ && dist <= 580) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'kakashi') {
-      if (canR && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
-        wantsR = true;
-      } else if (canE && dist <= 185) {
+      if (canE && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
         wantsE = true;
+      } else if (canR && dist <= 185) {
+        wantsR = true;
       } else if (canQ && bot.kakashiBorrowedHeroId !== null && dist <= 460) {
         wantsQ = true;
       } else if (canQ && !bot.kakashiBorrowedHeroId && !opponentStealthed && dist <= KAKASHI_COPY_RANGE) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'doraemon') {
-      if (canR && (bot.hp < bot.maxHp * 0.58 || dist <= 240)) {
-        wantsR = true;
-      } else if (canE && dist <= 480 && (opponent.doraemonEMarkTimer > 0 || dist >= 160)) {
+      if (canE && (bot.hp < bot.maxHp * 0.58 || dist <= 240)) {
         wantsE = true;
+      } else if (canR && dist <= 480 && (opponent.doraemonEMarkTimer > 0 || dist >= 160)) {
+        wantsR = true;
       } else if (canQ && dist <= 470) {
         wantsQ = true;
-      } else if (canR && dist <= 560) {
-        wantsR = true;
+      } else if (canE && dist <= 560) {
+        wantsE = true;
       }
     } else if (bot.heroId === 'luffy') {
-      if (canR && canMove && dist <= 360) {
-        wantsR = true;
+      if (canE && canMove && dist <= 360) {
+        wantsE = true;
       } else if (canQ && dist <= 350 && hasLineOfSight) {
         wantsQ = true;
-      } else if (canE && dist <= 350) {
-        wantsE = true;
+      } else if (canR && dist <= 350) {
+        wantsR = true;
       }
     } else if (bot.heroId === 'sasuke') {
-      if (canE && bot.sasukeIndraReadyTimer > 0 && dist <= 580 && !opponentStealthed) {
-        wantsE = true;
-      } else if (canR && bot.sasukeCounterMarkTimer > 0 && dist <= 710) {
+      if (canR && bot.sasukeIndraReadyTimer > 0 && dist <= 580 && !opponentStealthed) {
         wantsR = true;
+      } else if (canE && bot.sasukeCounterMarkTimer > 0 && dist <= 710) {
+        wantsE = true;
       } else if (
-        canR &&
+        canE &&
         bot.sasukeCounterStanceTimer <= 0 &&
         dist <= 320 &&
         (opponent.attackTimer > 0 || opponent.windupTimer > 0 || bot.hp < bot.maxHp * 0.72)
       ) {
-        wantsR = true;
-      } else if (canE && dist <= 195 + opponent.radius) {
         wantsE = true;
+      } else if (canR && dist <= 195 + opponent.radius) {
+        wantsR = true;
       } else if (canQ && canMove && dist <= 420 && !opponentStealthed) {
         wantsQ = true;
       }
     } else {
       // Naruto
-      if (canR && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
-        wantsR = true;
-      } else if (canE && dist <= 540) {
+      if (canE && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
         wantsE = true;
+      } else if (canR && dist <= 540) {
+        wantsR = true;
       } else if (canQ && dist <= 520) {
         wantsQ = true;
       }

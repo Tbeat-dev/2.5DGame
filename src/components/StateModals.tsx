@@ -59,7 +59,7 @@ export function StateModals({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="w-full max-w-md rounded-lg border p-6 md:p-7 text-center"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto touch-pan-y overscroll-y-contain mobile-scroll-y rounded-lg border p-6 md:p-7 text-center"
         style={{
           backgroundColor: '#111926',
           borderColor: isVictory ? 'rgba(255, 209, 102, 0.45)' : 'rgba(59, 240, 228, 0.3)',

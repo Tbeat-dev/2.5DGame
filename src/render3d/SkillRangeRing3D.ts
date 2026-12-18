@@ -8,6 +8,7 @@ import {
   ORNATE_RING_BORDER_THICKNESS_SCALE,
   ORNATE_RING_CELLS,
   ORNATE_RING_VARIANT_COUNT,
+  VISUAL_SKILL_RING_SCALE,
   computeOrnateRingUVRect,
   computeSlimRingSourceSample,
 } from './ornateRingAtlas';
@@ -338,11 +339,9 @@ export class SkillRangeRing3D {
       world2DTo3DFn(snap.x, snap.y, this.tmp3D);
       const groundY = resolveGroundY(this.tmp3D.x, this.tmp3D.z);
       const radius3D =
-        Math.max(0.5, snap.radius / worldScaleK) *
+        Math.max(0.45, (snap.radius / worldScaleK) * VISUAL_SKILL_RING_SCALE) *
         ORNATE_RING_BAND_SCALE_COMPENSATION *
         snap.scaleMultiplier;
-
-      const shimmer = 0.94 + 0.06 * Math.sin(simTime * 5.2 + i * 1.1);
 
       rig.group.visible = true;
       rig.group.position.set(this.tmp3D.x, groundY + RING_GROUND_LIFT, this.tmp3D.z);
@@ -350,10 +349,10 @@ export class SkillRangeRing3D {
       rig.group.scale.set(radius3D, 1, radius3D);
 
       rig.ornateMat.color.setHex(snap.color);
-      rig.ornateMat.opacity = Math.min(0.92, snap.opacity * shimmer);
+      rig.ornateMat.opacity = Math.min(0.62, snap.opacity * 0.82);
 
       rig.glowMat.color.setHex(snap.color);
-      rig.glowMat.opacity = Math.min(0.32, snap.opacity * 0.3 * shimmer);
+      rig.glowMat.opacity = Math.min(0.08, snap.opacity * 0.12);
     }
 
     for (let i = count; i < this.pool.length; i++) {

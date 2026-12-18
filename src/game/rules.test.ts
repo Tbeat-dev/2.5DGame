@@ -111,7 +111,7 @@ test('5 tanks initialize authentic charges, tankIds, and Chopper passive shield'
   assert.equal(chopper.tankId, '10000029');
   assert.equal(chopper.shield, Math.round(chopper.maxHp * 0.25));
   assert.equal(chopper.shieldSource, 'chopperPassive');
-  assert.equal(chopper.rMaxCharges, 2);
+  assert.equal(chopper.eMaxCharges, 2);
 
   const thor = createInitialPlayer('thor');
   assert.equal(thor.tankId, '10000039');
@@ -130,8 +130,8 @@ test('5 tanks initialize authentic charges, tankIds, and Chopper passive shield'
   assert.equal(naruto.maxMana, 100);
   assert.equal(naruto.baseDamage, 25);
   assert.equal(naruto.qMaxCd, 5);
-  assert.equal(naruto.eMaxCd, 25);
-  assert.equal(naruto.rMaxCd, 8);
+  assert.equal(naruto.eMaxCd, 8);
+  assert.equal(naruto.rMaxCd, 25);
   assert.equal(naruto.narutoEnergyTimer, 3.0);
   assert.equal(PLAYABLE_HERO_ORDER[5], 'naruto');
 
@@ -141,8 +141,8 @@ test('5 tanks initialize authentic charges, tankIds, and Chopper passive shield'
   assert.equal(kakashi.maxMana, 150);
   assert.equal(kakashi.baseDamage, 24);
   assert.equal(kakashi.qMaxCd, 7);
-  assert.equal(kakashi.eMaxCd, 30);
-  assert.equal(kakashi.rMaxCd, 8);
+  assert.equal(kakashi.eMaxCd, 8);
+  assert.equal(kakashi.rMaxCd, 30);
   assert.equal(kakashi.kakashiEnergyTimer, 1.0);
   assert.equal(PLAYABLE_HERO_ORDER[6], 'kakashi');
 });
@@ -515,8 +515,8 @@ test('Summoner spells (Heal 60s CD & Flash 120s CD) and customizable keybindings
 
 test('Naruto costs, cooldowns, passive energy steal, clone stacks, and Q shot scaling match spec', () => {
   assert.equal(getRpgSkillCost('naruto', 'q'), 25);
-  assert.equal(getRpgSkillCost('naruto', 'e'), 50);
-  assert.equal(getRpgSkillCost('naruto', 'r'), 25);
+  assert.equal(getRpgSkillCost('naruto', 'e'), 25);
+  assert.equal(getRpgSkillCost('naruto', 'r'), 50);
 
   assert.equal(getHeroBasicAttackCooldown('naruto', false), 0.7);
   assert.equal(getHeroBasicAttackCooldown('naruto', true), 0.567);
@@ -531,16 +531,16 @@ test('Naruto costs, cooldowns, passive energy steal, clone stacks, and Q shot sc
   const naruto = createInitialPlayer('naruto');
   naruto.mana = 50;
   naruto.qCd = 4.0;
-  naruto.eCd = 20.0;
-  naruto.rCd = 6.0;
+  naruto.eCd = 6.0;
+  naruto.rCd = 20.0;
   const target = { mana: 12 };
   const stolen = applyNarutoBasicHitPassive(naruto, target);
   assert.equal(stolen, 5);
   assert.equal(target.mana, 7);
   assert.equal(naruto.mana, 55);
   assert.equal(naruto.qCd, 3.75);
-  assert.equal(naruto.eCd, 18.75);
-  assert.equal(naruto.rCd, 5.6);
+  assert.equal(naruto.eCd, 5.6);
+  assert.equal(naruto.rCd, 18.75);
 
   const slime = spawnEnemy(7, 'slime', 900, 600, 1);
   slime.maxHp = 200;
@@ -570,9 +570,9 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   narutoBot.y = opponent.y;
 
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
-  const rDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsBasic, false);
-  assert.equal(rDec.wantsR, true);
+  const eDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(eDec.wantsBasic, false);
+  assert.equal(eDec.wantsE, true);
 
   // Naruto Q summons a 3s Shadow Clone instead of ranged shots; bot remains melee
   narutoBot.narutoShots = 4;
@@ -588,12 +588,12 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   assert.equal(meleeDec.wantsBasic, true);
   narutoBot.x = opponent.x + 320;
 
-  narutoBot.rCd = 5;
+  narutoBot.eCd = 5;
   brain.skillThinkTimer = 0;
-  const eDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(eDec.wantsE, true);
+  const rDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(rDec.wantsR, true);
 
-  narutoBot.eCd = 15;
+  narutoBot.rCd = 15;
   brain.skillThinkTimer = 0;
   const qDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(qDec.wantsQ, true);
@@ -607,8 +607,8 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   }
   assert.ok(entry.sounds.basic?.endsWith('/xuanwo1.mp3'));
   assert.ok(entry.sounds.q?.endsWith('/minrenliandan.mp3'));
-  assert.ok(entry.sounds.e?.endsWith('/shoulijian.mp3'));
-  assert.ok(entry.sounds.r?.endsWith('/xuanwo1.mp3'));
+  assert.ok(entry.sounds.e?.endsWith('/xuanwo1.mp3'));
+  assert.ok(entry.sounds.r?.endsWith('/shoulijian.mp3'));
   const spec = HERO_REGISTRY.naruto;
   for (const animKey of [
     'normal_bullet_blow',
@@ -672,10 +672,11 @@ test('Kakashi kit: 3-hit melee combo, mastery stacks, PvP bot AI, Kamui expiry, 
   const kakashi = createInitialPlayer('kakashi');
 
   assert.equal(getRpgSkillCost('kakashi', 'q'), 10);
-  assert.equal(getRpgSkillCost('kakashi', 'e'), 75);
-  assert.equal(getRpgSkillCost('kakashi', 'r'), 25);
+  assert.equal(getRpgSkillCost('kakashi', 'e'), 25);
+  assert.equal(getRpgSkillCost('kakashi', 'r'), 75);
   assert.equal(kakashi.qMaxCd, 7);
-  assert.equal(kakashi.eMaxCd, 30);
+  assert.equal(kakashi.eMaxCd, 8);
+  assert.equal(kakashi.rMaxCd, 30);
   assert.equal(isMeleeDuelistHero('kakashi'), true);
   assert.equal(getHeroAccentTint(kakashi), '#38bdf8');
 
@@ -710,10 +711,10 @@ test('Kakashi kit: 3-hit melee combo, mastery stacks, PvP bot AI, Kamui expiry, 
   kakashiBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
 
-  // R dash cast from gap distance
-  const rDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsR, true);
-  assert.equal(rDec.wantsBasic, false);
+  // E dash cast from gap distance
+  const eDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(eDec.wantsE, true);
+  assert.equal(eDec.wantsBasic, false);
 
   // Melee distance uses 3-hit melee combo
   kakashiBot.x = opponent.x + 90;
@@ -721,12 +722,12 @@ test('Kakashi kit: 3-hit melee combo, mastery stacks, PvP bot AI, Kamui expiry, 
   assert.equal(meleeDec.wantsBasic, true);
   kakashiBot.x = opponent.x + 150;
 
-  kakashiBot.rCd = 5;
+  kakashiBot.eCd = 5;
   brain.skillThinkTimer = 0;
-  const eDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(eDec.wantsE, true);
+  const rDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(rDec.wantsR, true);
 
-  kakashiBot.eCd = 10;
+  kakashiBot.rCd = 10;
   brain.skillThinkTimer = 0;
   const qDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(qDec.wantsQ, true);
@@ -796,12 +797,12 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   assert.equal(dora.maxMana, 150);
   assert.equal(dora.baseDamage, 22);
   assert.equal(dora.qMaxCd, 8);
-  assert.equal(dora.eMaxCd, 25);
-  assert.equal(dora.rMaxCd, 8);
+  assert.equal(dora.eMaxCd, 8);
+  assert.equal(dora.rMaxCd, 25);
   assert.equal(PLAYABLE_HERO_ORDER[7], 'doraemon');
   assert.equal(getRpgSkillCost('doraemon', 'q'), 25);
-  assert.equal(getRpgSkillCost('doraemon', 'e'), 60);
-  assert.equal(getRpgSkillCost('doraemon', 'r'), 35);
+  assert.equal(getRpgSkillCost('doraemon', 'e'), 35);
+  assert.equal(getRpgSkillCost('doraemon', 'r'), 60);
   assert.equal(isMeleeDuelistHero('doraemon'), false);
   assert.equal(getHeroBasicAttackCooldown('doraemon'), 0.75);
   assert.equal(getHeroAccentTint(dora), '#38bdf8');
@@ -867,9 +868,9 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
 
   opponent.doraemonEMarkTimer = 2.0;
-  const eDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(eDec.wantsBasic, true);
-  assert.equal(eDec.wantsE, true);
+  const rDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(rDec.wantsBasic, true);
+  assert.equal(rDec.wantsR, true);
 
   doraBot.silenceTimer = 1.0;
   brain.skillThinkTimer = 0;
@@ -880,7 +881,7 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   assert.equal(silencedDec.wantsR, false);
   doraBot.silenceTimer = 0;
 
-  doraBot.eCd = 7;
+  doraBot.rCd = 7;
   opponent.doraemonEMarkTimer = 0;
   brain.skillThinkTimer = 0;
   const qDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
@@ -889,8 +890,8 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   doraBot.qCd = 7;
   doraBot.hp = Math.round(doraBot.maxHp * 0.45);
   brain.skillThinkTimer = 0;
-  const rDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsR, true);
+  const eDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(eDec.wantsE, true);
 
   // Sound methods run safely
   const sfx = new SoundFX();
@@ -950,12 +951,12 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   assert.equal(luffy.maxMana, 120);
   assert.equal(luffy.baseDamage, 24);
   assert.equal(luffy.qMaxCd, 8);
-  assert.equal(luffy.eMaxCd, 25);
-  assert.equal(luffy.rMaxCd, 10);
+  assert.equal(luffy.eMaxCd, 10);
+  assert.equal(luffy.rMaxCd, 25);
   assert.equal(PLAYABLE_HERO_ORDER[8], 'luffy');
   assert.equal(getRpgSkillCost('luffy', 'q'), 25);
-  assert.equal(getRpgSkillCost('luffy', 'e'), 55);
-  assert.equal(getRpgSkillCost('luffy', 'r'), 40);
+  assert.equal(getRpgSkillCost('luffy', 'e'), 40);
+  assert.equal(getRpgSkillCost('luffy', 'r'), 55);
   assert.equal(isMeleeDuelistHero('luffy'), true);
   assert.equal(getHeroBasicAttackCooldown('luffy'), 0.75);
   assert.equal(getHeroAccentTint(luffy), '#ef4444');
@@ -981,30 +982,30 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   assert.equal(luffy.speedBoostPct, 0.35);
   assert.equal(tryTriggerLuffyLastStandPassive(luffy, 30), false);
 
-  // PvP bot AI prioritizes R/Q/E cleanly and treats Luffy as melee fighter
+  // PvP bot AI prioritizes E/Q/R cleanly and treats Luffy as melee fighter
   const luffyBot = createPvpBot('luffy');
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
   luffyBot.x = opponent.x + 260;
   luffyBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
-  const rDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsBasic, false);
-  assert.equal(rDec.wantsR, true);
+  const eDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(eDec.wantsBasic, false);
+  assert.equal(eDec.wantsE, true);
 
   luffyBot.x = opponent.x + 95;
   const meleeDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(meleeDec.wantsBasic, true);
   luffyBot.x = opponent.x + 260;
 
-  luffyBot.rCd = 6;
+  luffyBot.eCd = 6;
   brain.skillThinkTimer = 0;
   const qDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(qDec.wantsQ, true);
 
   luffyBot.qCd = 6;
   brain.skillThinkTimer = 0;
-  const eDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(eDec.wantsE, true);
+  const rDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(rDec.wantsR, true);
 
   const sfx = new SoundFX();
   assert.doesNotThrow(() => {
@@ -1042,14 +1043,14 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
   assert.equal(sasuke.maxMana, 100);
   assert.equal(sasuke.baseDamage, 24);
   assert.equal(sasuke.qMaxCd, 6);
-  assert.equal(sasuke.eMaxCd, 20);
-  assert.equal(sasuke.rMaxCd, 8);
+  assert.equal(sasuke.eMaxCd, 8);
+  assert.equal(sasuke.rMaxCd, 20);
   assert.equal(PLAYABLE_HERO_ORDER[9], 'sasuke');
   assert.equal(getRpgSkillCost('sasuke', 'q'), 0);
-  assert.equal(getRpgSkillCost('sasuke', 'e'), 100);
-  assert.equal(getRpgSkillCost('sasuke', 'r'), 0);
-  assert.equal(getRpgEffectiveSkillCost(sasuke, 'e'), 100);
-  assert.equal(getRpgEffectiveSkillCost(sasuke, 'r'), 0);
+  assert.equal(getRpgSkillCost('sasuke', 'e'), 0);
+  assert.equal(getRpgSkillCost('sasuke', 'r'), 100);
+  assert.equal(getRpgEffectiveSkillCost(sasuke, 'e'), 0);
+  assert.equal(getRpgEffectiveSkillCost(sasuke, 'r'), 100);
   sasuke.sasukeIndraReadyTimer = 2.0;
   sasuke.sasukeCounterMarkTimer = 2.0;
   assert.equal(getRpgEffectiveSkillCost(sasuke, 'e'), 0);
@@ -1074,13 +1075,13 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
   sasuke.sasukeIndraReadyTimer = 0;
   sasuke.sasukeCounterMarkTimer = 0;
   sasuke.qCd = 4;
-  sasuke.rCd = 6;
+  sasuke.eCd = 6;
   sasuke.sasukeCounterStanceTimer = 4.0;
   assert.equal(activateSasukeCounter(sasuke, target.id), true);
   assert.equal(sasuke.sasukeStealthTimer, 3.0);
   assert.equal(sasuke.sasukeCounterMarkTimer, 3.0);
   assert.equal(sasuke.qCd, 1);
-  assert.equal(sasuke.rCd, 0);
+  assert.equal(sasuke.eCd, 0);
 
   // Enemies chasing a stealthed Sasuke drop back to patrol
   const chaser = spawnEnemy(999, 'slime', sasuke.x + 120, sasuke.y, 1);
@@ -1103,7 +1104,7 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
   assert.equal(sasuke.sasukeWardCount, 3);
   assert.equal(sasuke.sasukeWardTimer, 3.0);
 
-  // PvP bot AI prioritizes E Indra recast & R Counter blink recast (720px range)
+  // PvP bot AI prioritizes R Indra recast & E Counter blink recast (720px range)
   const sasukeBot = createPvpBot('sasuke');
   const opponent = createInitialPlayer('luffy', '593', 'pvp');
   sasukeBot.x = opponent.x + 250;
@@ -1112,13 +1113,13 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
 
   sasukeBot.sasukeIndraReadyTimer = 2.0;
   const indraDec = stepPvpBotDecision(sasukeBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(indraDec.wantsE, true);
+  assert.equal(indraDec.wantsR, true);
   sasukeBot.sasukeIndraReadyTimer = 0;
 
   sasukeBot.sasukeCounterMarkTimer = 2.0;
   brain.skillThinkTimer = 0;
   const blinkDec = stepPvpBotDecision(sasukeBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(blinkDec.wantsR, true);
+  assert.equal(blinkDec.wantsE, true);
   sasukeBot.sasukeCounterMarkTimer = 0;
 
   const sfx = new SoundFX();
@@ -1131,6 +1132,9 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
 
   const entry = TANK_CATALOG['10000093'];
   const spec = HERO_REGISTRY.sasuke;
+  assert.ok(spec.skills.q.iconUrl?.endsWith('/buff_zuozhu05.jpg'));
+  assert.ok(spec.skills.e.iconUrl?.endsWith('/buff_zuozhu03.jpg'));
+  assert.ok(spec.skills.r.iconUrl?.endsWith('/buff_zuozhu04.jpg'));
   assert.equal(entry.animations['protect_time'], undefined);
   assert.ok(entry.animations['buff_zuozhu01']!.frames.length >= 97, 'Expected full multi-phase Sharingan frames in buff_zuozhu01');
   for (const animKey of [
@@ -1239,8 +1243,9 @@ test('Updated TANK_ASSET_MAP skill sound mappings exist on disk and are wired in
     { heroId: 'luffy', slot: 'q', suffix: '/jurenzhiqiang.mp3' },
     { heroId: 'luffy', slot: 'e', suffix: '/jurenzhiqiang.mp3' },
     { heroId: 'luffy', slot: 'r', suffix: '/jurenzhiqiang.mp3' },
-    { heroId: 'naruto', slot: 'e', suffix: '/shoulijian.mp3' },
-    { heroId: 'kakashi', slot: 'r', suffix: '/kakaxi2.mp3' },
+    { heroId: 'naruto', slot: 'r', suffix: '/shoulijian.mp3' },
+    { heroId: 'kakashi', slot: 'e', suffix: '/kakaxi2.mp3' },
+    { heroId: 'kakashi', slot: 'r', suffix: '/zhuge_e_03.mp3' },
     { heroId: 'kakashi', slot: 'rProjectile', suffix: '/kakaxi4.mp3' },
   ];
 
@@ -1259,7 +1264,12 @@ test('Updated TANK_ASSET_MAP skill sound mappings exist on disk and are wired in
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.r"));
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.rProjectile"));
   assert.ok(engineSource.includes("getTankCatalog('doraemon')?.sounds.q"));
-  assert.ok(engineSource.includes("getTankCatalog('thor')?.sounds.r"));
+  assert.ok(engineSource.includes("const cat = getTankCatalog('doraemon')!"));
+  assert.ok(engineSource.includes('this.playSpatialClip(cat.sounds.e, p.isBot ? 0.5 : 0.78, p)'));
+  assert.ok(engineSource.includes('this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.78, p)'));
+  assert.ok(engineSource.includes("getTankCatalog('thor')?.sounds.e"));
+  assert.ok(engineSource.includes("const cat = getTankCatalog('thor')!"));
+  assert.ok(engineSource.includes('this.playSpatialClip(cat.sounds.r, p.isBot ? 0.5 : 0.75, p)'));
   assert.ok(engineSource.includes("getTankCatalog('luffy')?.sounds.q"));
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.r, p.isBot ? 0.55 : 0.85"));
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.e, p.isBot ? 0.55 : 0.85"));

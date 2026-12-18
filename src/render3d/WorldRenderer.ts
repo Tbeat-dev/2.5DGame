@@ -17,6 +17,7 @@ import {
   DEFAULT_SILVER_RING_COLOR,
   ORNATE_RING_BAND_SCALE_COMPENSATION,
   UNIFIED_ORNATE_RING_VARIANT,
+  VISUAL_SKILL_RING_SCALE,
   getHeroRingColor,
   resolveHeroSkillRingVariant,
   resolveZoneRingVariant,
@@ -1856,24 +1857,23 @@ export class WorldRenderer {
       rig.sprite.scale.set(size * en.squashX, size * en.squashY * (0.4 + 0.6 * koFade), 1);
 
       if (isTargeted) {
-        const pulse = 1 + 0.06 * Math.sin(this.simTime * 14);
         rig.targetOutline.visible = true;
         rig.targetOutlineMat.map = tex;
         rig.targetOutlineMat.color.setHex(0x7dd3fc);
-        rig.targetOutlineMat.opacity = 0.78 + 0.18 * Math.sin(this.simTime * 14);
+        rig.targetOutlineMat.opacity = 0.45;
         rig.targetOutline.position.set(this.tmp3D.x, groundY, this.tmp3D.z);
         rig.targetOutline.scale.set(
-          size * en.squashX * 1.15 * pulse,
-          size * en.squashY * 1.13 * pulse,
+          size * en.squashX * 1.12,
+          size * en.squashY * 1.1,
           1
         );
 
         rig.targetRing.visible = true;
         rig.targetRing.position.set(this.tmp3D.x, groundY + 0.06, this.tmp3D.z);
-        const ringScale = Math.max(1.45, (en.radius * 2.15) / WORLD_SCALE_K) * pulse;
+        const ringScale = Math.max(1.2, (en.radius * 1.75) / WORLD_SCALE_K);
         rig.targetRing.scale.setScalar(ringScale);
         rig.targetRingMat.color.setHex(0xfef08a);
-        rig.targetRingMat.opacity = 0.85 + 0.15 * Math.sin(this.simTime * 14);
+        rig.targetRingMat.opacity = 0.42;
       } else {
         rig.targetOutline.visible = false;
         rig.targetRing.visible = false;
@@ -2404,8 +2404,9 @@ export class WorldRenderer {
       }
 
       const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z);
-      const ornateR3d = Math.max(0.5, r3d) * ORNATE_RING_BAND_SCALE_COMPENSATION;
-      const shimmer = 0.94 + 0.06 * Math.sin(this.simTime * 5.0 + z.id * 1.1);
+      const visualZoneR3d = Math.max(0.45, r3d * VISUAL_SKILL_RING_SCALE);
+      const ornateR3d = visualZoneR3d * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      const shimmer = 1.0;
       const fadeIn =
         z.delay > 0
           ? 1
@@ -2416,7 +2417,7 @@ export class WorldRenderer {
       rig.material.blending = THREE.NormalBlending;
       rig.material.color.setHex(playerHeroColor);
       rig.mesh.position.set(this.tmp3D.x, groundY + 0.068, this.tmp3D.z);
-      rig.mesh.rotation.set(0, this.simTime * 0.18 + z.id * 0.7, 0);
+      rig.mesh.rotation.set(0, this.simTime * 0.1 + z.id * 0.7, 0);
       rig.innerMesh.position.set(this.tmp3D.x, groundY + 0.055, this.tmp3D.z);
       rig.pulseMesh.geometry = this.crispRingGeo;
       rig.pulseMesh.position.set(this.tmp3D.x, groundY + 0.062, this.tmp3D.z);
@@ -2425,17 +2426,17 @@ export class WorldRenderer {
         const prog = THREE.MathUtils.clamp(1 - z.delay / 0.6, 0, 1);
         rig.mesh.visible = true;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = (0.72 + 0.14 * prog) * shimmer;
+        rig.material.opacity = (0.44 + 0.1 * prog) * shimmer;
 
         rig.innerMesh.visible = true;
-        rig.innerMesh.scale.setScalar(Math.max(0.05, r3d * prog));
+        rig.innerMesh.scale.setScalar(Math.max(0.05, visualZoneR3d * prog));
         rig.innerMat.color.setHex(playerHeroColor);
-        rig.innerMat.opacity = 0.06 + prog * 0.08;
+        rig.innerMat.opacity = 0.03 + prog * 0.04;
 
         rig.pulseMesh.visible = true;
-        rig.pulseMesh.scale.setScalar(r3d * (1.02 - prog * 0.48));
+        rig.pulseMesh.scale.setScalar(visualZoneR3d * (1.02 - prog * 0.48));
         rig.pulseMat.color.setHex(playerHeroColor);
-        rig.pulseMat.opacity = 0.25 + prog * 0.22;
+        rig.pulseMat.opacity = 0.16 + prog * 0.14;
         visiblePlayerZones++;
       } else if (z.kind === 'thorStrikeCue' && z.detonated) {
         const detProg = THREE.MathUtils.clamp(1 - z.life / Math.max(0.001, z.maxLife), 0, 1);
@@ -2443,7 +2444,7 @@ export class WorldRenderer {
         const expScale = ornateR3d * (1.0 + detProg * 0.08);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(expScale, 1, expScale);
-        rig.material.opacity = 0.84 * fade;
+        rig.material.opacity = 0.54 * fade;
 
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
@@ -2460,7 +2461,7 @@ export class WorldRenderer {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.8 * shimmer * fadeIn * fade;
+        rig.material.opacity = 0.5 * shimmer * fadeIn * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2468,7 +2469,7 @@ export class WorldRenderer {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.72 * shimmer * fadeIn * fade;
+        rig.material.opacity = 0.48 * shimmer * fadeIn * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2517,7 +2518,7 @@ export class WorldRenderer {
           const prog = THREE.MathUtils.clamp(1 - z.delay / 0.25, 0, 1);
           rig.mesh.visible = true;
           rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-          rig.material.opacity = (0.55 + prog * 0.25) * shimmer;
+          rig.material.opacity = (0.38 + prog * 0.16) * shimmer;
           rig.innerMesh.visible = false;
           rig.pulseMesh.visible = false;
           visiblePlayerZones++;
@@ -2525,7 +2526,7 @@ export class WorldRenderer {
           const fade = THREE.MathUtils.clamp(z.life / 0.35, 0, 1);
           rig.mesh.visible = fade > 0.01;
           rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-          rig.material.opacity = 0.76 * shimmer * fade;
+          rig.material.opacity = 0.5 * shimmer * fade;
           rig.innerMesh.visible = false;
           rig.pulseMesh.visible = false;
 
@@ -2563,7 +2564,7 @@ export class WorldRenderer {
         const fade = THREE.MathUtils.clamp(z.life / 0.35, 0, 1);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.78 * shimmer * fadeIn * fade;
+        rig.material.opacity = 0.5 * shimmer * fadeIn * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2571,7 +2572,7 @@ export class WorldRenderer {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.74 * shimmer * fadeIn * fade;
+        rig.material.opacity = 0.48 * shimmer * fadeIn * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2579,17 +2580,17 @@ export class WorldRenderer {
         const prog = THREE.MathUtils.clamp(1 - z.delay / 0.45, 0, 1);
         rig.mesh.visible = true;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = (0.7 + 0.14 * prog) * shimmer;
+        rig.material.opacity = (0.44 + 0.1 * prog) * shimmer;
 
         rig.innerMesh.visible = true;
-        rig.innerMesh.scale.setScalar(Math.max(0.05, r3d * prog));
+        rig.innerMesh.scale.setScalar(Math.max(0.05, visualZoneR3d * prog));
         rig.innerMat.color.setHex(playerHeroColor);
-        rig.innerMat.opacity = 0.06 + prog * 0.08;
+        rig.innerMat.opacity = 0.03 + prog * 0.04;
 
         rig.pulseMesh.visible = true;
-        rig.pulseMesh.scale.setScalar(r3d * (1.02 - prog * 0.5));
+        rig.pulseMesh.scale.setScalar(visualZoneR3d * (1.02 - prog * 0.5));
         rig.pulseMat.color.setHex(playerHeroColor);
-        rig.pulseMat.opacity = 0.25 + prog * 0.22;
+        rig.pulseMat.opacity = 0.16 + prog * 0.14;
         visiblePlayerZones++;
       } else if (z.kind === 'sasukeIndraCue' && z.detonated) {
         const detProg = THREE.MathUtils.clamp(1 - z.life / Math.max(0.001, z.maxLife), 0, 1);
@@ -2597,7 +2598,7 @@ export class WorldRenderer {
         const expScale = ornateR3d * (1 + detProg * 0.08);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(expScale, 1, expScale);
-        rig.material.opacity = 0.84 * fade;
+        rig.material.opacity = 0.54 * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
 
@@ -2614,7 +2615,7 @@ export class WorldRenderer {
         const fade = Math.pow(Math.max(0, 1 - prog), 0.55);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.82 * shimmer * fade;
+        rig.material.opacity = 0.52 * shimmer * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2628,7 +2629,7 @@ export class WorldRenderer {
         const fade = THREE.MathUtils.clamp(z.life / 0.45, 0, 1);
         rig.mesh.visible = fade > 0.01;
         rig.mesh.scale.set(ornateR3d, 1, ornateR3d);
-        rig.material.opacity = 0.78 * shimmer * fadeIn * fade;
+        rig.material.opacity = 0.48 * shimmer * fadeIn * fade;
         rig.innerMesh.visible = false;
         rig.pulseMesh.visible = false;
         if (rig.mesh.visible) visiblePlayerZones++;
@@ -2654,11 +2655,11 @@ export class WorldRenderer {
       outerRig.mesh.geometry = markOuterGeo;
       outerRig.material.blending = THREE.NormalBlending;
       outerRig.mesh.position.set(this.tmp3D.x, groundY + 0.068, this.tmp3D.z);
-      outerRig.mesh.rotation.set(0, this.simTime * 0.22, 0);
-      const outerScale = (185 / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      outerRig.mesh.rotation.set(0, this.simTime * 0.14, 0);
+      const outerScale = ((185 * VISUAL_SKILL_RING_SCALE) / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
       outerRig.mesh.scale.set(outerScale, 1, outerScale);
       outerRig.material.color.setHex(playerHeroColor);
-      outerRig.material.opacity = 0.82;
+      outerRig.material.opacity = 0.52;
 
       const innerRig = this.getOrCreateZoneRig(extraZoneIdx++);
       innerRig.mesh.visible = true;
@@ -2666,12 +2667,12 @@ export class WorldRenderer {
       innerRig.pulseMesh.visible = false;
       innerRig.mesh.geometry = markInnerGeo;
       innerRig.material.blending = THREE.NormalBlending;
-      const innerScale = ((radius + 18) / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
+      const innerScale = (((radius + 14) * VISUAL_SKILL_RING_SCALE) / WORLD_SCALE_K) * ORNATE_RING_BAND_SCALE_COMPENSATION;
       innerRig.mesh.position.set(this.tmp3D.x, groundY + 0.072, this.tmp3D.z);
-      innerRig.mesh.rotation.set(0, -this.simTime * 0.3, 0);
+      innerRig.mesh.rotation.set(0, -this.simTime * 0.18, 0);
       innerRig.mesh.scale.set(innerScale, 1, innerScale);
       innerRig.material.color.setHex(playerHeroColor);
-      innerRig.material.opacity = 0.78;
+      innerRig.material.opacity = 0.48;
     };
 
     const collectCounterTargets = (caster: ActorSnapshot | null) => {
@@ -5090,7 +5091,7 @@ export class WorldRenderer {
     const r3d = Math.max(0.5, player.basicAttackRange / WORLD_SCALE_K);
     this.playerBasicAttackRing.position.set(this.tmp3D.x, groundY + 0.048, this.tmp3D.z);
     this.playerBasicAttackRing.scale.set(r3d, 1, r3d);
-    this.playerBasicAttackRingMat.opacity = (aimActive ? 0.25 : 0.66) * player.basicAttackRingAlpha;
+    this.playerBasicAttackRingMat.opacity = (aimActive ? 0.16 : 0.36) * player.basicAttackRingAlpha;
   }
 
   private ensureAttackZoneConeGeometry(coneDeg: number): void {

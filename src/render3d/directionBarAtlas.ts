@@ -17,8 +17,12 @@ export const DIRECTION_ATLAS_HEIGHT = NAV_ATLAS_HEIGHT;
 /** Directional long bars in `image_372a3eb9.png` are indices 0..17. */
 export const DIRECTION_BAR_COUNT = 18;
 
-/** Compensates for soft outer vertical glow padding so inner rails align with hitbox width. */
-export const DIRECTION_BAR_WIDTH_COMPENSATION = 1.18;
+/** Compensates bar thickness so arrows look compact and clean instead of oversized. */
+export const DIRECTION_BAR_WIDTH_COMPENSATION = 0.72;
+
+/** Visual size multipliers for directional aiming arrows without shrinking combat hitboxes. */
+export const VISUAL_DIRECTION_ARROW_LENGTH_SCALE = 0.44;
+export const VISUAL_DIRECTION_ARROW_WIDTH_SCALE = 0.42;
 
 const BAR_BY_NAME = new Map<string, NavBarSpriteSpec>(
   NAV_BAR_SPRITES.slice(0, DIRECTION_BAR_COUNT).map((s) => [s.name, s])
@@ -33,15 +37,15 @@ export const HERO_DIRECTION_BAR_VARIANTS: Record<
   Partial<Record<SkillSlot, NavBarName>> & { default: NavBarName }
 > = {
   zoro: { q: 'vortex', e: 'sylvan_leaf', r: 'winged', default: 'sylvan_leaf' },
-  apocalypse: { q: 'hex_arcane', e: 'lightning', r: 'star', default: 'hex_arcane' },
-  chopper: { r: 'cloud_lotus', default: 'floral' },
-  panda: { r: 'floral', default: 'lotus_crest' },
-  thor: { q: 'lightning', e: 'compass', r: 'lightning', default: 'lightning' },
-  naruto: { q: 'flame', e: 'flame', r: 'rune_vortex', default: 'rune_vortex' },
-  kakashi: { q: 'compass', e: 'crystal', r: 'lightning', default: 'lightning' },
-  doraemon: { q: 'crystal', e: 'wave', r: 'lotus_wave', default: 'crystal' },
-  luffy: { q: 'flame', e: 'flame', r: 'star', default: 'flame' },
-  sasuke: { q: 'lightning', e: 'crescent', r: 'sanctum_crown', default: 'crescent' },
+  apocalypse: { q: 'hex_arcane', e: 'star', r: 'lightning', default: 'hex_arcane' },
+  chopper: { e: 'cloud_lotus', default: 'floral' },
+  panda: { e: 'floral', default: 'lotus_crest' },
+  thor: { q: 'lightning', e: 'lightning', r: 'compass', default: 'lightning' },
+  naruto: { q: 'flame', e: 'rune_vortex', r: 'flame', default: 'rune_vortex' },
+  kakashi: { q: 'compass', e: 'lightning', r: 'crystal', default: 'lightning' },
+  doraemon: { q: 'crystal', e: 'lotus_wave', r: 'wave', default: 'crystal' },
+  luffy: { q: 'flame', e: 'star', r: 'flame', default: 'flame' },
+  sasuke: { q: 'lightning', e: 'sanctum_crown', r: 'crescent', default: 'crescent' },
 };
 
 export function resolveDirectionBarSpec(
@@ -300,14 +304,14 @@ export function renderNormalizedDirectionAtlasToCanvas(
         const ornamentFactor = Math.max(0, Math.min(1, (lum - 0.52) / 0.24));
         const aNorm = a / 255;
 
-        // Bright trim/chevrons stay near full opacity; dark interior turns translucent so ground grid reads cleanly
+        // Subdued trim/chevrons and low-opacity interior so ground indicator reads cleanly without flashiness
         const outAlpha = Math.round(
-          aNorm * (0.34 + 0.62 * ornamentFactor) * (0.75 + 0.25 * aNorm) * 255
+          aNorm * (0.1 + 0.42 * ornamentFactor) * (0.72 + 0.28 * aNorm) * 255
         );
         if (outAlpha <= 2) continue;
 
-        // High-luminance white carrier preserves crisp bevel shading while enabling vibrant hero color multiplication
-        const carrier = Math.round((0.8 + 0.2 * Math.pow(lum, 0.7)) * 255);
+        // Restrained silver-white carrier avoids blown-out neon saturation
+        const carrier = Math.round((0.58 + 0.2 * Math.pow(lum, 0.7)) * 255);
         dst[idx] = carrier;
         dst[idx + 1] = carrier;
         dst[idx + 2] = carrier;
