@@ -503,6 +503,7 @@ export class WorldRenderer {
   private doraemonDoorPool: DoraemonDoor3DRig[] = [];
   private narutoRasenganPool: NarutoRasengan3DRig[] = [];
   private sasukeDecoyPool: ActorVisualRig[] = [];
+  private narutoClonePool: ActorVisualRig[] = [];
   private kakashiWoodPool: THREE.Group[] = [];
   private skillPool: SkillEffectVisualRig[] = [];
   private floatTextPool: FloatingTextVisualRig[] = [];
@@ -910,7 +911,7 @@ export class WorldRenderer {
       hpBg.renderOrder = 6;
       this.entitiesGroup.add(hpBg);
 
-      hpFillMat = new THREE.MeshBasicMaterial({ color: 0xff4769, depthWrite: false });
+      hpFillMat = new THREE.MeshBasicMaterial({ color: 0xff4769, transparent: true, depthWrite: false });
       hpFill = new THREE.Mesh(this.hpGeo, hpFillMat);
       hpFill.scale.set(2.25, 0.13, 1);
       hpFill.renderOrder = 7;
@@ -1749,7 +1750,7 @@ export class WorldRenderer {
     hpBg.renderOrder = 6;
     this.entitiesGroup.add(hpBg);
 
-    const hpFillMat = new THREE.MeshBasicMaterial({ color: 0xff4769, depthWrite: false });
+    const hpFillMat = new THREE.MeshBasicMaterial({ color: 0xff4769, transparent: true, depthWrite: false });
     const hpFill = new THREE.Mesh(this.hpGeo, hpFillMat);
     hpFill.scale.set(1.75, 0.1, 1);
     hpFill.renderOrder = 7;
@@ -2763,6 +2764,104 @@ export class WorldRenderer {
 
     for (let i = decoyIdx; i < this.sasukeDecoyPool.length; i++) {
       const rig = this.sasukeDecoyPool[i];
+      rig.sprite.visible = false;
+      rig.shadow.visible = false;
+      rig.ring.visible = false;
+      if (rig.hpBg) rig.hpBg.visible = false;
+      if (rig.hpFill) rig.hpFill.visible = false;
+    }
+  }
+
+  private updateNarutoClones(snap: GameWorldSnapshot, camYaw: number): void {
+    const countStr = String(snap.narutoClones.length);
+    if (document.body.dataset.narutoClones !== countStr) {
+      document.body.dataset.narutoClones = countStr;
+    }
+
+    let cloneIdx = 0;
+    for (let i = 0; i < snap.narutoClones.length; i++) {
+      const clone = snap.narutoClones[i];
+      if (clone.life <= 0) continue;
+      let rig = this.narutoClonePool[cloneIdx];
+      if (!rig) {
+        rig = this.createActorRig(true);
+        this.narutoClonePool[cloneIdx] = rig;
+      }
+      cloneIdx++;
+
+      world2DTo3D(clone.x, clone.y, this.tmp3D);
+      if (!this.isInScene(this.tmp3D.x, this.camFocusPos.y, this.tmp3D.z, 10)) {
+        rig.sprite.visible = false;
+        rig.shadow.visible = false;
+        rig.ring.visible = false;
+        if (rig.hpBg) rig.hpBg.visible = false;
+        if (rig.hpFill) rig.hpFill.visible = false;
+        continue;
+      }
+
+      const groundY = this.resolveWalkableGroundY(this.tmp3D.x, this.tmp3D.z);
+      const anim: SpriteAnimKey =
+        clone.animState === 'attack'
+          ? 'attack'
+          : clone.animState === 'running'
+            ? 'running'
+            : 'idle';
+      const clipInfo = this.spriteBank.getHeroSpriteClipInfo('naruto', anim);
+      let frameIndex = 0;
+      if (anim === 'attack') {
+        frameIndex = Math.min(
+          clipInfo.frameCount - 1,
+          Math.floor(clone.attackProgress * clipInfo.frameCount)
+        );
+      } else if (anim === 'running') {
+        frameIndex = Math.floor((clone.walkDist / 16) % clipInfo.frameCount);
+      } else {
+        frameIndex = Math.floor(this.simTime * 8) % clipInfo.frameCount;
+      }
+
+      const dir = angleToDir8(clone.facingAngle - camYaw);
+      const tex = this.spriteBank.getHeroTexture('naruto', '593', anim, dir, frameIndex);
+
+      rig.material.map = tex;
+      rig.material.color.setHex(0xffffff);
+      rig.material.opacity = 1;
+      rig.sprite.visible = true;
+      rig.sprite.center.set(0.5, clipInfo.anchorY);
+      rig.sprite.position.set(this.tmp3D.x, groundY, this.tmp3D.z);
+      rig.sprite.scale.set(clipInfo.heightMeters, clipInfo.heightMeters, 1);
+
+      rig.shadow.visible = true;
+      rig.shadow.position.set(this.tmp3D.x, groundY + 0.02, this.tmp3D.z);
+
+      rig.ring.visible = true;
+      rig.ring.position.set(this.tmp3D.x, groundY + 0.04, this.tmp3D.z);
+      rig.ringMaterial.color.setHex(0xf97316);
+      rig.ringMaterial.opacity = 0.65;
+      rig.ring.scale.setScalar(1.78);
+
+      if (rig.hpBg && rig.hpFill && rig.hpFillMat) {
+        const ratio = THREE.MathUtils.clamp(clone.hp / Math.max(1, clone.maxHp), 0, 1);
+        rig.hpBg.visible = true;
+        rig.hpFill.visible = true;
+        const hpY = groundY + clipInfo.heightMeters * 0.98;
+        rig.hpBg.position.set(this.tmp3D.x, hpY, this.tmp3D.z);
+        rig.hpBg.quaternion.copy(this.camera.quaternion);
+        rig.hpFillMat.color.setHex(0xfb923c);
+        const fillW = 2.25 * ratio;
+        const m = this.camera.matrixWorld.elements;
+        const shift = (2.25 - fillW) * 0.5;
+        rig.hpFill.position.set(
+          this.tmp3D.x - m[0] * shift,
+          hpY - m[1] * shift,
+          this.tmp3D.z - m[2] * shift
+        );
+        rig.hpFill.quaternion.copy(this.camera.quaternion);
+        rig.hpFill.scale.set(Math.max(0.01, fillW), 0.13, 1);
+      }
+    }
+
+    for (let i = cloneIdx; i < this.narutoClonePool.length; i++) {
+      const rig = this.narutoClonePool[i];
       rig.sprite.visible = false;
       rig.shadow.visible = false;
       rig.ring.visible = false;
@@ -5118,6 +5217,7 @@ export class WorldRenderer {
     const botTargeted = Boolean(snap.bot && this.targetedEnemyIdSet.has(snap.bot.id));
     this.updateActorRig(this.botRig, snap.bot, camYaw, true, botTargeted);
     this.updateSasukeDecoys(snap, camYaw);
+    this.updateNarutoClones(snap, camYaw);
     this.updateKakashiWoodDecoys(snap);
     this.updateEnemies(snap.enemies, this.targetedEnemyIdSet);
     this.updateChests(snap);
@@ -5223,6 +5323,7 @@ export class WorldRenderer {
     this.narutoRasenganPool.length = 0;
     this.kakashiWoodPool.length = 0;
     this.sasukeDecoyPool.length = 0;
+    this.narutoClonePool.length = 0;
     this.bulletSheetPool.length = 0;
     this.floatTextPool.length = 0;
 

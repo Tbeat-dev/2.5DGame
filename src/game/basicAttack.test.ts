@@ -7,8 +7,10 @@ import {
 } from '../../heroes.config.js';
 import {
   computeAssassinDashDistance,
+  consumeApocalypseBurstState,
   isKakashiEmpoweredActive,
   isNarutoQShotsActive,
+  isZoroScatterActive,
   resolveActorBasicAttackStats,
   resolveHeroArchetype,
   resolveHeroBasicAttackStats,
@@ -234,7 +236,7 @@ test('combineMovementInputs applies deadzone, analog joystick vector, normalizat
   assert.ok(Math.abs(rotated.x) < 1e-6 && Math.abs(rotated.y - 1) < 1e-6);
 });
 
-test('Naruto Q buff switches Naruto basic attack into 480-range projectile mode until shots or timer expire', () => {
+test('Naruto stays melee assassin cone even if legacy narutoShots counters are set (Q now summons clone)', () => {
   const baseNaruto = resolveHeroBasicAttackStats('naruto');
   assert.equal(baseNaruto.type, 'cone');
   assert.equal(baseNaruto.rangeWorld, 92.4);
@@ -245,24 +247,65 @@ test('Naruto Q buff switches Naruto basic attack into 480-range projectile mode 
     narutoQBuffTimer: 5.5,
     kakashiEmpowerTimer: 0,
   };
-  assert.equal(isNarutoQShotsActive(activeState), true);
+  assert.equal(isNarutoQShotsActive(activeState), false);
   const qStats = resolveActorBasicAttackStats(activeState);
-  assert.equal(qStats.type, 'projectile');
-  assert.equal(qStats.rangeWorld, 480);
-  assert.equal(qStats.dashWorld, 0);
-  assert.equal(qStats.speedWorld, 840);
-  assert.equal(qStats.label, 'Phân Thân Liên Đạn');
+  assert.equal(qStats.type, 'cone');
+  assert.equal(qStats.rangeWorld, baseNaruto.rangeWorld);
+  assert.equal(qStats.dashWorld, baseNaruto.dashWorld);
+});
 
-  // Shots exhausted -> reverts cleanly to melee cone
-  const depleted = { ...activeState, narutoShots: 0 };
-  assert.equal(isNarutoQShotsActive(depleted), false);
-  assert.equal(resolveActorBasicAttackStats(depleted).type, 'cone');
-  assert.equal(resolveActorBasicAttackStats(depleted).rangeWorld, baseNaruto.rangeWorld);
+test('Zoro Q scatter grants +40% attack speed, 124 range, 155 deg cone, and 5 maxTargets', () => {
+  const baseZoro = resolveHeroBasicAttackStats('zoro');
+  const scattered = {
+    heroId: 'zoro' as const,
+    scatterShots: 3,
+    kakashiEmpowerTimer: 0,
+  };
+  assert.equal(isZoroScatterActive(scattered), true);
+  const sStats = resolveActorBasicAttackStats(scattered);
+  assert.ok(Math.abs(sStats.attackSpeed - baseZoro.attackSpeed * 1.4) < 1e-6);
+  assert.ok(Math.abs(sStats.cooldownSec - 1 / (baseZoro.attackSpeed * 1.4)) < 1e-6);
+  assert.equal(sStats.rangeWorld, 124);
+  assert.equal(sStats.coneDeg, 155);
+  assert.equal(sStats.maxTargets, 5);
 
-  // Buff timer expired even with leftover shots -> reverts to melee cone
-  const expired = { ...activeState, narutoQBuffTimer: 0 };
-  assert.equal(isNarutoQShotsActive(expired), false);
-  assert.equal(resolveActorBasicAttackStats(expired).type, 'cone');
+  const normal = { heroId: 'zoro' as const, scatterShots: 0, kakashiEmpowerTimer: 0 };
+  assert.equal(isZoroScatterActive(normal), false);
+  assert.equal(resolveActorBasicAttackStats(normal).attackSpeed, baseZoro.attackSpeed);
+});
+
+test('Apocalypse ASPD buff grants +40% attack speed and consumeApocalypseBurstState fires 3-round bursts reliably', () => {
+  const baseApoc = resolveHeroBasicAttackStats('apocalypse');
+  const boosted = resolveActorBasicAttackStats({
+    heroId: 'apocalypse',
+    apocAspdBoostTimer: 2.0,
+    kakashiEmpowerTimer: 0,
+  });
+  assert.ok(Math.abs(boosted.attackSpeed - baseApoc.attackSpeed * 1.4) < 1e-6);
+  assert.equal(boosted.label, 'Bắn Nhanh 3 Viên');
+
+  const actor = {
+    heroId: 'apocalypse' as const,
+    apocCastBurstCount: 1,
+    apocBurstReady: true,
+    apocReloadTimer: 0,
+  };
+
+  // First basic attack consumes skill-cast burst stack first, leaving passive intact
+  const first = consumeApocalypseBurstState(actor);
+  assert.deepEqual(first, { fireBurst: true, source: 'cast' });
+  assert.equal(actor.apocCastBurstCount, 0);
+  assert.equal(actor.apocBurstReady, true);
+
+  // Second basic attack consumes 3s passive burst and resets reload timer to 3.0s
+  const second = consumeApocalypseBurstState(actor);
+  assert.deepEqual(second, { fireBurst: true, source: 'passive' });
+  assert.equal(actor.apocBurstReady, false);
+  assert.equal(actor.apocReloadTimer, 3.0);
+
+  // Third basic attack without cast/passive returns no burst
+  const third = consumeApocalypseBurstState(actor);
+  assert.deepEqual(third, { fireBurst: false, source: 'none' });
 });
 
 test('Kakashi passive empower switches basic attack to 300-range blink attack without normal assassin dash', () => {

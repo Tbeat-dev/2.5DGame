@@ -143,6 +143,8 @@ const INITIAL_HUD: HUDState = {
   apocCastBurstCount: 0,
   auraActive: false,
   narutoShots: 0,
+  narutoCloneActive: false,
+  narutoCloneTimer: 0,
   narutoNineTailsActive: false,
   kakashiQShots: 0,
   kakashiBorrowedHeroId: null,

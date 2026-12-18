@@ -327,17 +327,17 @@ test('resolveEffectiveBasicAttackRange returns true hitbox range for all 10 hero
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'panda', ...baseState }), 100);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'naruto', ...baseState }), 114);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'kakashi', ...baseState }), 114);
+  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'luffy', ...baseState }), 109);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'sasuke', ...baseState }), 118);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'sasuke', ...baseState, sasukeSusanooTimer: 5 }), 138);
 
   // Ranged heroes match exact projectile travel distances
-  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'luffy', ...baseState }), 440);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'chopper', ...baseState }), 480);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'thor', ...baseState }), 480);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'doraemon', ...baseState }), 480);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'apocalypse', ...baseState }), 580);
 
-  // Naruto Q enhanced shots extend basic attack range to 480
+  // Naruto Q summons a 3s Shadow Clone instead of switching to 480-range projectiles
   assert.equal(
     resolveEffectiveBasicAttackRange({
       heroId: 'naruto',
@@ -345,7 +345,7 @@ test('resolveEffectiveBasicAttackRange returns true hitbox range for all 10 hero
       narutoShots: 4,
       narutoQBuffTimer: 6,
     }),
-    480
+    114
   );
 
   // Kakashi empowered basic attack extends range to 300

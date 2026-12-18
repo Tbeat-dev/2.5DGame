@@ -430,7 +430,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '25 MP',
         color: '#f59e0b',
         description:
-          'Tạo 1 Ảnh Phân Thân tồn tại 3s, di chuyển và tung đòn đánh thường cùng kỹ năng (E, R) giống hệt người chơi (50% sát thương).',
+          'Tạo ngay 1 Ảnh Phân Thân giống hệt Naruto tại vị trí kích hoạt trong làn khói trắng (tồn tại 5s). Phân thân có thể chịu sát thương và tự động truy đuổi, đánh thường phối hợp cùng Naruto (50% ST).',
       },
       e: {
         key: 'E',

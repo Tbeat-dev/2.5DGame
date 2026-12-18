@@ -574,11 +574,11 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   assert.equal(rDec.wantsBasic, false);
   assert.equal(rDec.wantsR, true);
 
-  // When Q enhanced shots are active, bot can fire from ranged distance
+  // Naruto Q summons a 3s Shadow Clone instead of ranged shots; bot remains melee
   narutoBot.narutoShots = 4;
   narutoBot.narutoQBuffTimer = 6.0;
   const qShotDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(qShotDec.wantsBasic, true);
+  assert.equal(qShotDec.wantsBasic, false);
   narutoBot.narutoShots = 0;
   narutoBot.narutoQBuffTimer = 0;
 
@@ -956,7 +956,7 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   assert.equal(getRpgSkillCost('luffy', 'q'), 25);
   assert.equal(getRpgSkillCost('luffy', 'e'), 55);
   assert.equal(getRpgSkillCost('luffy', 'r'), 40);
-  assert.equal(isMeleeDuelistHero('luffy'), false);
+  assert.equal(isMeleeDuelistHero('luffy'), true);
   assert.equal(getHeroBasicAttackCooldown('luffy'), 0.75);
   assert.equal(getHeroAccentTint(luffy), '#ef4444');
 
@@ -981,15 +981,20 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   assert.equal(luffy.speedBoostPct, 0.35);
   assert.equal(tryTriggerLuffyLastStandPassive(luffy, 30), false);
 
-  // PvP bot AI prioritizes R/Q/E cleanly
+  // PvP bot AI prioritizes R/Q/E cleanly and treats Luffy as melee fighter
   const luffyBot = createPvpBot('luffy');
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
   luffyBot.x = opponent.x + 260;
   luffyBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
   const rDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsBasic, true);
+  assert.equal(rDec.wantsBasic, false);
   assert.equal(rDec.wantsR, true);
+
+  luffyBot.x = opponent.x + 95;
+  const meleeDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(meleeDec.wantsBasic, true);
+  luffyBot.x = opponent.x + 260;
 
   luffyBot.rCd = 6;
   brain.skillThinkTimer = 0;

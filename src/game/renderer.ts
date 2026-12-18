@@ -2,6 +2,7 @@ import { resolveTankAnim, TankAssetLoader } from '../catalog/tanks/catalog';
 import { getAllTankSpriteUrls } from './tankSpriteCatalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { drawHumanoidHero, getHeroAccentTint } from './heroCharacters';
+import type { NarutoCloneState } from './narutoClone';
 import { createSeededRng } from './rules';
 import {
   computeSakugaSlashCanvasRotationRad,
@@ -41,6 +42,7 @@ export interface RenderFrameState {
   afterImages: AfterImage[];
   spriteEffects: SpriteEffect[];
   zones: ZoneEffect[];
+  narutoClones?: NarutoCloneState[];
   particles: Particle[];
   floatingTexts: FloatingText[];
   mouseWorldX: number;
@@ -813,6 +815,16 @@ export class GameRenderer {
       });
     }
 
+    if (state.narutoClones) {
+      for (const clone of state.narutoClones) {
+        if (clone.life <= 0) continue;
+        items.push({
+          y: clone.y + clone.radius,
+          draw: () => this.drawNarutoClone(ctx, clone, player, time),
+        });
+      }
+    }
+
     items.sort((a, b) => a.y - b.y);
     for (const item of items) {
       item.draw();
@@ -982,6 +994,59 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.arc(Math.cos(angle) * 2, -16, 8, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  private drawNarutoClone(
+    ctx: CanvasRenderingContext2D,
+    clone: NarutoCloneState,
+    owner: Player,
+    time: number
+  ): void {
+    ctx.save();
+    ctx.translate(clone.x, clone.y);
+
+    // Orange chakra foot ring
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.78)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, clone.radius + 6, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const cloneProxy: Player = {
+      ...owner,
+      heroId: 'naruto',
+      x: clone.x,
+      y: clone.y,
+      vx: clone.vx,
+      vy: clone.vy,
+      facingAngle: clone.facingAngle,
+      walkDist: clone.walkDist,
+      isMoving: clone.isMoving,
+      attackTimer: clone.attackTimer,
+      hp: clone.hp,
+      maxHp: clone.maxHp,
+      hitFlashTimer: clone.hitFlashTimer,
+      squashX: clone.squashX,
+      squashY: clone.squashY,
+      narutoShots: 0,
+      forcedMotion: clone.forcedMotion ? { ...clone.forcedMotion } : null,
+    };
+
+    ctx.globalAlpha = 0.96;
+    drawHumanoidHero(ctx, cloneProxy, time, (url) => this.tankAssets.getImage(url));
+    ctx.globalAlpha = 1;
+
+    // Clone HP bar above clone
+    const ratio = Math.max(0, Math.min(1, clone.hp / Math.max(1, clone.maxHp)));
+    const barW = 34;
+    const barH = 4;
+    const barY = -36;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.fillRect(-barW * 0.5 - 1, barY - 1, barW + 2, barH + 2);
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(-barW * 0.5, barY, barW * ratio, barH);
+
     ctx.restore();
   }
 

@@ -646,7 +646,7 @@ export function GameHud({
         hud.reflectCharges > 0 ||
         hud.apocBurstReady ||
         hud.apocCastBurstCount > 0 ||
-        hud.narutoShots > 0 ||
+        hud.narutoCloneActive ||
         hud.narutoNineTailsActive ||
         hud.kakashiBorrowedHeroId !== null ||
         hud.kakashiEmpowerActive ||
@@ -708,9 +708,12 @@ export function GameHud({
                 Tán Xạ ×{hud.scatterShots}
               </span>
             )}
-            {hud.narutoShots > 0 && (
-              <span className="px-2 py-0.5 rounded bg-orange-950/90 border border-orange-400/70 text-orange-300">
-                Phân Thân ×{hud.narutoShots}
+            {hud.narutoCloneActive && (
+              <span
+                data-testid="hud-naruto-clone-badge"
+                className="px-2 py-0.5 rounded bg-orange-950/90 border border-orange-400/70 text-orange-300 tabular-nums"
+              >
+                Ảnh Phân Thân {hud.narutoCloneTimer.toFixed(1)}s
               </span>
             )}
             {hud.narutoNineTailsActive && (
