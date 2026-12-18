@@ -7,6 +7,9 @@ import {
 } from '../../heroes.config.js';
 import {
   computeAssassinDashDistance,
+  isKakashiEmpoweredActive,
+  isNarutoQShotsActive,
+  resolveActorBasicAttackStats,
   resolveHeroArchetype,
   resolveHeroBasicAttackStats,
   resolveHeroIdForSwitchHotkey,
@@ -230,3 +233,62 @@ test('combineMovementInputs applies deadzone, analog joystick vector, normalizat
   const rotated = combineMovementInputs(0, 0, 1, 0, Math.PI / 2);
   assert.ok(Math.abs(rotated.x) < 1e-6 && Math.abs(rotated.y - 1) < 1e-6);
 });
+
+test('Naruto Q buff switches Naruto basic attack into 480-range projectile mode until shots or timer expire', () => {
+  const baseNaruto = resolveHeroBasicAttackStats('naruto');
+  assert.equal(baseNaruto.type, 'cone');
+  assert.equal(baseNaruto.rangeWorld, 92.4);
+
+  const activeState = {
+    heroId: 'naruto' as const,
+    narutoShots: 4,
+    narutoQBuffTimer: 5.5,
+    kakashiEmpowerTimer: 0,
+  };
+  assert.equal(isNarutoQShotsActive(activeState), true);
+  const qStats = resolveActorBasicAttackStats(activeState);
+  assert.equal(qStats.type, 'projectile');
+  assert.equal(qStats.rangeWorld, 480);
+  assert.equal(qStats.dashWorld, 0);
+  assert.equal(qStats.speedWorld, 840);
+  assert.equal(qStats.label, 'Phân Thân Liên Đạn');
+
+  // Shots exhausted -> reverts cleanly to melee cone
+  const depleted = { ...activeState, narutoShots: 0 };
+  assert.equal(isNarutoQShotsActive(depleted), false);
+  assert.equal(resolveActorBasicAttackStats(depleted).type, 'cone');
+  assert.equal(resolveActorBasicAttackStats(depleted).rangeWorld, baseNaruto.rangeWorld);
+
+  // Buff timer expired even with leftover shots -> reverts to melee cone
+  const expired = { ...activeState, narutoQBuffTimer: 0 };
+  assert.equal(isNarutoQShotsActive(expired), false);
+  assert.equal(resolveActorBasicAttackStats(expired).type, 'cone');
+});
+
+test('Kakashi passive empower switches basic attack to 300-range blink attack without normal assassin dash', () => {
+  const baseKakashi = resolveHeroBasicAttackStats('kakashi');
+  assert.equal(baseKakashi.type, 'cone');
+  assert.equal(baseKakashi.rangeWorld, 92.4);
+  assert.equal(baseKakashi.dashWorld, 42);
+
+  const empowered = {
+    heroId: 'kakashi' as const,
+    narutoShots: 0,
+    narutoQBuffTimer: 0,
+    kakashiEmpowerTimer: 4.2,
+  };
+  assert.equal(isKakashiEmpoweredActive(empowered), true);
+  const empStats = resolveActorBasicAttackStats(empowered);
+  assert.equal(empStats.rangeWorld, 300);
+  assert.equal(empStats.dashWorld, 0);
+  assert.equal(empStats.hitDelay, 0.06);
+  assert.equal(empStats.label, 'Lôi Độn Thuật');
+
+  // When empower expires or is consumed, reverts to normal Kakashi melee stats
+  const normal = { ...empowered, kakashiEmpowerTimer: 0 };
+  assert.equal(isKakashiEmpoweredActive(normal), false);
+  const normStats = resolveActorBasicAttackStats(normal);
+  assert.equal(normStats.rangeWorld, baseKakashi.rangeWorld);
+  assert.equal(normStats.dashWorld, baseKakashi.dashWorld);
+});
+

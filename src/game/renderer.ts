@@ -3,6 +3,11 @@ import { getAllTankSpriteUrls } from './tankSpriteCatalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { drawHumanoidHero, getHeroAccentTint } from './heroCharacters';
 import { createSeededRng } from './rules';
+import {
+  computeSakugaSlashCanvasRotationRad,
+  isSakugaAnimKey,
+  isSakugaSlashAnim,
+} from '../render3d/sakugaVfx';
 import type {
   AfterImage,
   Chest,
@@ -1509,39 +1514,44 @@ export class GameRenderer {
 
       ctx.save();
       ctx.translate(fx.x, fx.y);
+      const isSakuga = isSakugaAnimKey(fx.anim);
       if (
-        (fx.tankId === '10000039' &&
+        !isSakuga &&
+        ((fx.tankId === '10000039' &&
           (fx.anim === 'si_leishenr' || fx.anim === 'normal_bullet_blow02' || fx.anim === 'slow01')) ||
-        (fx.tankId === '10000072' &&
-          (fx.anim === 'si_tianqi01_blow' ||
-            fx.anim === 'skill_tianqi01' ||
-            fx.anim === 'skill_tianqi02' ||
-            fx.anim === 'skill_tianqi03' ||
-            fx.anim === 'tianqi02_blow' ||
-            fx.anim === 'slow01')) ||
-        (fx.tankId === '10000029' &&
-          (fx.anim === 'skill_xiaolimao01' ||
-            fx.anim === 'skill_xiaolimao02' ||
-            fx.anim === 'buff_xiaolimao01' ||
-            fx.anim === 'normal_bullet_blow02' ||
-            fx.anim === 'slow01')) ||
-        (fx.tankId === '10000044' &&
-          (fx.anim === 'si_xuanwo_k01' ||
-            fx.anim === 'buff_xuanwo_b01' ||
-            fx.anim === 'buff_xuanwo_r01' ||
-            fx.anim === 'xuanwo_buff' ||
-            fx.anim === 'yingfenshenjiansu' ||
-            fx.anim === 'buff_speed' ||
-            fx.anim === 'slow01' ||
-            fx.anim === 'skill_xuanwo_k01' ||
-            fx.anim === 'skill_xuanwo_r01' ||
-            fx.anim === 'normal_bullet_blow')) ||
-        (fx.tankId === '10000055' && fx.anim !== 'fxstart_tishenshu') ||
-        (fx.tankId === '10000080' && fx.anim !== 'si_lanpangzi01')
+          (fx.tankId === '10000072' &&
+            (fx.anim === 'si_tianqi01_blow' ||
+              fx.anim === 'skill_tianqi01' ||
+              fx.anim === 'skill_tianqi02' ||
+              fx.anim === 'skill_tianqi03' ||
+              fx.anim === 'tianqi02_blow' ||
+              fx.anim === 'slow01')) ||
+          (fx.tankId === '10000029' &&
+            (fx.anim === 'skill_xiaolimao01' ||
+              fx.anim === 'skill_xiaolimao02' ||
+              fx.anim === 'buff_xiaolimao01' ||
+              fx.anim === 'normal_bullet_blow02' ||
+              fx.anim === 'slow01')) ||
+          (fx.tankId === '10000044' &&
+            (fx.anim === 'si_xuanwo_k01' ||
+              fx.anim === 'buff_xuanwo_b01' ||
+              fx.anim === 'buff_xuanwo_r01' ||
+              fx.anim === 'xuanwo_buff' ||
+              fx.anim === 'yingfenshenjiansu' ||
+              fx.anim === 'buff_speed' ||
+              fx.anim === 'slow01' ||
+              fx.anim === 'skill_xuanwo_k01' ||
+              fx.anim === 'skill_xuanwo_r01' ||
+              fx.anim === 'normal_bullet_blow')) ||
+          (fx.tankId === '10000055' && fx.anim !== 'fxstart_tishenshu') ||
+          (fx.tankId === '10000080' && fx.anim !== 'si_lanpangzi01'))
       ) {
         ctx.globalCompositeOperation = 'lighter';
       }
-      if (DIRECTIONAL_ANIMS.has(fx.anim)) {
+      if (isSakugaSlashAnim(fx.anim)) {
+        ctx.rotate(computeSakugaSlashCanvasRotationRad(fx.angle, Boolean(fx.flipY)));
+        if (fx.flipY) ctx.scale(1, -1);
+      } else if (DIRECTIONAL_ANIMS.has(fx.anim)) {
         ctx.rotate(fx.angle + Math.PI / 2);
       }
       const isNineTailsTail = fx.tankId === '10000044' && fx.anim === 'buff_xuanwo_b01';

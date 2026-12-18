@@ -51,13 +51,10 @@ import {
   createWaveEnemies,
   endDoraemonFlight,
   getDoraemonTrapLineAngle,
-  getKakashiBasicComboSpec,
   getKakashiEffectivePower,
   getKakashiSkillMultiplier,
-  getNarutoBasicComboSpec,
   getPlayerPower,
   getRpgEffectiveSkillCost,
-  getSasukeBasicComboSpec,
   grantKakashiMasteryStack,
   grantSasukeWards,
   isPointInCone,
@@ -94,6 +91,7 @@ import {
   findTargetedEnemyIds,
   getEffectiveSkillTargetConfig,
   resolveJoystickAimTarget,
+  resolveEffectiveBasicAttackRange,
   resolveSmartCastTarget,
   SMART_CAST_THRESHOLD_MS,
   type SkillAimState,
@@ -102,6 +100,9 @@ import {
 } from './skillTargeting';
 import {
   computeAssassinDashDistance,
+  isKakashiEmpoweredActive,
+  isNarutoQShotsActive,
+  resolveActorBasicAttackStats,
   resolveHeroBasicAttackStats,
   resolveHeroIdForSwitchHotkey,
   rollBasicAttackDamage,
@@ -112,6 +113,7 @@ import {
   type HeroArchetypeId,
   type ResolvedBasicAttackStats,
 } from './basicAttack';
+import { resolveMeleeSakugaComboVfx } from '../render3d/sakugaVfx';
 import type {
   AfterImage,
   Chest,
@@ -135,11 +137,6 @@ import type {
 
 const PARTICLE_POOL_SIZE = 420;
 const ZORO_Q_VFX_Y_OFFSET = 12;
-const ZORO_BASIC_COMBO_VFX = [
-  { animation: 'skill_suolong01', scale: 1.48, forwardOffset: 50 },
-  { animation: 'skill_suolong03', scale: 0.72, forwardOffset: 42 },
-  { animation: 'skill_suolong02', scale: 0.64, forwardOffset: 56 },
-] as const;
 
 export interface EngineCallbacks {
   onHudChange: (hud: HUDState) => void;
@@ -299,6 +296,8 @@ export interface SpriteEffectSnapshot {
   elapsed: number;
   loop: boolean;
   isSpherical: boolean;
+  flipY?: boolean;
+  tiltRad?: number;
 }
 
 export interface ZoneSnapshot {
@@ -518,6 +517,7 @@ export class GameEngine {
     angle: number;
     targetId: number | null;
     stats: ResolvedBasicAttackStats;
+    mode: 'normal' | 'narutoQ' | 'kakashiEmpower';
   }> = [];
 
   private readonly snapshotPlayerObj: ActorSnapshot = {
@@ -1107,8 +1107,7 @@ export class GameEngine {
     }
     this.mobileBasicAttackHeld = held;
     if (held) {
-      const stats = resolveHeroBasicAttackStats(this.player.heroId);
-      this.playerBasicAttackDisplayRange = stats.rangeWorld;
+      this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(this.player);
       this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
     }
   }
@@ -1144,7 +1143,7 @@ export class GameEngine {
     this.cancelSkillAim();
 
     const stats = resolveHeroBasicAttackStats(heroId);
-    this.playerBasicAttackDisplayRange = stats.rangeWorld;
+    this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(this.player);
     if (this.keysHeld.has('Space') || this.keysHeld.has(this.keyBindings.basicAttack) || this.mobileBasicAttackHeld) {
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
     }
@@ -1975,7 +1974,9 @@ export class GameEngine {
     attachProjectileId?: number,
     isSpherical = false,
     attachZoneId?: number,
-    maxDuration?: number
+    maxDuration?: number,
+    flipY?: boolean,
+    tiltRad?: number
   ): void {
     this.spriteEffects.push({
       id: this.nextId++,
@@ -1995,6 +1996,8 @@ export class GameEngine {
       attachZoneId,
       maxDuration,
       isSpherical,
+      flipY,
+      tiltRad,
     });
   }
 
@@ -4023,6 +4026,9 @@ export class GameEngine {
         p.narutoShots = 4;
         p.narutoQBuffTimer = 6.0;
         p.attackTimer = 0.2;
+        if (!p.isBot) {
+          this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+        }
         this.triggerTankSpriteAttack(p);
         this.spriteEffects = this.spriteEffects.filter(
           (fx) => !(fx.attachTag === 'narutoQBuff' && fx.attachOwner === owner)
@@ -4033,6 +4039,7 @@ export class GameEngine {
         this.spawnBurst(p.x, p.y, 10, '#fef08a', 45, 170, 2.8, true);
         this.spawnFloatingText(p.x, p.y - 32, 'PHÂN THÂN ×4!', '#fb923c', 1.05);
         this.playSpatialClip(cat.sounds.q, p.isBot ? 0.45 : 0.68, p);
+        this.emitHud(true);
         return true;
       }
     }
@@ -5359,7 +5366,7 @@ export class GameEngine {
     const iy = combinedMove.y;
 
     const p = this.player;
-    const basicStats = resolveHeroBasicAttackStats(p.heroId);
+    const effectiveRange = resolveEffectiveBasicAttackRange(p);
     const basicPressed =
       !this.inputPaused &&
       (this.justPressed.has('Space') || this.justPressed.has(this.keyBindings.basicAttack));
@@ -5372,7 +5379,7 @@ export class GameEngine {
     if (basicPressed) {
       p.attackBuffered = true;
       p.attackBufferTimer = 0.14;
-      this.playerBasicAttackDisplayRange = basicStats.rangeWorld;
+      this.playerBasicAttackDisplayRange = effectiveRange;
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
     } else {
       if (p.attackBufferTimer > 0) {
@@ -5380,7 +5387,7 @@ export class GameEngine {
         if (p.attackBufferTimer <= 0) p.attackBuffered = false;
       }
       if (basicHeld) {
-        this.playerBasicAttackDisplayRange = basicStats.rangeWorld;
+        this.playerBasicAttackDisplayRange = effectiveRange;
         this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
       } else if (this.basicAttackRingTimer > 0) {
         this.basicAttackRingTimer = Math.max(0, this.basicAttackRingTimer - dt);
@@ -5685,7 +5692,14 @@ export class GameEngine {
   }
 
   private startBasicAttack(p: Player): void {
-    const stats = resolveHeroBasicAttackStats(p.heroId);
+    const narutoQ = isNarutoQShotsActive(p);
+    const kakashiEmpower = !narutoQ && isKakashiEmpoweredActive(p);
+    const mode: 'normal' | 'narutoQ' | 'kakashiEmpower' = narutoQ
+      ? 'narutoQ'
+      : kakashiEmpower
+        ? 'kakashiEmpower'
+        : 'normal';
+    const stats = resolveActorBasicAttackStats(p);
     const candidates = this.collectBasicAttackCandidates(p);
     const selected = selectBasicAttackTarget(p.x, p.y, stats, candidates);
     const aimAngle = selected ? selected.aimAngle : p.facingAngle;
@@ -5699,8 +5713,9 @@ export class GameEngine {
       this.handleSasukeOffensiveAction(p);
     }
 
-    // Assassin dashes strictly when target is in (range, range + dash]
+    // Assassin dashes strictly on normal basic attacks when target is in (range, range + dash]
     if (
+      mode === 'normal' &&
       stats.archetype === 'assassin' &&
       selected &&
       shouldAssassinDash(selected.dist, stats.rangeWorld, stats.dashWorld) &&
@@ -5745,7 +5760,7 @@ export class GameEngine {
     }
 
     if (stats.hitDelay <= 0.001) {
-      this.executeQueuedBasicAttack(p, aimAngle, stats);
+      this.executeQueuedBasicAttack(p, aimAngle, stats, mode, selected ? selected.candidate.id : null);
       return;
     }
 
@@ -5757,6 +5772,7 @@ export class GameEngine {
       angle: aimAngle,
       targetId: selected ? selected.candidate.id : null,
       stats,
+      mode,
     });
   }
 
@@ -5784,7 +5800,7 @@ export class GameEngine {
             }
           }
           actor.facingAngle = resolvedAngle;
-          this.executeQueuedBasicAttack(actor, resolvedAngle, item.stats);
+          this.executeQueuedBasicAttack(actor, resolvedAngle, item.stats, item.mode, item.targetId);
         }
       } else {
         keep.push(item);
@@ -5796,20 +5812,201 @@ export class GameEngine {
   private executeQueuedBasicAttack(
     p: Player,
     angle: number,
-    stats: ResolvedBasicAttackStats
+    stats: ResolvedBasicAttackStats,
+    mode: 'normal' | 'narutoQ' | 'kakashiEmpower' = 'normal',
+    preferredTargetId: number | null = null
   ): void {
     const owner = this.getActorOwnerKey(p);
     const cat = getTankCatalog(p.heroId);
 
+    // 1) Naruto Q (Phân Thân Tứ Liên Đạn): 4 piercing wall-passing energy projectiles (480px)
+    if (mode === 'narutoQ' && p.heroId === 'naruto') {
+      if (isNarutoQShotsActive(p)) {
+        p.narutoShots = Math.max(0, p.narutoShots - 1);
+        if (p.narutoShots === 0) {
+          p.narutoQBuffTimer = 0;
+          this.spriteEffects = this.spriteEffects.filter(
+            (fx) => !(fx.attachTag === 'narutoQBuff' && fx.attachOwner === owner)
+          );
+          if (!p.isBot) {
+            this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+          }
+        }
+        p.comboStep = (p.comboStep % 3) + 1;
+        p.comboResetTimer = 1.65;
+        p.squashX = 1.14;
+        p.squashY = 0.88;
+
+        const sb = cat?.skillBullets.q;
+        const speed = stats.speedWorld || 840;
+        const maxRange = 480;
+        const muzzleOffset = 18;
+        const launchX = p.x + Math.cos(angle) * muzzleOffset;
+        const launchY = p.y + Math.sin(angle) * muzzleOffset;
+        const power = getPlayerPower(p);
+        const startDmg = computeNarutoEnhancedShotDamage(power, 0, p.narutoNineTailsTimer > 0, false);
+
+        this.spawnSpriteEffect(
+          'sakuga_light_slash_01',
+          launchX + Math.cos(angle) * 16,
+          launchY + Math.sin(angle) * 16,
+          angle,
+          0.92,
+          false,
+          false,
+          '10000044',
+          undefined,
+          owner,
+          1.15,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          p.comboStep === 2,
+          p.comboStep === 1 ? 0.16 : p.comboStep === 2 ? -0.16 : 0
+        );
+        this.spawnBurst(launchX, launchY, 10, '#fb923c', 45, 175, 2.8, true);
+
+        this.projectiles.push({
+          id: this.nextId++,
+          x: launchX,
+          y: launchY,
+          startX: p.x,
+          startY: p.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          speed,
+          radius: 18,
+          damage: startDmg,
+          powerSnapshot: power,
+          isCrit: false,
+          isBasicAttack: true,
+          isNarutoEnhanced: true,
+          maxRange,
+          pierce: true,
+          hitIds: new Set(),
+          throughWalls: true,
+          fromPlayer: !p.isBot,
+          life: maxRange / speed,
+          maxLife: maxRange / speed,
+          color: '#fb923c',
+          coreColor: '#fef08a',
+          tankId: p.tankId,
+          bulletUrl: sb?.url,
+          bulletCols: sb?.frameCount,
+          bulletFrameWidth: sb?.frameWidth,
+          bulletFrameHeight: sb?.frameHeight,
+          bulletFps: sb?.fps,
+          bulletRenderWidth: sb ? sb.renderWidth * 0.85 : 158,
+          bulletRenderHeight: sb ? sb.renderHeight * 0.85 : 244,
+          impactAnim: 'normal_bullet_blow',
+          impactAnimScale: 0.72,
+          elapsed: 0,
+        });
+
+        if (cat?.sounds.q || cat?.sounds.basic) {
+          this.playSpatialClip(cat.sounds.q ?? cat.sounds.basic, p.isBot ? 0.34 : 0.56, p);
+        }
+        this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
+        this.emitHud(true);
+        return;
+      }
+      stats = resolveHeroBasicAttackStats(p.heroId);
+    }
+
+    // 2) Kakashi Passive Empowered Basic Attack (Lôi Độn Thuật): blink up to 300px & strike True Damage + 0.25s stun
+    if (mode === 'kakashiEmpower' && p.heroId === 'kakashi') {
+      if (isKakashiEmpoweredActive(p)) {
+        p.kakashiEmpowerTimer = 0;
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'kakashiEmpower' && fx.attachOwner === owner)
+        );
+        if (!p.isBot) {
+          this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+        }
+
+        const candidates = this.collectBasicAttackCandidates(p);
+        let pickedCandidate =
+          preferredTargetId !== null
+            ? candidates.find(
+                (c) =>
+                  c.alive &&
+                  c.hp > 0 &&
+                  c.id === preferredTargetId &&
+                  Math.hypot(c.x - p.x, c.y - p.y) <= 300 + c.radius
+              )
+            : undefined;
+        if (!pickedCandidate) {
+          pickedCandidate = selectBasicAttackTarget(p.x, p.y, stats, candidates)?.candidate;
+        }
+
+        const startX = p.x;
+        const startY = p.y;
+        const desiredX = pickedCandidate ? pickedCandidate.x : startX + Math.cos(angle) * 280;
+        const desiredY = pickedCandidate ? pickedCandidate.y : startY + Math.sin(angle) * 280;
+        const dest = this.computeWorldBlinkDest(startX, startY, desiredX, desiredY, 300, p.radius);
+        const blinkAng = pickedCandidate
+          ? Math.atan2(pickedCandidate.y - startY, pickedCandidate.x - startX)
+          : angle;
+
+        for (let i = 0; i < 4; i++) {
+          const t = i / 4;
+          this.afterImages.push({
+            x: lerp(startX, dest.x, t),
+            y: lerp(startY, dest.y, t),
+            facingAngle: blinkAng,
+            alpha: 0.72,
+            tint: '#38bdf8',
+          });
+        }
+        this.spawnBurst(startX, startY, 12, '#38bdf8', 45, 165, 3.0, true);
+        p.x = dest.x;
+        p.y = dest.y;
+        p.facingAngle = blinkAng;
+        this.resolveEntityWorld(p, p.radius);
+        p.comboStep = (p.comboStep % 3) + 1;
+        p.comboResetTimer = 1.65;
+        p.squashX = 1.16;
+        p.squashY = 0.86;
+
+        this.spawnSpriteEffect(
+          'sakuga_thunder_slash_01',
+          dest.x + Math.cos(blinkAng) * 24,
+          dest.y + Math.sin(blinkAng) * 24,
+          blinkAng,
+          1.18,
+          false,
+          false,
+          '10000055',
+          undefined,
+          owner,
+          1.15,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          p.comboStep === 2,
+          0.12
+        );
+        this.triggerKakashiThunderStrike(p, dest.x, dest.y, getKakashiEffectivePower(p));
+        this.spawnFloatingText(dest.x, dest.y - 36, 'LÔI ĐỘN THUẬT!', '#38bdf8', 1.05);
+        this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
+        this.emitHud(true);
+        return;
+      }
+      stats = resolveHeroBasicAttackStats(p.heroId);
+    }
+
     if (stats.type === 'cone') {
       p.comboStep = (p.comboStep % 3) + 1;
-      p.comboResetTimer = 1.15;
+      p.comboResetTimer = 1.65;
       p.squashX = 1.16;
       p.squashY = 0.86;
 
-      const coneRad = (stats.coneDeg * Math.PI) / 180;
+      const sakuga = resolveMeleeSakugaComboVfx(p.heroId, p.comboStep);
       const slashColor =
-        p.heroId === 'naruto'
+        sakuga?.accentColor ??
+        (p.heroId === 'naruto'
           ? '#fb923c'
           : p.heroId === 'kakashi' || p.heroId === 'sasuke'
             ? '#38bdf8'
@@ -5817,101 +6014,93 @@ export class GameEngine {
               ? '#f59e0b'
               : p.heroId === 'luffy'
                 ? '#ef4444'
-                : '#3bf0e4';
+                : '#3bf0e4');
 
-      this.slashes.push({
-        x: p.x,
-        y: p.y,
-        angle,
-        arc: coneRad,
-        radius: stats.rangeWorld,
-        comboStep: p.comboStep,
-        life: 0.16,
-        maxLife: 0.16,
-        swordLevel: 1,
-        color: slashColor,
-      });
-
-      if (p.heroId === 'zoro') {
-        const comboVfx = ZORO_BASIC_COMBO_VFX[p.comboStep - 1] ?? ZORO_BASIC_COMBO_VFX[0];
+      if (sakuga) {
+        const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.55);
         this.spawnSpriteEffect(
-          comboVfx.animation,
-          p.x + Math.cos(angle) * Math.min(comboVfx.forwardOffset, stats.rangeWorld * 0.55),
-          p.y + Math.sin(angle) * Math.min(comboVfx.forwardOffset, stats.rangeWorld * 0.55),
+          sakuga.slashAnim,
+          p.x + Math.cos(angle) * primaryOffset,
+          p.y + Math.sin(angle) * primaryOffset,
           angle,
-          comboVfx.scale,
+          sakuga.slashScale,
           false,
           false,
-          '10000077',
+          p.tankId,
           undefined,
           owner,
-          1,
+          sakuga.playbackRate,
           undefined,
-          false
+          false,
+          undefined,
+          undefined,
+          sakuga.flipY,
+          sakuga.tiltRad
         );
-      } else if (p.heroId === 'naruto') {
-        const spec = getNarutoBasicComboSpec(p.comboStep);
-        this.spawnSpriteEffect(
-          spec.animation,
-          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          angle,
-          spec.scale,
-          false,
-          false,
-          '10000044',
-          undefined,
-          owner,
-          spec.playbackRate,
-          undefined,
-          spec.isSpherical
-        );
-      } else if (p.heroId === 'kakashi') {
-        const spec = getKakashiBasicComboSpec(p.comboStep);
-        this.spawnSpriteEffect(
-          spec.animation,
-          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          angle,
-          spec.scale,
-          false,
-          false,
-          '10000055',
-          undefined,
-          owner,
-          spec.playbackRate,
-          undefined,
+        if (sakuga.secondarySlash) {
+          const sec = sakuga.secondarySlash;
+          const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.55);
+          this.spawnSpriteEffect(
+            sec.anim,
+            p.x + Math.cos(angle) * secOffset,
+            p.y + Math.sin(angle) * secOffset,
+            angle,
+            sec.scale,
+            false,
+            false,
+            p.tankId,
+            undefined,
+            owner,
+            sec.playbackRate,
+            undefined,
+            false,
+            undefined,
+            undefined,
+            sec.flipY,
+            sec.tiltRad
+          );
+        }
+        if (sakuga.finisherBurst) {
+          const burst = sakuga.finisherBurst;
+          const burstOffset = Math.min(burst.forwardOffset, stats.rangeWorld * 0.65);
+          this.spawnSpriteEffect(
+            burst.anim,
+            p.x + Math.cos(angle) * burstOffset,
+            p.y + Math.sin(angle) * burstOffset,
+            angle,
+            burst.scale,
+            false,
+            false,
+            p.tankId,
+            undefined,
+            owner,
+            burst.playbackRate
+          );
+        }
+        this.spawnBurst(
+          p.x + Math.cos(angle) * (stats.rangeWorld * 0.52),
+          p.y + Math.sin(angle) * (stats.rangeWorld * 0.52),
+          sakuga.finisherBurst ? 11 : 6,
+          slashColor,
+          42,
+          sakuga.finisherBurst ? 185 : 140,
+          sakuga.finisherBurst ? 2.9 : 2.4,
           true
         );
-      } else if (p.heroId === 'sasuke') {
-        const spec = getSasukeBasicComboSpec(p.comboStep);
-        this.spawnSpriteEffect(
-          spec.animation,
-          p.x + Math.cos(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          p.y + Math.sin(angle) * Math.min(spec.forwardOffset, stats.rangeWorld * 0.55),
-          angle,
-          spec.scale,
-          false,
-          false,
-          '10000093',
-          undefined,
-          owner,
-          spec.playbackRate,
-          undefined,
-          spec.isSpherical
-        );
-      } else if (p.heroId === 'panda') {
-        this.spawnSpriteEffect(
-          'skill_xiongmao01',
-          p.x + Math.cos(angle) * 44,
-          p.y + Math.sin(angle) * 44,
-          angle,
-          0.52,
-          false,
-          false,
-          '10000003'
-        );
       } else {
+        const coneRad = (stats.coneDeg * Math.PI) / 180;
+        this.slashes.push({
+          x: p.x,
+          y: p.y,
+          angle,
+          arc: coneRad,
+          radius: stats.rangeWorld,
+          comboStep: p.comboStep,
+          life: 0.16,
+          maxLife: 0.16,
+          swordLevel: 1,
+          color: slashColor,
+        });
         this.spawnBurst(
           p.x + Math.cos(angle) * (stats.rangeWorld * 0.5),
           p.y + Math.sin(angle) * (stats.rangeWorld * 0.5),
@@ -5936,22 +6125,84 @@ export class GameEngine {
       );
 
       let anyCrit = false;
+      const nineTailsActive = p.heroId === 'naruto' && p.narutoNineTailsTimer > 0;
+      const sasukeSusanooActive = p.heroId === 'sasuke' && p.sasukeSusanooTimer > 0;
       for (const hit of hits) {
-        const { damage, isCrit } = rollBasicAttackDamage(stats);
+        const rolled = rollBasicAttackDamage(stats);
+        const finalDamage = nineTailsActive ? Math.max(1, Math.round(rolled.damage * 1.5)) : rolled.damage;
+        const isCrit = rolled.isCrit;
         if (isCrit) anyCrit = true;
         const hitAng = Math.atan2(hit.y - p.y, hit.x - p.x);
+
+        if (sakuga) {
+          this.spawnSpriteEffect(
+            sakuga.impactAnim,
+            hit.x,
+            hit.y,
+            hitAng,
+            sakuga.impactScale * (isCrit ? 1.15 : 1.0),
+            false,
+            false,
+            p.tankId,
+            undefined,
+            owner,
+            1.1
+          );
+        }
+
         if (hit.isHero) {
           const opp = this.getOpponentFighter(p);
           if (opp && opp.id === hit.id) {
-            this.damageFighter(opp, p, damage, p.x, p.y, {
+            let bonusTrue = 0;
+            if (p.heroId === 'naruto') {
+              applyNarutoBasicHitPassive(p, opp);
+              const cloneRes = applyNarutoCloneStack(opp);
+              if (cloneRes.triggered) {
+                bonusTrue = cloneRes.trueDamage;
+                this.spawnSpriteEffect('yingfenshenjiansu', opp.x, opp.y, 0, 1.05, false, false, '10000044');
+                this.spawnFloatingText(opp.x, opp.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+              }
+            } else if (p.heroId === 'zoro' && opp.oniMarkTimer > 0) {
+              triggerZoroOniMarkHit(p);
+              opp.oniMarkTimer = 3.0;
+            }
+            this.damageFighter(opp, p, finalDamage + bonusTrue, p.x, p.y, {
               knockback: stats.archetype === 'fighter' ? 120 : 85,
               isCrit,
+              lifesteal: nineTailsActive ? 0.5 : undefined,
+              appliesAmaterasu: sasukeSusanooActive,
+              amaterasuForm: sasukeSusanooActive,
             });
           }
         } else {
           const en = this.enemies.find((e) => e.id === hit.id && e.aiState !== 'ko');
           if (en) {
-            this.damageEnemy(en, damage, hitAng, stats.archetype === 'fighter' ? 120 : 85, isCrit, false);
+            let bonusTrue = 0;
+            if (p.heroId === 'naruto') {
+              applyNarutoBasicHitPassive(p);
+              const cloneRes = applyNarutoCloneStack(en);
+              if (cloneRes.triggered) {
+                bonusTrue = cloneRes.trueDamage;
+                this.spawnSpriteEffect('yingfenshenjiansu', en.x, en.y, 0, 1.05, false, false, '10000044');
+                this.spawnFloatingText(en.x, en.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+              }
+            } else if (p.heroId === 'zoro' && en.oniMarkTimer > 0) {
+              triggerZoroOniMarkHit(p);
+              en.oniMarkTimer = 3.0;
+            }
+            this.damageEnemy(
+              en,
+              finalDamage + bonusTrue,
+              hitAng,
+              stats.archetype === 'fighter' ? 120 : 85,
+              isCrit,
+              false,
+              {
+                lifesteal: nineTailsActive ? 0.5 : undefined,
+                appliesAmaterasu: sasukeSusanooActive,
+                amaterasuForm: sasukeSusanooActive,
+              }
+            );
           }
         }
       }
@@ -7722,6 +7973,9 @@ export class GameEngine {
 
   private grantKakashiEmpower(actor: Player): void {
     actor.kakashiEmpowerTimer = 5.0;
+    if (!actor.isBot) {
+      this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(actor);
+    }
     const owner = this.getActorOwnerKey(actor);
     this.spriteEffects = this.spriteEffects.filter(
       (fx) => !(fx.attachTag === 'kakashiEmpower' && fx.attachOwner === owner)
@@ -8988,17 +9242,16 @@ export class GameEngine {
     dst.kakashiStasisActive = src.hp > 0 && this.isUnitInKamuiStasis(src.x, src.y);
     dst.squashX = src.squashX;
     dst.squashY = src.squashY;
-    const basicStats = resolveHeroBasicAttackStats(src.heroId);
+    const basicStats = resolveActorBasicAttackStats(src);
     dst.swordLevel = src.swordLevel;
     dst.basicAttackArchetype = basicStats.archetype;
     dst.basicAttackType = basicStats.type;
     dst.basicAttackConeDeg = basicStats.coneDeg;
     dst.basicAttackDashRange = basicStats.dashWorld;
     dst.basicAttackWidth = basicStats.widthWorld;
-    dst.basicAttackRange =
-      !isBot && this.basicAttackRingTimer > 0
-        ? this.playerBasicAttackDisplayRange
-        : basicStats.rangeWorld;
+    dst.basicAttackRange = !isBot
+      ? resolveEffectiveBasicAttackRange(src)
+      : basicStats.rangeWorld;
     dst.basicAttackRingAlpha =
       !isBot && this.phase === 'playing' && src.hp > 0
         ? computeBasicAttackRingAlpha(this.basicAttackRingTimer)
@@ -9266,6 +9519,8 @@ export class GameEngine {
           elapsed: 0,
           loop: false,
           isSpherical: false,
+          flipY: false,
+          tiltRad: undefined,
         };
         this.snapshotSfxPool[i] = dst;
       }
@@ -9279,6 +9534,8 @@ export class GameEngine {
       dst.elapsed = fx.elapsed;
       dst.loop = Boolean(fx.loop);
       dst.isSpherical = Boolean(fx.isSpherical);
+      dst.flipY = Boolean(fx.flipY);
+      dst.tiltRad = fx.tiltRad;
       this.snapshotSfxsOut.push(dst);
     }
 

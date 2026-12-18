@@ -1,5 +1,6 @@
 import { TANK_CATALOG_DATA } from './catalogData';
 import { getAllZoroSpriteUrls, ZORO_SKIN_LIST } from '../zoroCatalog';
+import { getAllSakugaAtlasUrls, getSakugaAnimDef } from '../../render3d/sakugaVfx';
 
 export type TankId =
   | '10000077'
@@ -128,6 +129,8 @@ export function getTankCatalog(heroId?: HeroId): TankCatalogEntry | null {
 }
 
 export function resolveTankAnim(animKey: string, tankId?: TankId): TankAnimDef | null {
+  const sakuga = getSakugaAnimDef(animKey);
+  if (sakuga) return sakuga;
   if (tankId) {
     const entry = TANK_CATALOG[tankId];
     if (entry?.animations[animKey]) return entry.animations[animKey];
@@ -176,6 +179,9 @@ export class TankAssetLoader {
       this.getImage(skin.bullet3Url);
     }
     for (const url of getAllZoroSpriteUrls()) {
+      this.getImage(url);
+    }
+    for (const url of getAllSakugaAtlasUrls()) {
       this.getImage(url);
     }
   }

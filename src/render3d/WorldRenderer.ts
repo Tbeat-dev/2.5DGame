@@ -39,6 +39,13 @@ import {
   resolvePandaVfxScaleBoost,
 } from './heroSpriteScale';
 import {
+  computeSakugaSlashLocalAlignRad,
+  getSakugaSpec,
+  isSakugaAnimKey,
+  isSakugaImpactAnim,
+  isSakugaSlashAnim,
+} from './sakugaVfx';
+import {
   angleToDir8,
   DIRS_8,
   setPlaneSubRectUV,
@@ -371,6 +378,7 @@ export interface ChunkDebugStats {
 
 const UP_VECTOR = new THREE.Vector3(0, 1, 0);
 const X_VECTOR = new THREE.Vector3(1, 0, 0);
+const Z_VECTOR = new THREE.Vector3(0, 0, 1);
 const MAX_PARTICLES = 420;
 // Tỉ lệ px -> mét cho VFX/đạn khớp sát tỉ lệ sprite nhân vật 3D & hitbox thực tế
 const VFX_PX_TO_3D = 0.45 / WORLD_SCALE_K;
@@ -2990,8 +2998,10 @@ export class WorldRenderer {
       const isSasukeStrike =
         fx.tankId === '10000093' &&
         (fx.anim === 'si_zuozhu01' || fx.anim === 'skill_zuozhu06' || fx.anim === 'skill_zuozhu05' || fx.anim === 'skill_zuozhu01');
-      const scale3dBoost =
-        fx.tankId === '10000039'
+      const sakugaSpec = getSakugaSpec(fx.anim);
+      const scale3dBoost = sakugaSpec
+        ? 1.0
+        : fx.tankId === '10000039'
           ? isThorAoe
             ? 1.55
             : 1.18
@@ -3105,21 +3115,21 @@ export class WorldRenderer {
         fx.anim !== 'buff_zuozhu6' &&
         fx.anim !== 'buff_zuozhu';
       const useAdditive =
-        isThorGlowSprite ||
-        isApocGlowSprite ||
-        isChopperGlowSprite ||
-        isNarutoGlowSprite ||
-        isKakashiGlowSprite ||
-        isDoraemonGlowSprite ||
-        isLuffyGlowSprite ||
-        isPandaGlowSprite ||
-        isSasukeGlowSprite;
+        !sakugaSpec &&
+        (isThorGlowSprite ||
+          isApocGlowSprite ||
+          isChopperGlowSprite ||
+          isNarutoGlowSprite ||
+          isKakashiGlowSprite ||
+          isDoraemonGlowSprite ||
+          isLuffyGlowSprite ||
+          isPandaGlowSprite ||
+          isSasukeGlowSprite);
       rig.material.blending = useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
       const billboardOrder = resolveBillboardSkillRenderOrder(fx.anim);
-      rig.material.opacity = resolveAdditiveVfxOpacity(
-        useAdditive,
-        billboardOrder < HERO_SPRITE_RENDER_ORDER
-      );
+      rig.material.opacity = sakugaSpec
+        ? 0.96
+        : resolveAdditiveVfxOpacity(useAdditive, billboardOrder < HERO_SPRITE_RENDER_ORDER);
       setPlaneSubRectUV(rig.geometry, frame.sx, frame.sy, frame.w, frame.h, imgW, imgH, false);
 
       if (fx.tankId === '10000072' && fx.anim === 'si_tianqi01_blow' && fx.elapsed < 0.65) {
@@ -3222,6 +3232,16 @@ export class WorldRenderer {
           bestFlashZ = this.tmp3D.z;
           bestFlashColor = fx.anim === 'skill_zuozhu05' ? 0x38bdf8 : 0xa855f7;
         }
+      } else if (sakugaSpec && fx.elapsed < 0.22) {
+        const sakugaFade = Math.pow(Math.max(0, 1 - fx.elapsed / 0.22), 1.3);
+        const flash = (sakugaSpec.kind === 'impact' ? 4.8 : 3.6) * sakugaFade;
+        if (flash > bestFlashIntensity) {
+          bestFlashIntensity = flash;
+          bestFlashX = this.tmp3D.x;
+          bestFlashY = groundY + 1.85;
+          bestFlashZ = this.tmp3D.z;
+          bestFlashColor = sakugaSpec.flashHex;
+        }
       }
 
       const cxM = (frame.offsetX + frame.w * 0.5) * effScale * VFX_PX_TO_3D;
@@ -3230,10 +3250,30 @@ export class WorldRenderer {
       rig.mesh.visible = true;
       rig.mesh.scale.set(wM, hM, 1);
 
+      const isSakugaSlash = isSakugaSlashAnim(fx.anim);
+      const isSakugaImpact = isSakugaImpactAnim(fx.anim);
       const isFlatGround =
-        GROUND_SKILL_ANIMS.has(fx.anim) && !(fx.tankId === '10000055' && fx.anim === 'slow01');
+        !isSakugaSlash &&
+        !isSakugaImpact &&
+        GROUND_SKILL_ANIMS.has(fx.anim) &&
+        !(fx.tankId === '10000055' && fx.anim === 'slow01');
 
-      if (isFlatGround) {
+      if (isSakugaSlash) {
+        const alpha = fx.angle;
+        const slashY = groundY + 1.48 + (fx.id % 10) * 0.006;
+        const rzAlign = computeSakugaSlashLocalAlignRad(Boolean(fx.flipY));
+        this.tmpQuatA.setFromAxisAngle(UP_VECTOR, -alpha);
+        this.tmpQuatB.setFromAxisAngle(X_VECTOR, -Math.PI / 2 + (fx.tiltRad ?? 0));
+        this.tmpQuatA.multiply(this.tmpQuatB);
+        this.tmpQuatB.setFromAxisAngle(Z_VECTOR, rzAlign);
+        this.tmpQuatA.multiply(this.tmpQuatB);
+        rig.mesh.position.set(this.tmp3D.x, slashY, this.tmp3D.z);
+        rig.mesh.quaternion.copy(this.tmpQuatA);
+        rig.mesh.scale.set(wM, fx.flipY ? -hM : hM, 1);
+        rig.mesh.renderOrder = 6;
+        rig.crossMeshA.visible = false;
+        rig.crossMeshB.visible = false;
+      } else if (isFlatGround) {
         const isHorizontalBeam = HORIZONTAL_BEAM_ANIMS.has(fx.anim);
         const alpha = DIRECTIONAL_ANIMS.has(fx.anim)
           ? isHorizontalBeam
@@ -3433,7 +3473,9 @@ export class WorldRenderer {
                     ? groundY + 0.35
                     : fx.anim === 'si_leishenr' || fx.anim === 'si_leishenk'
                       ? groundY + 0.3
-                      : groundY + 1.45;
+                      : isSakugaImpact
+                        ? groundY + 1.62
+                        : groundY + 1.45;
         const rawCenterY = basePivotY - this.tmpVec3B.y * cyM;
         const centerY =
           isChopperAuraTall || isDoraemonDoor || isSasukeSusanooSpirit || isLuffyShield || isPandaShield
@@ -3445,7 +3487,7 @@ export class WorldRenderer {
           this.tmp3D.z + this.tmpVec3A.z * cxM - this.tmpVec3B.z * cyM
         );
         rig.mesh.quaternion.copy(this.camera.quaternion);
-        rig.mesh.renderOrder = billboardOrder;
+        rig.mesh.renderOrder = isSakugaImpact ? 7 : isSakugaAnimKey(fx.anim) ? 6 : billboardOrder;
         rig.crossMeshA.visible = false;
         rig.crossMeshB.visible = false;
       }

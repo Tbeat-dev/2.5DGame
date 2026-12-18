@@ -88,7 +88,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#4ade80',
         iconUrl: '/heroes/zoro/icons/buff_suolong01.jpg',
         description:
-          'Trễ 50ms rồi dịch chuyển tối đa 456, chém dải dài 432 gây 207% AD, làm chậm & cường hóa 3 đòn chém diện rộng.',
+          'Trễ 50ms rồi dịch chuyển tối đa 456, chém dải dài 432 gây 207% AD, làm chậm, tăng 40% tốc đánh & cường hóa 3 đòn chém diện rộng.',
       },
       e: {
         key: 'E',
@@ -423,14 +423,14 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         key: 'Q',
         nativeId: 318201,
         iconUrl: '/heroes/naruto/icons/buff_xuanwo_e.jpg',
-        name: 'Phân Thân Tứ Liên Đạn (318201)',
-        shortName: 'Liên Đạn',
+        name: 'Ảnh Phân Thân Chi Thuật (318201)',
+        shortName: 'Phân Thân',
         cooldownLabel: '5s',
         cost: 25,
         costLabel: '25 MP',
         color: '#f59e0b',
         description:
-          'Cường hóa 4 đòn thường kế tiếp bắn liên đạn xuyên mục tiêu & địa hình, sát thương tăng theo cự ly (75%→175% công).',
+          'Tạo 1 Ảnh Phân Thân tồn tại 3s, di chuyển và tung đòn đánh thường cùng kỹ năng (E, R) giống hệt người chơi (50% sát thương).',
       },
       e: {
         key: 'E',
@@ -615,7 +615,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
     baseAp: 25,
     speed: 230,
     radius: 22,
-    attackRange: 440,
+    attackRange: 109,
     attackCooldown: 0.75,
     passiveName: 'Mình Đồng Da Sắt & Bất Khuất',
     passiveSummary:
@@ -660,7 +660,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '40 MP',
         color: '#facc15',
         description:
-          'Lao tới 300px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s và tạo khiên 15% Máu tối đa trong 3s.',
+          'Lao tới 300px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s, tạo khiên 15% Máu tối đa trong 3s và lập tức hồi lại chiêu E.',
       },
     },
   },

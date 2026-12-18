@@ -486,7 +486,7 @@ export const HERO_TRUE_BASIC_ATTACK_RANGES: Record<HeroId, number> = {
   naruto: 114,
   kakashi: 114,
   sasuke: 118,
-  luffy: 440,
+  luffy: 109,
   chopper: 480,
   thor: 480,
   doraemon: 480,
@@ -510,9 +510,6 @@ export function resolveEffectiveBasicAttackRange(
 ): number {
   if (actor.heroId === 'zoro' && actor.scatterShots > 0) {
     return 124;
-  }
-  if (actor.heroId === 'naruto' && actor.narutoShots > 0 && actor.narutoQBuffTimer > 0) {
-    return 480;
   }
   if (actor.heroId === 'kakashi' && actor.kakashiEmpowerTimer > 0) {
     return 300;

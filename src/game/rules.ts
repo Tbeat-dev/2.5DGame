@@ -1300,6 +1300,12 @@ export function computeLuffyPushCollisionDamage(targetMaxHp: number): number {
   return Math.max(4, Math.round(targetMaxHp * 0.05));
 }
 
+export function applyLuffyRCooldownReset(actor: Pick<Player, 'heroId' | 'eCd'>): boolean {
+  if (actor.heroId !== 'luffy') return false;
+  actor.eCd = 0;
+  return true;
+}
+
 export interface AmaterasuTarget {
   amaterasuTimer: number;
   amaterasuTickTimer: number;
@@ -1909,6 +1915,7 @@ export function isMeleeDuelistHero(heroId: HeroId): boolean {
   return (
     heroId === 'zoro' ||
     heroId === 'panda' ||
+    heroId === 'luffy' ||
     heroId === 'naruto' ||
     heroId === 'kakashi' ||
     heroId === 'sasuke'
@@ -1944,8 +1951,7 @@ export function stepPvpBotDecision(
   const aimX = opponent.x + opponent.vx * leadTime;
   const aimY = opponent.y + opponent.vy * leadTime;
 
-  const narutoHasQShots = bot.heroId === 'naruto' && bot.narutoShots > 0 && bot.narutoQBuffTimer > 0;
-  const isMelee = isMeleeDuelistHero(bot.heroId) && !narutoHasQShots;
+  const isMelee = isMeleeDuelistHero(bot.heroId);
   const hasLineOfSight = !segmentIntersectsObstacle(bot.x, bot.y, opponent.x, opponent.y, obstacles, 6);
 
   const botInKamuiStasis = zones.some(
@@ -2068,21 +2074,19 @@ export function stepPvpBotDecision(
       : bot.heroId === 'panda'
         ? 98
         : bot.heroId === 'naruto'
-          ? narutoHasQShots
-            ? 460
-            : 98
+          ? 114
           : bot.heroId === 'kakashi'
             ? bot.kakashiEmpowerTimer > 0
               ? 300
-              : 98
+              : 114
             : bot.heroId === 'apocalypse'
               ? 540
               : bot.heroId === 'doraemon'
                 ? 460
                 : bot.heroId === 'luffy'
-                  ? 440
+                  ? 109
                   : bot.heroId === 'sasuke'
-                    ? 104
+                    ? 118
                     : 450;
 
   const opponentStealthed =
@@ -2219,7 +2223,7 @@ export function stepPvpBotDecision(
         wantsR = true;
       } else if (canE && dist <= 540) {
         wantsE = true;
-      } else if (canQ && bot.narutoShots <= 0 && dist <= 520) {
+      } else if (canQ && dist <= 520) {
         wantsQ = true;
       }
     }

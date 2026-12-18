@@ -10,6 +10,7 @@ import { getTankCatalog, TANK_CATALOG } from '../catalog/tanks/catalog';
 import { ZORO_ANIMATIONS, ZORO_SKINS } from '../catalog/zoroCatalog';
 import type { EnemyKind, HeroId, ZoroSkinId } from '../game/types';
 import { HERO_SPRITE_SCALE_CONFIG } from './heroSpriteScale';
+import { getAllSakugaAtlasUrls } from './sakugaVfx';
 
 export const DIRS_8 = [
   'east',
@@ -155,12 +156,14 @@ export class SpriteAssetBank {
       TANK_CATALOG['10000003'].basicBullet.url,
       TANK_CATALOG['10000039'].basicBullet.url,
       TANK_CATALOG['10000044'].basicBullet.url,
+      ...(TANK_CATALOG['10000044'].skillBullets.q ? [TANK_CATALOG['10000044'].skillBullets.q.url] : []),
       TANK_CATALOG['10000080'].basicBullet.url,
       TANK_CATALOG['10000046'].basicBullet.url,
       TANK_CATALOG['10000093'].basicBullet.url,
       ...(TANK_CATALOG['10000093'].skillBullets.e ? [TANK_CATALOG['10000093'].skillBullets.e.url] : []),
       '/heroes/doraemon/vfx/lanpangzi03_body.png',
       '/heroes/doraemon/vfx/lanpangzi03_cannon.png',
+      ...getAllSakugaAtlasUrls(),
     ];
 
     const tasks: Array<() => Promise<void>> = [
@@ -249,6 +252,9 @@ export class SpriteAssetBank {
     }
     queueVfx('/heroes/doraemon/vfx/lanpangzi03_body.png');
     queueVfx('/heroes/doraemon/vfx/lanpangzi03_cannon.png');
+    for (const url of getAllSakugaAtlasUrls()) {
+      queueVfx(url);
+    }
 
     // 2. Hero idle 8-dir frames so every playable hero displays immediately
     for (const dir of DIRS_8) {

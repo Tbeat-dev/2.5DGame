@@ -84,6 +84,98 @@ export function resolveHeroBasicAttackStats(
   };
 }
 
+export interface BasicAttackBuffState {
+  heroId: HeroId;
+  scatterShots?: number;
+  apocAspdBoostTimer?: number;
+  narutoShots?: number;
+  narutoQBuffTimer?: number;
+  kakashiEmpowerTimer: number;
+}
+
+/**
+ * Naruto Q now summons a 3s player-mirroring Shadow Clone instead of converting basic attacks into projectiles.
+ */
+export function isNarutoQShotsActive(
+  _actor: Pick<BasicAttackBuffState, 'heroId' | 'narutoShots' | 'narutoQBuffTimer'>
+): boolean {
+  return false;
+}
+
+export function isZoroScatterActive(
+  actor: Pick<BasicAttackBuffState, 'heroId' | 'scatterShots'>
+): boolean {
+  return actor.heroId === 'zoro' && (actor.scatterShots ?? 0) > 0;
+}
+
+export function isKakashiEmpoweredActive(
+  actor: Pick<BasicAttackBuffState, 'heroId' | 'kakashiEmpowerTimer'>
+): boolean {
+  return actor.heroId === 'kakashi' && actor.kakashiEmpowerTimer > 0;
+}
+
+export function resolveActorBasicAttackStats(
+  actor: BasicAttackBuffState,
+  balance: { damage: number; attackSpeed: number; range: number } = BALANCE,
+  unitScale: number = HERO_UNIT_TO_WORLD
+): ResolvedBasicAttackStats {
+  const base = resolveHeroBasicAttackStats(actor.heroId, balance, unitScale);
+  if (isZoroScatterActive(actor)) {
+    const boostedAspd = base.attackSpeed * 1.4;
+    return {
+      ...base,
+      label: 'Nhất Thiểm Tán Xạ',
+      rangeWorld: 124,
+      coneDeg: 155,
+      maxTargets: 5,
+      attackSpeed: boostedAspd,
+      cooldownSec: 1 / boostedAspd,
+      hitDelay: Math.max(0.05, Number((base.hitDelay / 1.4).toFixed(3))),
+    };
+  }
+  if (actor.heroId === 'apocalypse' && (actor.apocAspdBoostTimer ?? 0) > 0) {
+    const boostedAspd = base.attackSpeed * 1.4;
+    return {
+      ...base,
+      label: 'Bắn Nhanh 3 Viên',
+      attackSpeed: boostedAspd,
+      cooldownSec: 1 / boostedAspd,
+      hitDelay: Math.max(0.05, Number((base.hitDelay / 1.4).toFixed(3))),
+    };
+  }
+  if (isKakashiEmpoweredActive(actor)) {
+    return {
+      ...base,
+      label: 'Lôi Độn Thuật',
+      rangeWorld: 300,
+      dashWorld: 0,
+      hitDelay: 0.06,
+    };
+  }
+  return base;
+}
+
+export function consumeApocalypseBurstState(actor: {
+  heroId: HeroId;
+  apocCastBurstCount: number;
+  apocBurstReady: boolean;
+  apocReloadTimer: number;
+}): { fireBurst: boolean; source: 'none' | 'cast' | 'passive' } {
+  if (actor.heroId !== 'apocalypse') {
+    return { fireBurst: false, source: 'none' };
+  }
+  if (actor.apocCastBurstCount > 0) {
+    actor.apocCastBurstCount = Math.max(0, actor.apocCastBurstCount - 1);
+    return { fireBurst: true, source: 'cast' };
+  }
+  if (actor.apocBurstReady) {
+    actor.apocBurstReady = false;
+    actor.apocReloadTimer = 3.0;
+    return { fireBurst: true, source: 'passive' };
+  }
+  return { fireBurst: false, source: 'none' };
+}
+
 /**
  * Selects the best alive target inside attack reach according to Liên Quân targeting:
  * 1) Enemy hero first (`isHero === true`), then non-hero enemy (`isHero === false`)

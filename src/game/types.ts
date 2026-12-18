@@ -101,10 +101,13 @@ export interface SpriteEffect {
   attachToPlayer?: boolean;
   attachOwner?: 'player' | 'bot';
   attachTag?: string;
+  attachCloneId?: number;
   attachProjectileId?: number;
   attachZoneId?: number;
   maxDuration?: number;
   isSpherical?: boolean;
+  flipY?: boolean;
+  tiltRad?: number;
 }
 
 export interface ZoneEffect {
@@ -545,6 +548,8 @@ export interface HUDState {
   apocCastBurstCount: number;
   auraActive: boolean;
   narutoShots: number;
+  narutoCloneActive: boolean;
+  narutoCloneTimer: number;
   narutoNineTailsActive: boolean;
   kakashiQShots: number;
   kakashiBorrowedHeroId: HeroId | null;
