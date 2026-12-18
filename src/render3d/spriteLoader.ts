@@ -11,6 +11,7 @@ import { ZORO_ANIMATIONS, ZORO_SKINS } from '../catalog/zoroCatalog';
 import type { EnemyKind, HeroId, ZoroSkinId } from '../game/types';
 import { HERO_SPRITE_SCALE_CONFIG } from './heroSpriteScale';
 import { getAllSakugaAtlasUrls } from './sakugaVfx';
+import { getAllExtraAtlasFxUrls } from './atlasFx';
 
 export const DIRS_8 = [
   'east',
@@ -164,6 +165,7 @@ export class SpriteAssetBank {
       '/heroes/doraemon/vfx/lanpangzi03_body.png',
       '/heroes/doraemon/vfx/lanpangzi03_cannon.png',
       ...getAllSakugaAtlasUrls(),
+      ...getAllExtraAtlasFxUrls(),
     ];
 
     const tasks: Array<() => Promise<void>> = [
@@ -253,6 +255,9 @@ export class SpriteAssetBank {
     queueVfx('/heroes/doraemon/vfx/lanpangzi03_body.png');
     queueVfx('/heroes/doraemon/vfx/lanpangzi03_cannon.png');
     for (const url of getAllSakugaAtlasUrls()) {
+      queueVfx(url);
+    }
+    for (const url of getAllExtraAtlasFxUrls()) {
       queueVfx(url);
     }
 

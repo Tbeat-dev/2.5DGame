@@ -125,6 +125,31 @@ import {
   type NarutoCloneState,
 } from './narutoClone';
 import { resolveMeleeSakugaComboVfx } from '../render3d/sakugaVfx';
+import {
+  ATLAS_FX_MAX_QUADS,
+  computeAtlasLayerDuration,
+  normalizeOpacityCurve,
+  type ActiveAtlasFx,
+  type AtlasFxLayerSpec,
+  type AtlasFxSnapshotItem,
+} from '../render3d/atlasFx';
+import {
+  COMBO_CHAIN_END_GRACE_SEC,
+  COMBO_INPUT_BUFFER_SEC,
+  canCancelComboStep,
+  canQueueNextComboStep,
+  computeComboKnockbackVector,
+  evaluateComboPose,
+  getResolvedComboStep,
+  selectComboAutoFaceTarget,
+  selectComboHitTargets,
+} from './combos';
+import {
+  isComboHeroId,
+  type ComboHeroId,
+  type ComboStepIndex,
+  type ResolvedComboStep,
+} from './combos/types';
 import type {
   AfterImage,
   Chest,
@@ -184,6 +209,9 @@ export interface ActorSnapshot {
   attackTimer: number;
   attackDuration: number;
   flashTimer: number;
+  whiteFlash: boolean;
+  spriteTiltRad: number;
+  spriteLiftMeters: number;
   dashTimer: number;
   stunTimer: number;
   rootTimer: number;
@@ -235,6 +263,7 @@ export interface EnemySnapshot {
   animState: SnapshotAnimState;
   attackProgress: number;
   flashTimer: number;
+  whiteFlash: boolean;
   koTimer: number;
   squashX: number;
   squashY: number;
@@ -294,6 +323,8 @@ export interface AfterImageSnapshot {
   facingAngle: number;
   alpha: number;
   tint: string;
+  heroId?: HeroId;
+  zoroSkin?: ZoroSkinId;
 }
 
 export interface SpriteEffectSnapshot {
@@ -399,6 +430,7 @@ export interface GameWorldSnapshot {
   chests: readonly ChestSnapshot[];
   particles: readonly ParticleSnapshot[];
   floatingTexts: readonly FloatingTextSnapshot[];
+  atlasFx: readonly AtlasFxSnapshotItem[];
   skillAim: Readonly<SkillAimState>;
   castRings: readonly SkillCastRingSnapshot[];
 }
@@ -488,6 +520,7 @@ export class GameEngine {
   private slashes: SlashEffect[] = [];
   private afterImages: AfterImage[] = [];
   private spriteEffects: SpriteEffect[] = [];
+  private atlasFx: ActiveAtlasFx[] = [];
   private zones: ZoneEffect[] = [];
   private narutoClones: NarutoCloneState[] = [];
   private narutoFocusTargetByOwner: Record<'player' | 'bot', { id: number; timer: number }> = {
@@ -583,6 +616,9 @@ export class GameEngine {
     attackTimer: 0,
     attackDuration: 0.24,
     flashTimer: 0,
+    whiteFlash: false,
+    spriteTiltRad: 0,
+    spriteLiftMeters: 0,
     dashTimer: 0,
     stunTimer: 0,
     rootTimer: 0,
@@ -639,6 +675,9 @@ export class GameEngine {
     attackTimer: 0,
     attackDuration: 0.24,
     flashTimer: 0,
+    whiteFlash: false,
+    spriteTiltRad: 0,
+    spriteLiftMeters: 0,
     dashTimer: 0,
     stunTimer: 0,
     rootTimer: 0,
@@ -689,6 +728,8 @@ export class GameEngine {
   private readonly snapshotParticlesOut: ParticleSnapshot[] = [];
   private readonly snapshotFloatPool: FloatingTextSnapshot[] = [];
   private readonly snapshotFloatsOut: FloatingTextSnapshot[] = [];
+  private readonly snapshotAtlasFxPool: AtlasFxSnapshotItem[] = [];
+  private readonly snapshotAtlasFxOut: AtlasFxSnapshotItem[] = [];
   private readonly snapshotClonePool: NarutoCloneSnapshot[] = [];
   private readonly snapshotClonesOut: NarutoCloneSnapshot[] = [];
   private skillAimState: SkillAimState = createEmptySkillAimState();
@@ -724,6 +765,7 @@ export class GameEngine {
     chests: this.snapshotChestsOut,
     particles: this.snapshotParticlesOut,
     floatingTexts: this.snapshotFloatsOut,
+    atlasFx: this.snapshotAtlasFxOut,
     skillAim: this.snapshotSkillAimObj,
     castRings: this.snapshotCastRingsOut,
   };
@@ -924,6 +966,7 @@ export class GameEngine {
     this.slashes = [];
     this.afterImages = [];
     this.spriteEffects = [];
+    this.atlasFx = [];
     this.zones = [];
     this.narutoClones = [];
     this.narutoFocusTargetByOwner = {
@@ -996,6 +1039,7 @@ export class GameEngine {
     this.slashes = [];
     this.afterImages = [];
     this.spriteEffects = [];
+    this.atlasFx = [];
     this.zones = [];
     this.narutoClones = [];
     this.narutoFocusTargetByOwner = {
@@ -1157,8 +1201,18 @@ export class GameEngine {
       this.mobileBasicAttackHeld = false;
       return;
     }
+    const wasHeld = this.mobileBasicAttackHeld;
     this.mobileBasicAttackHeld = held;
     if (held) {
+      if (!wasHeld) {
+        this.player.attackBuffered = true;
+        this.player.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
+        const rt = this.player.comboRuntime;
+        if (rt && canQueueNextComboStep(rt.elapsed, rt.duration)) {
+          rt.queuedNext = true;
+          this.player.attackBuffered = false;
+        }
+      }
       this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(this.player);
       this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
     }
@@ -1193,6 +1247,7 @@ export class GameEngine {
     this.delayedEvents = this.delayedEvents.filter((ev) => ev.owner === 'bot');
     this.narutoClones = this.narutoClones.filter((c) => c.owner !== 'player');
     this.spriteEffects = this.spriteEffects.filter((fx) => fx.attachCloneId === undefined);
+    this.atlasFx = this.atlasFx.filter((fx) => fx.owner !== 'player');
     this.playerAttackPeak = 0;
     this.cancelSkillAim();
 
@@ -1285,7 +1340,8 @@ export class GameEngine {
       p.silenceTimer > 0 ||
       p.windupTimer > 0 ||
       p.forcedMotion ||
-      p.luffyChannelTimer > 0
+      p.luffyChannelTimer > 0 ||
+      (p.comboRuntime && !canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration))
     ) {
       return false;
     }
@@ -1527,7 +1583,11 @@ export class GameEngine {
     if (p.heroId === 'zoro' && slot === 'r' && p.parryTimer > 0) return true;
     if (p.heroId === 'kakashi' && slot === 'e' && p.kakashiVanishTimer > 0) return true;
     if (p.heroId === 'sasuke' && slot === 'r' && p.sasukeCounterStanceTimer > 0) return true;
-    if (p.attackTimer > 0.04) return true;
+    if (p.comboRuntime) {
+      if (!canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) return true;
+    } else if (p.attackTimer > 0.04) {
+      return true;
+    }
     return false;
   }
 
@@ -1636,6 +1696,12 @@ export class GameEngine {
     aimX: number,
     aimY: number
   ): boolean {
+    if (p.comboRuntime) {
+      if (!canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) {
+        return false;
+      }
+      this.cancelActorCombo(p, false);
+    }
     const configBefore = getEffectiveSkillTargetConfig(p, slot);
     const casted =
       slot === 'q'
@@ -2136,10 +2202,15 @@ export class GameEngine {
     }
 
     this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.4);
-    if (this.player.hitFlashTimer > 0) this.player.hitFlashTimer -= dt;
-    if (this.bot && this.bot.hitFlashTimer > 0) this.bot.hitFlashTimer -= dt;
+    if (this.player.hitFlashTimer > 0) this.player.hitFlashTimer = Math.max(0, this.player.hitFlashTimer - dt);
+    if (this.player.whiteFlashTimer > 0) this.player.whiteFlashTimer = Math.max(0, this.player.whiteFlashTimer - dt);
+    if (this.bot) {
+      if (this.bot.hitFlashTimer > 0) this.bot.hitFlashTimer = Math.max(0, this.bot.hitFlashTimer - dt);
+      if (this.bot.whiteFlashTimer > 0) this.bot.whiteFlashTimer = Math.max(0, this.bot.whiteFlashTimer - dt);
+    }
     for (const en of this.enemies) {
-      if (en.hitFlashTimer > 0) en.hitFlashTimer -= dt;
+      if (en.hitFlashTimer > 0) en.hitFlashTimer = Math.max(0, en.hitFlashTimer - dt);
+      if (en.whiteFlashTimer > 0) en.whiteFlashTimer = Math.max(0, en.whiteFlashTimer - dt);
     }
 
     if (this.phase === 'title') {
@@ -2175,6 +2246,18 @@ export class GameEngine {
     }
 
     if (this.hitstopTimer > 0) {
+      if (
+        !this.inputPaused &&
+        (this.justPressed.has('Space') || this.justPressed.has(this.keyBindings.basicAttack))
+      ) {
+        this.player.attackBuffered = true;
+        this.player.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
+        const rt = this.player.comboRuntime;
+        if (rt && canQueueNextComboStep(rt.elapsed, rt.duration)) {
+          rt.queuedNext = true;
+          this.player.attackBuffered = false;
+        }
+      }
       this.hitstopTimer -= dt;
       this.updateVFX(dt);
       this.justPressed.clear();
@@ -5449,7 +5532,11 @@ export class GameEngine {
 
     if (basicPressed) {
       p.attackBuffered = true;
-      p.attackBufferTimer = 0.14;
+      p.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
+      if (p.comboRuntime && canQueueNextComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) {
+        p.comboRuntime.queuedNext = true;
+        p.attackBuffered = false;
+      }
       this.playerBasicAttackDisplayRange = effectiveRange;
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
     } else {
@@ -5524,8 +5611,19 @@ export class GameEngine {
   }
 
   private tryActorCastFlash(p: Player, aimX: number, aimY: number): boolean {
-    if (p.hp <= 0 || p.stunTimer > 0 || p.rootTimer > 0 || p.windupTimer > 0 || p.forcedMotion || p.flashCd > 0) {
+    if (
+      p.hp <= 0 ||
+      p.stunTimer > 0 ||
+      p.rootTimer > 0 ||
+      p.windupTimer > 0 ||
+      p.forcedMotion ||
+      p.flashCd > 0 ||
+      (p.comboRuntime && !canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration))
+    ) {
       return false;
+    }
+    if (p.comboRuntime) {
+      this.cancelActorCombo(p, false);
     }
     this.breakKakashiStealth(p);
     p.flashCd = p.flashMaxCd;
@@ -5590,13 +5688,20 @@ export class GameEngine {
     if (p.attackTimer > 0) p.attackTimer -= dt;
     if (p.attackCooldown > 0) p.attackCooldown -= dt;
     if (p.skillCooldown > 0) p.skillCooldown -= dt;
-    if (p.comboResetTimer > 0) {
-      p.comboResetTimer -= dt;
+    if (p.comboChainWindowTimer > 0) {
+      p.comboChainWindowTimer = Math.max(0, p.comboChainWindowTimer - dt);
+      if (p.comboChainWindowTimer <= 0 && !p.comboRuntime) {
+        p.comboStep = 0;
+      }
+    }
+    if (p.comboResetTimer > 0 && !p.comboRuntime) {
+      p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
       if (p.comboResetTimer <= 0) p.comboStep = 0;
     }
 
     const inKamuiStasis = p.hp > 0 && this.isUnitInKamuiStasis(p.x, p.y);
     if (inKamuiStasis) {
+      if (p.comboRuntime) this.cancelActorCombo(p, false);
       if (p.heroId === 'kakashi' && input.wantsE) {
         this.executeActorSkillWithRing(p, 'e', input.aimX, input.aimY);
       }
@@ -5612,6 +5717,7 @@ export class GameEngine {
     }
 
     if (p.kakashiVanishTimer > 0 && p.hp > 0) {
+      if (p.comboRuntime) this.cancelActorCombo(p, false);
       p.vx = 0;
       p.vy = 0;
       p.isMoving = false;
@@ -5623,10 +5729,12 @@ export class GameEngine {
 
     this.resolveActorWindup(p, dt);
     if (this.stepActorForcedMotion(p, dt)) {
+      if (p.comboRuntime) this.cancelActorCombo(p, false);
       return;
     }
 
     if (p.stunTimer > 0 || p.hp <= 0) {
+      if (p.comboRuntime) this.cancelActorCombo(p, false);
       p.vx *= Math.pow(0.03, dt);
       p.vy *= Math.pow(0.03, dt);
       p.x += p.vx * dt;
@@ -5652,6 +5760,25 @@ export class GameEngine {
     if (inputLen > 1) {
       ix /= inputLen;
       iy /= inputLen;
+    }
+
+    if (p.comboRuntime) {
+      const stillInCombo = this.advanceActorComboRuntime(p, dt, ix, iy, input);
+      if (stillInCombo) {
+        if (input.wantsQ) {
+          this.executeActorSkillWithRing(p, 'q', input.aimX, input.aimY);
+        }
+        if (input.wantsE) {
+          this.executeActorSkillWithRing(p, 'e', input.aimX, input.aimY);
+        }
+        if (input.wantsR) {
+          this.executeActorSkillWithRing(p, 'r', input.aimX, input.aimY);
+        }
+        return;
+      }
+    } else {
+      p.spriteTiltRad = lerp(p.spriteTiltRad, 0, clamp(dt * 16, 0, 1));
+      p.spriteLiftMeters = lerp(p.spriteLiftMeters, 0, clamp(dt * 16, 0, 1));
     }
 
     const slowScale = p.slowTimer > 0 ? clamp(1 - p.slowPct, 0.25, 1) : 1;
@@ -5703,7 +5830,7 @@ export class GameEngine {
     const hasPendingBasic = this.pendingBasicAttacks.some((b) => b.owner === ownerKey);
     if (p.luffyChannelTimer <= 0) {
       const attackRequested = p.attackBuffered || input.wantsBasic;
-      if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0 && !hasPendingBasic) {
+      if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0 && !hasPendingBasic && !p.comboRuntime) {
         p.attackBuffered = false;
         this.startBasicAttack(p);
       }
@@ -5765,6 +5892,10 @@ export class GameEngine {
   private startBasicAttack(p: Player): void {
     const narutoQ = isNarutoQShotsActive(p);
     const kakashiEmpower = !narutoQ && isKakashiEmpoweredActive(p);
+    if (!narutoQ && !kakashiEmpower && isComboHeroId(p.heroId)) {
+      this.startComboBasicAttack(p, p.heroId);
+      return;
+    }
     const mode: 'normal' | 'narutoQ' | 'kakashiEmpower' = narutoQ
       ? 'narutoQ'
       : kakashiEmpower
@@ -6802,6 +6933,411 @@ export class GameEngine {
     }
   }
 
+  private cancelActorCombo(p: Player, preserveChainWindow: boolean): void {
+    const rt = p.comboRuntime;
+    p.comboRuntime = null;
+    p.spriteTiltRad = 0;
+    p.spriteLiftMeters = 0;
+    p.attackTimer = 0;
+    p.spriteAttackTimer = 0;
+    p.attackCooldown = 0;
+    if (preserveChainWindow && rt) {
+      p.comboStep = rt.step;
+      p.comboChainWindowTimer = rt.step === 4 ? 0 : COMBO_CHAIN_END_GRACE_SEC;
+      p.comboResetTimer = p.comboChainWindowTimer;
+    } else {
+      p.comboChainWindowTimer = 0;
+      p.comboResetTimer = 0;
+      p.comboStep = 0;
+    }
+  }
+
+  private startComboBasicAttack(p: Player, heroId: ComboHeroId): void {
+    const nextStep: ComboStepIndex =
+      p.comboChainWindowTimer > 0 && p.comboStep >= 1 && p.comboStep < 4
+        ? ((p.comboStep + 1) as ComboStepIndex)
+        : 1;
+    const step = getResolvedComboStep(heroId, nextStep);
+    const candidates = this.collectBasicAttackCandidates(p);
+    const autoFace = selectComboAutoFaceTarget(p.x, p.y, p.facingAngle, heroId, step, candidates);
+    const aimAngle = autoFace.aimAngle;
+    const owner = this.getActorOwnerKey(p);
+
+    let isZoroScatter = false;
+    if (heroId === 'zoro' && isZoroScatterActive(p)) {
+      isZoroScatter = true;
+      p.scatterShots = Math.max(0, p.scatterShots - 1);
+      if (p.scatterShots === 0) {
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'zoroScatter' && fx.attachOwner === owner)
+        );
+        if (!p.isBot) {
+          this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(p);
+        }
+      }
+      this.emitHud(true);
+    }
+
+    p.facingAngle = aimAngle;
+    p.comboStep = nextStep;
+    p.comboChainWindowTimer = 0;
+    p.comboResetTimer = step.duration + COMBO_CHAIN_END_GRACE_SEC;
+    p.attackCooldown = step.duration;
+    p.attackTimer = step.duration;
+    p.spriteAttackTimer = step.duration;
+    p.comboRuntime = {
+      heroId,
+      step: nextStep,
+      duration: step.duration,
+      elapsed: 0,
+      aimAngle,
+      targetId: autoFace.targetId,
+      hitIndexNext: 0,
+      triggeredLayerIndices: new Set<number>(),
+      queuedNext: false,
+      afterImagesSpawned: 0,
+      floatingTextSpawned: false,
+      isZoroScatter,
+      activeLayerIds: [],
+    };
+
+    this.breakKakashiStealth(p);
+    if (p.heroId === 'sasuke') {
+      this.handleSasukeOffensiveAction(p);
+    }
+    this.playActorVoice(p, 'attack', { priority: 1, cooldownMs: 2600 });
+    const cat = getTankCatalog(p.heroId);
+    if (cat?.sounds.basic) {
+      this.playSpatialClip(cat.sounds.basic, p.isBot ? 0.28 : 0.45, p);
+    } else if (p.heroId === 'sasuke') {
+      this.sfx.playSasukeChidori((p.isBot ? 0.3 : 0.48) * this.getActorSkillAudioScale(p));
+    }
+
+    this.processComboFrameEvents(p, p.comboRuntime, step, 0);
+  }
+
+  private advanceActorComboRuntime(
+    p: Player,
+    dt: number,
+    ix: number,
+    iy: number,
+    input: {
+      wantsBasic: boolean;
+      wantsQ: boolean;
+      wantsE: boolean;
+      wantsR: boolean;
+    }
+  ): boolean {
+    const rt = p.comboRuntime;
+    if (!rt) return false;
+    const step = getResolvedComboStep(rt.heroId, rt.step);
+
+    rt.elapsed += dt;
+
+    if (canQueueNextComboStep(rt.elapsed, rt.duration)) {
+      if (p.attackBuffered || (p.isBot && input.wantsBasic)) {
+        rt.queuedNext = true;
+        p.attackBuffered = false;
+      }
+    }
+
+    if (
+      (ix !== 0 || iy !== 0) &&
+      canCancelComboStep(rt.elapsed, rt.duration) &&
+      !rt.queuedNext &&
+      !p.attackBuffered
+    ) {
+      this.cancelActorCombo(p, true);
+      return false;
+    }
+
+    this.processComboFrameEvents(p, rt, step, dt);
+
+    if (rt.elapsed >= rt.duration) {
+      const shouldChain = rt.queuedNext || p.attackBuffered;
+      p.comboRuntime = null;
+      p.spriteTiltRad = 0;
+      p.spriteLiftMeters = 0;
+      p.attackTimer = 0;
+      p.spriteAttackTimer = 0;
+      p.attackCooldown = 0;
+      p.comboStep = rt.step;
+      p.comboChainWindowTimer = rt.step === 4 ? 0 : COMBO_CHAIN_END_GRACE_SEC;
+      p.comboResetTimer = p.comboChainWindowTimer;
+      if (shouldChain && !this.inputPaused && isComboHeroId(p.heroId)) {
+        p.attackBuffered = false;
+        this.startComboBasicAttack(p, p.heroId);
+        return true;
+      }
+      return false;
+    }
+
+    return true;
+  }
+
+  private processComboFrameEvents(
+    p: Player,
+    rt: NonNullable<Player['comboRuntime']>,
+    step: ResolvedComboStep,
+    dt: number
+  ): void {
+    const owner = this.getActorOwnerKey(p);
+    const scaleMult = rt.isZoroScatter ? 1.24 : 1;
+
+    p.facingAngle = rt.aimAngle;
+    p.attackTimer = Math.max(0, rt.duration - rt.elapsed);
+    p.spriteAttackTimer = Math.max(0, rt.duration - rt.elapsed);
+
+    if (step.floatingText && !rt.floatingTextSpawned && rt.elapsed >= (step.floatingText.atTime ?? 0)) {
+      rt.floatingTextSpawned = true;
+      this.spawnFloatingText(
+        p.x,
+        p.y - 42,
+        step.floatingText.text,
+        step.floatingText.color,
+        step.isFinisher ? 1.24 : 1.05
+      );
+    }
+
+    for (let i = 0; i < step.layers.length; i++) {
+      const layer = step.layers[i];
+      if (layer.phase === 'impact') continue;
+      if (rt.triggeredLayerIndices.has(i)) continue;
+      if (rt.elapsed >= (layer.delay ?? 0)) {
+        rt.triggeredLayerIndices.add(i);
+        this.spawnAtlasFxLayer(owner, layer, p.x, p.y, rt.aimAngle, scaleMult, rt.activeLayerIds);
+      }
+    }
+
+    while (rt.hitIndexNext < step.hitTimes.length && rt.elapsed >= step.hitTimes[rt.hitIndexNext]) {
+      this.executeComboStepHit(p, rt, step);
+      rt.hitIndexNext += 1;
+    }
+
+    const pose = evaluateComboPose(step, rt.elapsed);
+    p.spriteTiltRad = pose.tiltRad;
+    p.spriteLiftMeters = pose.liftMeters;
+    p.squashX = pose.squashX;
+    p.squashY = pose.squashY;
+
+    if (dt > 0 && pose.lungeSpeedWorld > 0 && p.rootTimer <= 0) {
+      const dirX = Math.cos(rt.aimAngle);
+      const dirY = Math.sin(rt.aimAngle);
+      const stepDist = pose.lungeSpeedWorld * dt;
+      const dest = this.computeWorldSafeMoveDest(p.x, p.y, dirX, dirY, stepDist, p.radius);
+      const moved = Math.hypot(dest.x - p.x, dest.y - p.y);
+      p.x = dest.x;
+      p.y = dest.y;
+      p.vx = dirX * pose.lungeSpeedWorld;
+      p.vy = dirY * pose.lungeSpeedWorld;
+      p.walkDist += moved;
+      p.isMoving = true;
+
+      if (step.afterImageCount && step.afterImageCount > 0) {
+        const [l0, l1] = step.lungeWindow ?? [0.05, 0.48];
+        const pNorm = clamp(rt.elapsed / Math.max(0.05, step.duration), 0, 1);
+        const lProg = clamp((pNorm - l0) / Math.max(0.01, l1 - l0), 0, 1);
+        const targetCount = Math.floor(lProg * step.afterImageCount) + 1;
+        while (rt.afterImagesSpawned < targetCount && rt.afterImagesSpawned < step.afterImageCount) {
+          rt.afterImagesSpawned += 1;
+          this.afterImages.push({
+            x: p.x,
+            y: p.y,
+            facingAngle: rt.aimAngle,
+            alpha: 0.62,
+            tint: step.afterImageColor ?? '#38bdf8',
+            heroId: p.heroId,
+            zoroSkin: p.zoroSkin,
+          });
+        }
+      }
+    } else if (dt > 0) {
+      p.vx *= Math.pow(0.02, dt);
+      p.vy *= Math.pow(0.02, dt);
+      p.isMoving = false;
+    }
+
+    this.resolveEntityWorld(p, p.radius);
+  }
+
+  private spawnAtlasFxLayer(
+    owner: 'player' | 'bot',
+    layer: AtlasFxLayerSpec,
+    x: number,
+    y: number,
+    angle: number,
+    scaleMult = 1,
+    trackIds?: number[]
+  ): void {
+    if (this.atlasFx.length >= ATLAS_FX_MAX_QUADS) {
+      this.atlasFx.shift();
+    }
+    const id = this.nextId++;
+    const duration = computeAtlasLayerDuration(layer);
+    const scaledLayer: AtlasFxLayerSpec =
+      Math.abs(scaleMult - 1) > 0.001
+        ? {
+            ...layer,
+            scale: Array.isArray(layer.scale)
+              ? [layer.scale[0] * scaleMult, layer.scale[1] * scaleMult]
+              : layer.scale * scaleMult,
+          }
+        : layer;
+    this.atlasFx.push({
+      id,
+      owner,
+      layer: scaledLayer,
+      x,
+      y,
+      angle,
+      elapsed: 0,
+      duration,
+      attachToActor: layer.orient === 'attached',
+    });
+    if (trackIds) trackIds.push(id);
+  }
+
+  private executeComboStepHit(
+    p: Player,
+    rt: NonNullable<Player['comboRuntime']>,
+    step: ResolvedComboStep
+  ): void {
+    const owner = this.getActorOwnerKey(p);
+    const candidates = this.collectBasicAttackCandidates(p);
+    const hitOverrides = rt.isZoroScatter
+      ? {
+          rangeWorld: Math.max(step.rangeWorld, 124),
+          coneDeg: Math.max(step.coneDeg, 155),
+          maxTargets: Math.max(step.maxTargets, 5),
+        }
+      : undefined;
+
+    const hits = selectComboHitTargets(p.x, p.y, rt.aimAngle, rt.heroId, step, candidates, hitOverrides);
+    const swordMult = 1 + Math.max(0, p.swordLevel - 1) * 0.25;
+    const nineTailsActive = p.heroId === 'naruto' && p.narutoNineTailsTimer > 0;
+    const sasukeSusanooActive = p.heroId === 'sasuke' && p.sasukeSusanooTimer > 0;
+    const stepDamage = Math.max(
+      1,
+      Math.round(step.damage * swordMult * (nineTailsActive ? 1.5 : 1))
+    );
+    const isFinisher = Boolean(step.isFinisher);
+    const impactLayers = step.layers.filter((l) => l.phase === 'impact');
+    const impactScaleMult = rt.isZoroScatter ? 1.24 : 1;
+
+    for (const hit of hits) {
+      const hitAng = Math.atan2(hit.y - p.y, hit.x - p.x);
+      const kbVec = computeComboKnockbackVector(
+        p.x,
+        p.y,
+        hit.x,
+        hit.y,
+        rt.aimAngle,
+        step.knockbackMode ?? 'away'
+      );
+
+      for (let i = 0; i < impactLayers.length; i++) {
+        this.spawnAtlasFxLayer(owner, impactLayers[i], hit.x, hit.y, hitAng, impactScaleMult);
+      }
+
+      if (hit.isHero) {
+        const opp = this.getOpponentFighter(p);
+        if (opp && opp.id === hit.id) {
+          let bonusTrue = 0;
+          if (p.heroId === 'naruto') {
+            applyNarutoBasicHitPassive(p, opp);
+            const cloneRes = applyNarutoCloneStack(opp);
+            if (cloneRes.triggered) {
+              bonusTrue = cloneRes.trueDamage;
+              this.spawnSpriteEffect('yingfenshenjiansu', opp.x, opp.y, 0, 1.05, false, false, '10000044');
+              this.spawnFloatingText(opp.x, opp.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+            }
+          } else if (p.heroId === 'zoro' && opp.oniMarkTimer > 0) {
+            triggerZoroOniMarkHit(p);
+            opp.oniMarkTimer = 3.0;
+          }
+          this.damageFighter(opp, p, stepDamage + bonusTrue, p.x, p.y, {
+            knockback: step.knockbackWorldPerSec,
+            knockbackVec: kbVec,
+            isCrit: isFinisher,
+            stunDuration: step.stunDuration,
+            lifesteal: nineTailsActive ? 0.5 : undefined,
+            appliesAmaterasu: sasukeSusanooActive,
+            amaterasuForm: sasukeSusanooActive,
+            suppressHitVfx: true,
+            whiteFlashDuration: 0.1,
+            hitstopSec: step.hitstopSec,
+          });
+        }
+      } else {
+        const en = this.enemies.find((e) => e.id === hit.id && e.aiState !== 'ko');
+        if (en) {
+          let bonusTrue = 0;
+          if (p.heroId === 'naruto') {
+            applyNarutoBasicHitPassive(p);
+            const cloneRes = applyNarutoCloneStack(en);
+            if (cloneRes.triggered) {
+              bonusTrue = cloneRes.trueDamage;
+              this.spawnSpriteEffect('yingfenshenjiansu', en.x, en.y, 0, 1.05, false, false, '10000044');
+              this.spawnFloatingText(en.x, en.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+            }
+          } else if (p.heroId === 'zoro' && en.oniMarkTimer > 0) {
+            triggerZoroOniMarkHit(p);
+            en.oniMarkTimer = 3.0;
+          }
+          this.damageEnemy(en, stepDamage + bonusTrue, hitAng, step.knockbackWorldPerSec, isFinisher, false, {
+            knockbackVec: kbVec,
+            stunDuration: step.stunDuration,
+            lifesteal: nineTailsActive ? 0.5 : undefined,
+            appliesAmaterasu: sasukeSusanooActive,
+            amaterasuForm: sasukeSusanooActive,
+            suppressHitVfx: true,
+            whiteFlashDuration: 0.1,
+          });
+        }
+      }
+    }
+
+    if (hits.length > 0) {
+      this.hitstopTimer = Math.max(this.hitstopTimer, step.hitstopSec);
+      this.shakeTrauma = Math.min(1, this.shakeTrauma + step.shake);
+      this.sfx.playHit(isFinisher, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
+      if (p.heroId === 'naruto') {
+        this.narutoFocusTargetByOwner[owner] = { id: hits[0].id, timer: 2.0 };
+      }
+    } else if (step.isFinisher && step.shake > 0) {
+      this.shakeTrauma = Math.min(1, this.shakeTrauma + step.shake * 0.45);
+    }
+
+    if (this.mode === 'pvp') {
+      const oppOwner: 'player' | 'bot' = owner === 'player' ? 'bot' : 'player';
+      const oppClones = this.narutoClones.filter((c) => c.owner === oppOwner && c.hp > 0 && c.life > 0);
+      if (oppClones.length > 0) {
+        const cloneHits = selectComboHitTargets(
+          p.x,
+          p.y,
+          rt.aimAngle,
+          rt.heroId,
+          step,
+          oppClones.map((c) => ({
+            id: c.id,
+            x: c.x,
+            y: c.y,
+            radius: c.radius,
+            hp: c.hp,
+            isHero: false,
+            alive: c.hp > 0,
+          })),
+          hitOverrides
+        );
+        for (const cHit of cloneHits) {
+          const cObj = oppClones.find((c) => c.id === cHit.id);
+          if (!cObj) continue;
+          this.damageNarutoClone(cObj, stepDamage, p.x, p.y);
+        }
+      }
+    }
+  }
+
   private damageEnemy(
     en: Enemy,
     damage: number,
@@ -6819,6 +7355,9 @@ export class GameEngine {
       suppressHitVfx?: boolean;
       isTrueDamage?: boolean;
       isPassiveTrueDmg?: boolean;
+      whiteFlashDuration?: number;
+      stunDuration?: number;
+      knockbackVec?: { x: number; y: number };
     }
   ): void {
     const prevHp = en.hp;
@@ -6834,11 +7373,19 @@ export class GameEngine {
 
     en.hp -= totalDmg;
     en.hitFlashTimer = 0.07;
+    if (opts?.whiteFlashDuration && opts.whiteFlashDuration > 0) {
+      en.whiteFlashTimer = Math.max(en.whiteFlashTimer, opts.whiteFlashDuration);
+    }
     if (!inKamuiStasis) {
-      en.vx += Math.cos(hitAngle) * knockback;
-      en.vy += Math.sin(hitAngle) * knockback;
+      const kbX = opts?.knockbackVec ? opts.knockbackVec.x : Math.cos(hitAngle);
+      const kbY = opts?.knockbackVec ? opts.knockbackVec.y : Math.sin(hitAngle);
+      en.vx += kbX * knockback;
+      en.vy += kbY * knockback;
       en.squashX = 1.25;
       en.squashY = 0.78;
+      if (opts?.stunDuration && opts.stunDuration > 0 && en.hp > 0) {
+        en.stunTimer = Math.max(en.stunTimer, opts.stunDuration);
+      }
     }
     if (en.aiState === 'patrol') {
       en.aiState = 'chase';
@@ -6964,6 +7511,7 @@ export class GameEngine {
     fromY: number,
     opts?: {
       knockback?: number;
+      knockbackVec?: { x: number; y: number };
       isCrit?: boolean;
       isSkill?: boolean;
       isPeriodic?: boolean;
@@ -6981,6 +7529,8 @@ export class GameEngine {
       suppressHitVfx?: boolean;
       isTrueDamage?: boolean;
       isPassiveTrueDmg?: boolean;
+      whiteFlashDuration?: number;
+      hitstopSec?: number;
     }
   ): boolean {
     if (victim.iframeTimer > 0 || victim.hp <= 0 || this.defeatDelayTimer > 0) return false;
@@ -7110,13 +7660,18 @@ export class GameEngine {
       victim.iframeTimer = 0.65;
     }
     victim.hitFlashTimer = 0.1;
+    if (opts?.whiteFlashDuration && opts.whiteFlashDuration > 0) {
+      victim.whiteFlashTimer = Math.max(victim.whiteFlashTimer, opts.whiteFlashDuration);
+    }
     victim.squashX = 1.22;
     victim.squashY = 0.8;
 
     const ang = Math.atan2(victim.y - fromY, victim.x - fromX);
     const kb = opts?.knockback ?? 240;
-    victim.vx += Math.cos(ang) * kb;
-    victim.vy += Math.sin(ang) * kb;
+    const kbX = opts?.knockbackVec ? opts.knockbackVec.x : Math.cos(ang);
+    const kbY = opts?.knockbackVec ? opts.knockbackVec.y : Math.sin(ang);
+    victim.vx += kbX * kb;
+    victim.vy += kbY * kb;
 
     if (brokeChopperShield) {
       this.spawnFloatingText(victim.x, victim.y - 34, 'VỠ KHIÊN!', '#fbbf24', 1);
@@ -7256,14 +7811,20 @@ export class GameEngine {
 
     if (isBotVictim) {
       this.shakeTrauma = Math.min(1, this.shakeTrauma + (opts?.isCrit ? 0.36 : 0.22));
-      this.hitstopTimer = Math.max(this.hitstopTimer, opts?.isCrit ? 0.04 : 0.025);
+      this.hitstopTimer = Math.max(
+        this.hitstopTimer,
+        opts?.hitstopSec !== undefined ? opts.hitstopSec : opts?.isCrit ? 0.04 : 0.025
+      );
       this.sfx.playHit(
         Boolean(opts?.isCrit),
         this.getSpatialAudioScale(victim.x, victim.y, SKILL_AUDIO_AUDIBLE_DISTANCE)
       );
     } else {
       this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.45);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
+      this.hitstopTimer = Math.max(
+        this.hitstopTimer,
+        opts?.hitstopSec !== undefined ? opts.hitstopSec : 0.04
+      );
       this.sfx.playPlayerHurt();
     }
 
@@ -9313,6 +9874,22 @@ export class GameEngine {
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
     }
+
+    const keepAtlas: ActiveAtlasFx[] = [];
+    for (let i = 0; i < this.atlasFx.length; i++) {
+      const fx = this.atlasFx[i];
+      fx.elapsed += dt;
+      if (fx.elapsed >= fx.duration) continue;
+      if (fx.attachToActor) {
+        const ownerActor = fx.owner === 'bot' ? this.bot : this.player;
+        if (!ownerActor || ownerActor.hp <= 0 || !ownerActor.comboRuntime) continue;
+        fx.x = ownerActor.x;
+        fx.y = ownerActor.y;
+        fx.angle = ownerActor.comboRuntime.aimAngle;
+      }
+      keepAtlas.push(fx);
+    }
+    this.atlasFx = keepAtlas;
   }
 
   private updateCamera(dt: number): void {
@@ -9704,10 +10281,13 @@ export class GameEngine {
   }
 
   private fillActorSnapshot(src: Player, dst: ActorSnapshot, isBot: boolean): void {
+    const rt = src.comboRuntime;
     const useTankTimer = isTankSpriteHero(src.heroId);
-    const attackRem = useTankTimer
-      ? Math.max(src.spriteAttackTimer ?? 0, src.attackTimer)
-      : src.attackTimer;
+    const attackRem = rt
+      ? Math.max(0, rt.duration - rt.elapsed)
+      : useTankTimer
+        ? Math.max(src.spriteAttackTimer ?? 0, src.attackTimer)
+        : src.attackTimer;
 
     let peak = isBot ? this.botAttackPeak : this.playerAttackPeak;
     if (attackRem <= 0) {
@@ -9721,9 +10301,16 @@ export class GameEngine {
       this.playerAttackPeak = peak;
     }
 
-    const attackDuration = peak > 0 ? peak : useTankTimer ? getTankSpriteAttackDuration(src.heroId) || 0.24 : 0.24;
-    const attackProgress =
-      attackRem > 0 && attackDuration > 0
+    const attackDuration = rt
+      ? Math.max(0.05, rt.duration)
+      : peak > 0
+        ? peak
+        : useTankTimer
+          ? getTankSpriteAttackDuration(src.heroId) || 0.24
+          : 0.24;
+    const attackProgress = rt
+      ? clamp(rt.elapsed / attackDuration, 0, 1)
+      : attackRem > 0 && attackDuration > 0
         ? clamp(1 - attackRem / attackDuration, 0, 1)
         : 0;
 
@@ -9761,6 +10348,9 @@ export class GameEngine {
     dst.attackTimer = attackRem;
     dst.attackDuration = attackDuration;
     dst.flashTimer = src.hitFlashTimer;
+    dst.whiteFlash = src.whiteFlashTimer > 0;
+    dst.spriteTiltRad = src.spriteTiltRad;
+    dst.spriteLiftMeters = src.spriteLiftMeters;
     dst.dashTimer = src.dashTimer;
     dst.stunTimer = src.stunTimer;
     dst.rootTimer = src.rootTimer;
@@ -9945,6 +10535,7 @@ export class GameEngine {
           animState: 'idle',
           attackProgress: 0,
           flashTimer: 0,
+          whiteFlash: false,
           koTimer: 0,
           squashX: 1,
           squashY: 1,
@@ -9983,6 +10574,7 @@ export class GameEngine {
       dst.animState = eAnim;
       dst.attackProgress = eProg;
       dst.flashTimer = en.hitFlashTimer;
+      dst.whiteFlash = en.whiteFlashTimer > 0;
       dst.koTimer = en.koTimer;
       dst.squashX = en.squashX;
       dst.squashY = en.squashY;
@@ -10099,7 +10691,7 @@ export class GameEngine {
       const af = this.afterImages[i];
       let dst = this.snapshotAfterPool[i];
       if (!dst) {
-        dst = { x: 0, y: 0, facingAngle: 0, alpha: 0, tint: '#3bf0e4' };
+        dst = { x: 0, y: 0, facingAngle: 0, alpha: 0, tint: '#3bf0e4', heroId: undefined, zoroSkin: undefined };
         this.snapshotAfterPool[i] = dst;
       }
       dst.x = af.x;
@@ -10107,6 +10699,8 @@ export class GameEngine {
       dst.facingAngle = af.facingAngle;
       dst.alpha = af.alpha;
       dst.tint = af.tint;
+      dst.heroId = af.heroId;
+      dst.zoroSkin = af.zoroSkin;
       this.snapshotAftersOut.push(dst);
     }
 
@@ -10248,6 +10842,92 @@ export class GameEngine {
       dst.life = ft.life;
       dst.maxLife = ft.maxLife;
       this.snapshotFloatsOut.push(dst);
+    }
+
+    // AtlasFX 3D quad pool (zero-GC)
+    this.snapshotAtlasFxOut.length = 0;
+    const atlasCount = Math.min(this.atlasFx.length, ATLAS_FX_MAX_QUADS);
+    for (let i = 0; i < atlasCount; i++) {
+      const fx = this.atlasFx[i];
+      let dst = this.snapshotAtlasFxPool[i];
+      if (!dst) {
+        dst = {
+          id: 0,
+          owner: 'player',
+          atlas: '',
+          frames: undefined,
+          fps: 24,
+          scaleW: 1,
+          scaleH: 1,
+          offsetForward: 0,
+          offsetRight: 0,
+          offsetUp: 0,
+          orient: 'billboard',
+          attachedMode: 'billboard',
+          tint: '#ffffff',
+          blend: 'additive',
+          loop: false,
+          elapsed: 0,
+          duration: 0.3,
+          opacityStart: 1,
+          opacityPeak: 1,
+          opacityEnd: 0,
+          fadeInRatio: 0,
+          fadeOutRatio: 0.25,
+          scaleStart: 1,
+          scaleEnd: 1,
+          flipX: false,
+          flipY: false,
+          tiltRad: 0,
+          angleOffsetRad: 0,
+          spinSpeed: 0,
+          renderOrder: 9,
+          x: 0,
+          y: 0,
+          angle: 0,
+          attachToActor: false,
+        };
+        this.snapshotAtlasFxPool[i] = dst;
+      }
+      const l = fx.layer;
+      const scaleW = Array.isArray(l.scale) ? l.scale[0] : l.scale;
+      const scaleH = Array.isArray(l.scale) ? l.scale[1] : l.scale;
+      const op = normalizeOpacityCurve(l.opacity);
+      dst.id = fx.id;
+      dst.owner = fx.owner;
+      dst.atlas = l.atlas;
+      dst.frames = l.frames;
+      dst.fps = l.fps;
+      dst.scaleW = scaleW;
+      dst.scaleH = scaleH;
+      dst.offsetForward = l.offset?.forward ?? 0;
+      dst.offsetRight = l.offset?.right ?? 0;
+      dst.offsetUp = l.offset?.up ?? 0;
+      dst.orient = l.orient;
+      dst.attachedMode = l.attachedMode ?? 'billboard';
+      dst.tint = l.tint ?? '#ffffff';
+      dst.blend = l.blend;
+      dst.loop = Boolean(l.loop);
+      dst.elapsed = fx.elapsed;
+      dst.duration = fx.duration;
+      dst.opacityStart = op.start;
+      dst.opacityPeak = op.peak;
+      dst.opacityEnd = op.end;
+      dst.fadeInRatio = op.fadeInRatio;
+      dst.fadeOutRatio = op.fadeOutRatio;
+      dst.scaleStart = l.scaleOverTime?.start ?? 1;
+      dst.scaleEnd = l.scaleOverTime?.end ?? 1;
+      dst.flipX = Boolean(l.flipX);
+      dst.flipY = Boolean(l.flipY);
+      dst.tiltRad = l.tiltRad ?? 0;
+      dst.angleOffsetRad = l.angleOffsetRad ?? 0;
+      dst.spinSpeed = l.spinSpeed ?? 0;
+      dst.renderOrder = l.renderOrder === 'behindActor' ? 3 : 9;
+      dst.x = fx.x;
+      dst.y = fx.y;
+      dst.angle = fx.angle;
+      dst.attachToActor = fx.attachToActor;
+      this.snapshotAtlasFxOut.push(dst);
     }
 
     return snap;

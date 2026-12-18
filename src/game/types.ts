@@ -1,5 +1,6 @@
 import type { HeroId, TankId } from '../catalog/tanks/catalog';
 import type { ZoroSkinId } from '../catalog/zoroCatalog';
+import type { ActorComboRuntime } from './combos/types';
 
 export type { HeroId, TankId, ZoroSkinId };
 export type GamePhase = 'title' | 'playing' | 'paused' | 'victory' | 'gameover';
@@ -72,6 +73,8 @@ export interface AfterImage {
   facingAngle: number;
   alpha: number;
   tint: string;
+  heroId?: HeroId;
+  zoroSkin?: ZoroSkinId;
 }
 
 export interface SlashEffect {
@@ -292,11 +295,16 @@ export interface Player {
   dashSealedTimer: number;
   iframeTimer: number;
   hitFlashTimer: number;
+  whiteFlashTimer: number;
+  spriteTiltRad: number;
+  spriteLiftMeters: number;
   attackTimer: number;
   spriteAttackTimer?: number;
   attackCooldown: number;
   comboStep: number;
   comboResetTimer: number;
+  comboChainWindowTimer: number;
+  comboRuntime: ActorComboRuntime | null;
   skillCooldown: number;
   attackBuffered: boolean;
   attackBufferTimer: number;
@@ -448,6 +456,7 @@ export interface Enemy {
   stateTimer: number;
   aimAngle: number;
   hitFlashTimer: number;
+  whiteFlashTimer: number;
   koTimer: number;
   squashX: number;
   squashY: number;

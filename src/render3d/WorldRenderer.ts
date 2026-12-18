@@ -45,6 +45,7 @@ import {
   isSakugaImpactAnim,
   isSakugaSlashAnim,
 } from './sakugaVfx';
+import { AtlasFxRenderer } from './atlasFx';
 import {
   angleToDir8,
   DIRS_8,
@@ -512,6 +513,7 @@ export class WorldRenderer {
   private aimCursorMat: THREE.MeshBasicMaterial;
   private skillRangeRings: SkillRangeRing3D;
   private skillIndicator: SkillIndicator3D;
+  private atlasFxRenderer: AtlasFxRenderer;
   private playerBasicAttackRing: THREE.LineLoop;
   private playerBasicAttackRingMat: THREE.LineBasicMaterial;
   private attackZoneDebugEnabled = false;
@@ -731,6 +733,8 @@ export class WorldRenderer {
 
     this.skillIndicator = new SkillIndicator3D(this.skillRangeRings);
     this.vfxGroup.add(this.skillIndicator.root);
+
+    this.atlasFxRenderer = new AtlasFxRenderer(this.vfxGroup);
 
     // Simple thin white circular line shared across all heroes for player basic-attack range
     const basicRingSegments = 96;
@@ -1532,27 +1536,41 @@ export class WorldRenderer {
     );
 
     rig.material.map = tex;
-    if (actor.flashTimer > 0) {
-      rig.material.color.setHex(0xff4d6d);
-    } else if (actor.kakashiStasisActive) {
-      rig.material.color.setHex(0x818cf8);
-    } else if (actor.stunTimer > 0) {
-      rig.material.color.setHex(0x93c5fd);
-    } else if (actor.rootTimer > 0) {
-      rig.material.color.setHex(0x67e8f9);
-    } else if (actor.kakashiStealthActive) {
-      rig.material.color.setHex(0x7dd3fc);
-    } else if (actor.sasukeStealthActive) {
-      rig.material.color.setHex(0xc4b5fd);
-    } else if (isSkillTargeted) {
-      rig.material.color.setHex(0xe0f2fe);
+    if (actor.whiteFlash) {
+      rig.material.toneMapped = false;
+      rig.material.color.setRGB(2.8, 2.8, 2.8);
     } else {
-      rig.material.color.setHex(0xffffff);
+      rig.material.toneMapped = true;
+      if (actor.flashTimer > 0) {
+        rig.material.color.setHex(0xff4d6d);
+      } else if (actor.kakashiStasisActive) {
+        rig.material.color.setHex(0x818cf8);
+      } else if (actor.stunTimer > 0) {
+        rig.material.color.setHex(0x93c5fd);
+      } else if (actor.rootTimer > 0) {
+        rig.material.color.setHex(0x67e8f9);
+      } else if (actor.kakashiStealthActive) {
+        rig.material.color.setHex(0x7dd3fc);
+      } else if (actor.sasukeStealthActive) {
+        rig.material.color.setHex(0xc4b5fd);
+      } else if (isSkillTargeted) {
+        rig.material.color.setHex(0xe0f2fe);
+      } else {
+        rig.material.color.setHex(0xffffff);
+      }
     }
     const flightLift =
       actor.heroId === 'doraemon' && actor.doraemonFlightActive
         ? 0.52 + 0.09 * Math.sin(this.simTime * 11)
         : 0;
+    const totalLift = flightLift + (actor.spriteLiftMeters || 0);
+    const tiltRad = actor.spriteTiltRad || 0;
+    const isSpinning = Math.abs(tiltRad) > 0.4;
+    const pivotY = isSpinning ? 0.5 : clip.anchorY;
+    const spinCenterLift = isSpinning
+      ? (0.5 - clip.anchorY) * clip.heightMeters * actor.squashY
+      : 0;
+    rig.material.rotation = tiltRad;
     rig.material.opacity =
       actor.kakashiStealthActive
         ? actor.isBot
@@ -1565,8 +1583,8 @@ export class WorldRenderer {
             : 1;
 
     rig.sprite.visible = true;
-    rig.sprite.center.set(0.5, clip.anchorY);
-    rig.sprite.position.set(this.tmp3D.x, groundY + flightLift, this.tmp3D.z);
+    rig.sprite.center.set(0.5, pivotY);
+    rig.sprite.position.set(this.tmp3D.x, groundY + totalLift + spinCenterLift, this.tmp3D.z);
     rig.sprite.scale.set(
       clip.heightMeters * actor.squashX,
       clip.heightMeters * actor.squashY,
@@ -1809,18 +1827,24 @@ export class WorldRenderer {
       const isTargeted = en.animState !== 'ko' && en.hp > 0 && targetedIds.has(en.id);
       const tex = this.spriteBank.getEnemyTexture(en.kind, anim, frameIndex);
       rig.material.map = tex;
-      if (en.flashTimer > 0) {
-        rig.material.color.setHex(0xff4d6d);
-      } else if (en.stasisActive) {
-        rig.material.color.setHex(0x818cf8);
-      } else if (en.stunTimer > 0) {
-        rig.material.color.setHex(0x93c5fd);
-      } else if (en.rootTimer > 0) {
-        rig.material.color.setHex(0x67e8f9);
-      } else if (isTargeted) {
-        rig.material.color.setHex(0xfffbeb);
+      if (en.whiteFlash) {
+        rig.material.toneMapped = false;
+        rig.material.color.setRGB(2.8, 2.8, 2.8);
       } else {
-        rig.material.color.setHex(0xffffff);
+        rig.material.toneMapped = true;
+        if (en.flashTimer > 0) {
+          rig.material.color.setHex(0xff4d6d);
+        } else if (en.stasisActive) {
+          rig.material.color.setHex(0x818cf8);
+        } else if (en.stunTimer > 0) {
+          rig.material.color.setHex(0x93c5fd);
+        } else if (en.rootTimer > 0) {
+          rig.material.color.setHex(0x67e8f9);
+        } else if (isTargeted) {
+          rig.material.color.setHex(0xfffbeb);
+        } else {
+          rig.material.color.setHex(0xffffff);
+        }
       }
 
       const koFade = en.animState === 'ko' ? THREE.MathUtils.clamp(en.koTimer / 0.35, 0, 1) : 1;
@@ -2212,10 +2236,12 @@ export class WorldRenderer {
   private updateAfterImages(snap: GameWorldSnapshot, camYaw: number): void {
     const list = snap.afterImages;
     const player = snap.player;
-    const clipInfo = this.spriteBank.getHeroSpriteClipInfo(player.heroId, 'running');
 
     for (let i = 0; i < list.length; i++) {
       const af = list[i];
+      const afHeroId = af.heroId ?? player.heroId;
+      const afSkin = af.zoroSkin ?? player.zoroSkin;
+      const clipInfo = this.spriteBank.getHeroSpriteClipInfo(afHeroId, 'running');
       let rig = this.afterImagePool[i];
       if (!rig) {
         const material = new THREE.SpriteMaterial({
@@ -2244,8 +2270,8 @@ export class WorldRenderer {
       const dir = angleToDir8(af.facingAngle - camYaw);
 
       rig.material.map = this.spriteBank.getHeroTexture(
-        player.heroId,
-        player.zoroSkin,
+        afHeroId,
+        afSkin,
         'running',
         dir,
         i % clipInfo.frameCount
@@ -5229,11 +5255,21 @@ export class WorldRenderer {
     this.updateDoraemonDoors(snap, camYaw);
     this.updateNarutoRasengans(snap);
     this.updateSpriteEffects(snap);
+    this.atlasFxRenderer.update(
+      snap.atlasFx,
+      this.camera,
+      (url) => this.spriteBank.getVfxAtlasTexture(url),
+      this.spriteBank.getFallbackTexture(),
+      world2DTo3D,
+      this.resolveGroundYBound,
+      (x, y, z, r) => this.isInScene(x, y, z, r)
+    );
     this.updateParticles(snap);
     this.updateFloatingTexts(snap);
 
     this.activeVfxCount =
       snap.spriteEffects.length +
+      snap.atlasFx.length +
       snap.projectiles.length +
       snap.slashes.length +
       snap.zones.length +
@@ -5275,6 +5311,7 @@ export class WorldRenderer {
     this.skillIndicator.dispose();
     this.vfxGroup.remove(this.skillRangeRings.root);
     this.skillRangeRings.dispose();
+    this.atlasFxRenderer.dispose();
 
     const disposedGeos = new Set<THREE.BufferGeometry>();
     const disposedMats = new Set<THREE.Material>();
