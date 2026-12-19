@@ -371,9 +371,9 @@ export function GameHud({
                 ) : (
                   <>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[#DFE2ED] truncate">Đợt {hud.wave}/{hud.maxWaves} · Quái</span>
-                      <span className="font-mono text-[#E6C875] tabular-nums shrink-0" data-testid="hud-enemies">
-                        {hud.enemiesRemaining}
+                      <span className="text-[#DFE2ED] truncate">Trường Luyện · Hình Nhân</span>
+                      <span className="font-mono text-[#F59E0B] tabular-nums shrink-0" data-testid="hud-enemies">
+                        {hud.enemiesRemaining}/1
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-1">

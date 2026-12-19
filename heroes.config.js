@@ -15,7 +15,7 @@ export const ARCHETYPE_CONFIG = {
   marksman: {
     label: 'Xạ Thủ',
     type: 'projectile',
-    range: 8,
+    range: 2.5,
     damage: 70,
     attackSpeed: 1.0,
     hitDelay: 0.15,
@@ -60,7 +60,7 @@ export const ARCHETYPE_CONFIG = {
   mage: {
     label: 'Pháp Sư',
     type: 'projectile',
-    range: 6.5,
+    range: 2.5,
     damage: 50,
     attackSpeed: 0.85,
     hitDelay: 0.22,

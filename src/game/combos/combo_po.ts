@@ -212,7 +212,7 @@ export const COMBO_PO: HeroComboData = {
           atlas: 'catalog:10000055:fxstart_tishenshu',
           fps: 28,
           scale: 3.1,
-          offset: { forward: 0.2, up: 0.9 },
+          offset: { forward: 1.2, up: 0.9 },
           orient: 'billboard',
           tint: '#e2e8f0',
           blend: 'normal',

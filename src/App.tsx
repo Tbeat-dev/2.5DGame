@@ -2,11 +2,13 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
+import { MobaDebugOverlay } from './components/MobaDebugOverlay';
 import { NavigationBar } from './components/NavigationBar';
 import { StateModals } from './components/StateModals';
 import { TitleOverlay } from './components/TitleOverlay';
 import { WorldLoadOverlay } from './components/WorldLoadOverlay';
 import { isFullscreenActive, toggleAppFullscreen } from './utils/fullscreen';
+import type { MobaAutoAttackDebugSnapshot } from './game/basicAutoAttack';
 import { GameEngine, type MinimapState } from './game/engine';
 import {
   FLASH_SPELL_COOLDOWN,
@@ -199,6 +201,8 @@ export default function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [chunkDebugOpen, setChunkDebugOpen] = useState(false);
   const [chunkDebugStats, setChunkDebugStats] = useState<ChunkDebugStats | null>(null);
+  const [mobaDebugOpen, setMobaDebugOpen] = useState(false);
+  const [mobaDebugSnap, setMobaDebugSnap] = useState<MobaAutoAttackDebugSnapshot | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(() =>
     typeof document !== 'undefined' ? isFullscreenActive(document) : false
   );
@@ -212,6 +216,19 @@ export default function App() {
 
   const keyBindingsRef = useRef<KeyBindings>(keyBindings);
   keyBindingsRef.current = keyBindings;
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const eng = engineRef.current;
+      if (!eng) return;
+      const vis = eng.getMobaDebugVisible();
+      setMobaDebugOpen((prev) => (prev === vis ? prev : vis));
+      if (vis) {
+        setMobaDebugSnap(eng.getMobaAutoAttackDebugSnapshot());
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -734,6 +751,19 @@ export default function App() {
           }
         />
       )}
+
+      <MobaDebugOverlay
+        visible={mobaDebugOpen && hud.phase !== 'title'}
+        snapshot={mobaDebugSnap}
+        onSetASOverride={(asOverride, bonusASOverride) => {
+          engineRef.current?.setMobaDebugAS(asOverride, bonusASOverride);
+          setMobaDebugSnap(engineRef.current?.getMobaAutoAttackDebugSnapshot() ?? null);
+        }}
+        onClose={() => {
+          engineRef.current?.toggleMobaBasicDebug(false);
+          setMobaDebugOpen(false);
+        }}
+      />
 
       <StateModals
         hud={hud}

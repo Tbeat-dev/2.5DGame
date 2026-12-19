@@ -88,12 +88,12 @@ export function nextComboStepNumber(currentStep: number): ComboStepIndex {
 
 export function canQueueNextComboStep(elapsed: number, duration: number): boolean {
   if (duration <= 0) return true;
-  return elapsed >= duration * COMBO_CHAIN_START_RATIO;
+  return elapsed + 1e-9 >= duration * COMBO_CHAIN_START_RATIO;
 }
 
 export function canCancelComboStep(elapsed: number, duration: number): boolean {
   if (duration <= 0) return true;
-  return elapsed >= duration * COMBO_CANCEL_START_RATIO;
+  return elapsed + 1e-9 >= duration * COMBO_CANCEL_START_RATIO;
 }
 
 export function clampComboTargetHitboxRadius(

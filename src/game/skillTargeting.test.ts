@@ -331,11 +331,11 @@ test('resolveEffectiveBasicAttackRange returns true hitbox range for all 10 hero
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'sasuke', ...baseState }), 118);
   assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'sasuke', ...baseState, sasukeSusanooTimer: 5 }), 138);
 
-  // Ranged heroes match exact projectile travel distances
-  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'chopper', ...baseState }), 480);
-  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'thor', ...baseState }), 480);
-  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'doraemon', ...baseState }), 480);
-  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'apocalypse', ...baseState }), 580);
+  // Ranged heroes match 3x melee MOBA attack range (7.5m = 105 world units)
+  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'chopper', ...baseState }), 105);
+  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'thor', ...baseState }), 105);
+  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'doraemon', ...baseState }), 105);
+  assert.equal(resolveEffectiveBasicAttackRange({ heroId: 'apocalypse', ...baseState }), 105);
 
   // Naruto Q summons a 3s Shadow Clone instead of switching to 480-range projectiles
   assert.equal(

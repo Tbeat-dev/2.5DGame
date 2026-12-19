@@ -230,6 +230,7 @@ interface EnemyVisualRig {
   hpBg: THREE.Mesh;
   hpFill: THREE.Mesh;
   hpFillMat: THREE.MeshBasicMaterial;
+  dummyLabel: THREE.Sprite;
 }
 
 interface ChestVisualRig {
@@ -495,6 +496,7 @@ export class WorldRenderer {
   private playerRig: ActorVisualRig;
   private botRig: ActorVisualRig;
   private enemyPool: EnemyVisualRig[] = [];
+  private dummyLabelTexture: THREE.CanvasTexture | null = null;
   private chestPool: ChestVisualRig[] = [];
   private projPool: ProjectileVisualRig[] = [];
   private bulletSheetPool: BulletSheetVisualRig[] = [];
@@ -1775,6 +1777,40 @@ export class WorldRenderer {
     hpFill.renderOrder = 7;
     this.entitiesGroup.add(hpFill);
 
+    if (!this.dummyLabelTexture) {
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 256;
+      labelCanvas.height = 64;
+      const lctx = labelCanvas.getContext('2d')!;
+      lctx.clearRect(0, 0, 256, 64);
+      lctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      lctx.strokeStyle = '#f59e0b';
+      lctx.lineWidth = 3;
+      lctx.beginPath();
+      lctx.roundRect(18, 10, 220, 44, 12);
+      lctx.fill();
+      lctx.stroke();
+      lctx.font = 'bold 26px "Segoe UI", system-ui, sans-serif';
+      lctx.textAlign = 'center';
+      lctx.textBaseline = 'middle';
+      lctx.fillStyle = '#fde68a';
+      lctx.fillText('HÌNH NHÂN', 128, 33);
+      const labelTex = new THREE.CanvasTexture(labelCanvas);
+      labelTex.colorSpace = THREE.SRGBColorSpace;
+      this.dummyLabelTexture = labelTex;
+    }
+    const dummyLabel = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.dummyLabelTexture,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    dummyLabel.scale.set(2.35, 0.58, 1);
+    dummyLabel.renderOrder = 8;
+    dummyLabel.visible = false;
+    this.entitiesGroup.add(dummyLabel);
+
     rig = {
       sprite,
       material,
@@ -1786,6 +1822,7 @@ export class WorldRenderer {
       hpBg,
       hpFill,
       hpFillMat,
+      dummyLabel,
     };
     this.enemyPool[index] = rig;
     return rig;
@@ -1807,6 +1844,7 @@ export class WorldRenderer {
         rig.shadow.visible = false;
         rig.hpBg.visible = false;
         rig.hpFill.visible = false;
+        rig.dummyLabel.visible = false;
         continue;
       }
 
@@ -1851,7 +1889,8 @@ export class WorldRenderer {
       const koFade = en.animState === 'ko' ? THREE.MathUtils.clamp(en.koTimer / 0.35, 0, 1) : 1;
       rig.material.opacity = koFade;
 
-      const size = en.kind === 'slime' ? 2.65 : 3.45;
+      const isDummy = en.kind === 'dummy';
+      const size = en.kind === 'slime' ? 2.65 : isDummy ? 3.65 : 3.45;
       rig.sprite.visible = koFade > 0.01;
       rig.sprite.position.set(this.tmp3D.x, groundY, this.tmp3D.z);
       rig.sprite.scale.set(size * en.squashX, size * en.squashY * (0.4 + 0.6 * koFade), 1);
@@ -1884,7 +1923,7 @@ export class WorldRenderer {
       const shadowScale = Math.max(1.45, (en.radius * 2.4) / WORLD_SCALE_K);
       rig.shadow.scale.set(shadowScale, 1, shadowScale * 0.75);
 
-      const showHp = en.animState !== 'ko' && en.hp < en.maxHp;
+      const showHp = en.animState !== 'ko' && (en.hp < en.maxHp || isDummy);
       rig.hpBg.visible = showHp;
       rig.hpFill.visible = showHp;
       if (showHp) {
@@ -1892,11 +1931,18 @@ export class WorldRenderer {
         const hpY = groundY + size * 0.9;
         rig.hpBg.position.set(this.tmp3D.x, hpY, this.tmp3D.z);
         rig.hpBg.quaternion.copy(this.camera.quaternion);
-        rig.hpFillMat.color.setHex(en.kind === 'slime' ? 0x7cf25b : 0xff4769);
+        rig.hpFillMat.color.setHex(
+          en.kind === 'slime' ? 0x7cf25b : isDummy ? 0xf59e0b : 0xff4769
+        );
         const fillW = 1.75 * ratio;
         rig.hpFill.position.set(this.tmp3D.x - (1.75 - fillW) * 0.5, hpY, this.tmp3D.z);
         rig.hpFill.quaternion.copy(this.camera.quaternion);
         rig.hpFill.scale.set(Math.max(0.01, fillW), 0.1, 1);
+      }
+
+      rig.dummyLabel.visible = isDummy && en.animState !== 'ko';
+      if (rig.dummyLabel.visible) {
+        rig.dummyLabel.position.set(this.tmp3D.x, groundY + size * 0.9 + 0.42, this.tmp3D.z);
       }
     }
 
@@ -1908,6 +1954,7 @@ export class WorldRenderer {
       rig.shadow.visible = false;
       rig.hpBg.visible = false;
       rig.hpFill.visible = false;
+      rig.dummyLabel.visible = false;
     }
   }
 

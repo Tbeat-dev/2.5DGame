@@ -37,7 +37,7 @@ export interface AtlasFxLayerSpec {
   /**
    * Atlas key:
    * - `sakuga_*` (e.g. `sakuga_wind_slash_01`)
-   * - `grid:line_atlas1_21ecefbd` | `grid:naruto_normal_bullet_blow`
+   * - `grid:line_atlas1_21ecefbd` | `grid:naruto_normal_bullet_blow` | `grid:naruto_shuriken_1` | `grid:naruto_shuriken_2` | `grid:zoro_combo_atlas` | `grid:kakashi_combo_atlas` | `grid:sasuke_susanoo_atlas` | `grid:sasuke_amaterasu_atlas`
    * - `catalog:<tankId>:<animName>` (e.g. `catalog:10000077:buff_suolong01`)
    */
   atlas: string;
@@ -135,6 +135,7 @@ interface UniformGridAtlasSpec {
   cellH: number;
   frames: number;
   fps: number;
+  insetPx?: number;
 }
 
 const EXTRA_GRID_ATLASES: Record<string, UniformGridAtlasSpec> = {
@@ -155,6 +156,72 @@ const EXTRA_GRID_ATLASES: Record<string, UniformGridAtlasSpec> = {
     cellH: 100,
     frames: 6,
     fps: 32,
+  },
+  'grid:naruto_shuriken_1': {
+    url: '/assets/aistudio/image_fac3c66f.png',
+    cols: 4,
+    rows: 4,
+    cellW: 256,
+    cellH: 256,
+    // Exclude cell 15 (bottom-right) which contains a watermark
+    frames: 15,
+    fps: 12,
+    insetPx: 1,
+  },
+  'grid:naruto_shuriken_2': {
+    url: '/assets/aistudio/image_c9bbeef8.png',
+    cols: 4,
+    rows: 4,
+    cellW: 256,
+    cellH: 256,
+    // Exclude cell 15 (bottom-right) which contains a watermark
+    frames: 15,
+    fps: 12,
+    insetPx: 1,
+  },
+  'grid:zoro_combo_atlas': {
+    url: '/assets/aistudio/image_5a2d7085.png',
+    cols: 4,
+    rows: 4,
+    cellW: 256,
+    cellH: 256,
+    // Exclude cell 15 (bottom-right) which contains a watermark
+    frames: 15,
+    fps: 12,
+    insetPx: 1,
+  },
+  'grid:kakashi_combo_atlas': {
+    url: '/assets/aistudio/image_6798cc57.png',
+    cols: 4,
+    rows: 6,
+    cellW: 208,
+    cellH: 208,
+    // Exclude cell 23 (bottom-right) which contains a watermark
+    frames: 23,
+    fps: 12,
+    insetPx: 1,
+  },
+  'grid:sasuke_susanoo_atlas': {
+    url: '/assets/aistudio/image_41338c8b.png',
+    cols: 4,
+    rows: 6,
+    cellW: 208,
+    cellH: 208,
+    // Exclude cell 23 (bottom-right) which contains a watermark
+    frames: 23,
+    fps: 12,
+    insetPx: 1,
+  },
+  'grid:sasuke_amaterasu_atlas': {
+    url: '/assets/aistudio/image_61760867.png',
+    cols: 4,
+    rows: 6,
+    cellW: 208,
+    cellH: 208,
+    // Exclude cell 23 (bottom-right) which contains a watermark
+    frames: 23,
+    fps: 12,
+    insetPx: 1,
   },
 };
 
@@ -203,16 +270,19 @@ export function resolveAtlasDef(atlasKey: string): {
     let def = gridCache.get(key);
     if (!def) {
       const frames = [];
+      const inset = Math.max(0, grid.insetPx ?? 0);
+      const frameW = Math.max(1, grid.cellW - inset * 2);
+      const frameH = Math.max(1, grid.cellH - inset * 2);
       for (let i = 0; i < grid.frames; i++) {
         const col = i % grid.cols;
         const row = Math.floor(i / grid.cols);
         frames.push({
-          sx: col * grid.cellW,
-          sy: row * grid.cellH,
-          w: grid.cellW,
-          h: grid.cellH,
-          offsetX: -grid.cellW * 0.5,
-          offsetY: -grid.cellH * 0.5,
+          sx: col * grid.cellW + inset,
+          sy: row * grid.cellH + inset,
+          w: frameW,
+          h: frameH,
+          offsetX: -frameW * 0.5,
+          offsetY: -frameH * 0.5,
           empty: false,
           atlasUrl: grid.url,
         });

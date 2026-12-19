@@ -1391,6 +1391,38 @@ export class GameRenderer {
       ctx.fillStyle = flash ? '#ffffff' : '#9fb0c4';
       ctx.fillRect(0, -2, 18, 4);
       ctx.restore();
+    } else if (enemy.kind === 'dummy') {
+      ctx.fillStyle = flash ? '#ffffff' : '#5a3821';
+      ctx.strokeStyle = '#1f120a';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-10, 6, 20, 5);
+      ctx.strokeRect(-10, 6, 20, 5);
+      ctx.fillRect(-3, -24, 6, 30);
+      ctx.strokeRect(-3, -24, 6, 30);
+      ctx.fillRect(-15, -16, 30, 5);
+      ctx.strokeRect(-15, -16, 30, 5);
+      ctx.fillStyle = flash ? '#ffffff' : '#e2be76';
+      ctx.fillRect(-9, -18, 18, 17);
+      ctx.strokeRect(-9, -18, 18, 17);
+      if (!flash) {
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, -10, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(0, -10, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = flash ? '#ffffff' : '#e8c987';
+      ctx.beginPath();
+      ctx.arc(0, -25, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (!flash) {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-7.5, -28, 15, 3);
+      }
     } else {
       const hover = Math.sin(time * 4 + enemy.id) * 3;
       ctx.fillStyle = flash ? '#ffffff' : enemy.slowTimer > 0 ? '#3b4a7a' : '#422754';
@@ -1444,11 +1476,11 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    if (enemy.hp < enemy.maxHp && enemy.aiState !== 'ko') {
+    if ((enemy.hp < enemy.maxHp || enemy.kind === 'dummy') && enemy.aiState !== 'ko') {
       const ratio = Math.max(0, enemy.hp / enemy.maxHp);
       ctx.fillStyle = 'rgba(10, 14, 22, 0.8)';
       ctx.fillRect(-16, -32, 32, 5);
-      ctx.fillStyle = enemy.kind === 'slime' ? '#7cf25b' : '#ff4769';
+      ctx.fillStyle = enemy.kind === 'slime' ? '#7cf25b' : enemy.kind === 'dummy' ? '#f59e0b' : '#ff4769';
       ctx.fillRect(-15, -31, 30 * ratio, 3);
     }
 

@@ -487,10 +487,10 @@ export const HERO_TRUE_BASIC_ATTACK_RANGES: Record<HeroId, number> = {
   kakashi: 114,
   sasuke: 118,
   luffy: 109,
-  chopper: 480,
-  thor: 480,
-  doraemon: 480,
-  apocalypse: 580,
+  chopper: 105,
+  thor: 105,
+  doraemon: 105,
+  apocalypse: 105,
 };
 
 /**

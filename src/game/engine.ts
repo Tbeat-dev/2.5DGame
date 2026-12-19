@@ -49,7 +49,7 @@ import {
   createInitialChests,
   createInitialPlayer,
   createPvpBot,
-  createWaveEnemies,
+  createTrainingDummy,
   endDoraemonFlight,
   getDoraemonTrapLineAngle,
   getKakashiEffectivePower,
@@ -133,6 +133,23 @@ import {
   type AtlasFxLayerSpec,
   type AtlasFxSnapshotItem,
 } from '../render3d/atlasFx';
+import {
+  MOBA_WHITE_FLASH_SEC,
+  cancelMobaAutoAttackForSkill,
+  computeAttackTiming,
+  computeEdgeToEdgeDistanceWorld,
+  createMobaAutoAttackRuntime,
+  emitMobaOnHit,
+  getMobaBasicAttackHeroData,
+  isMobaBasicAttackEnabledForHero,
+  mobaMetersToWorld,
+  mobaWorldToMeters,
+  stepMobaAutoAttack,
+  type MobaAutoAttackDebugSnapshot,
+  type MobaAutoAttackEvents,
+  type MobaAutoAttackRuntime,
+  type MobaTargetCandidate,
+} from './basicAutoAttack';
 import {
   COMBO_CHAIN_END_GRACE_SEC,
   COMBO_INPUT_BUFFER_SEC,
@@ -575,6 +592,10 @@ export class GameEngine {
   private nextIdleVoiceDelay = 8.0;
   private voiceVariantCounters = new Map<string, number>();
   private mobileBasicAttackHeld = false;
+  private mobileBasicJustPressed = false;
+  private playerBasicPressedTick = false;
+  private playerBasicHeldTick = false;
+  private mobaDebugVisible = false;
   private mobileMoveX = 0;
   private mobileMoveY = 0;
   private hudWantsHeal = false;
@@ -786,7 +807,7 @@ export class GameEngine {
     this.base2DObstacles = this.world.obstacles;
     this.player = createInitialPlayer(this.selectedHero, this.selectedSkin, this.mode);
     this.chests = createInitialChests();
-    this.enemies = createWaveEnemies(1, 1);
+    this.enemies = [createTrainingDummy(1)];
 
     for (let i = 0; i < MAX_SKILL_CAST_RINGS; i++) {
       this.skillCastRingPool.push({
@@ -864,7 +885,7 @@ export class GameEngine {
     if (this.phase === 'title') {
       this.player = createInitialPlayer(this.selectedHero, this.selectedSkin, this.mode);
       this.bot = this.mode === 'pvp' ? this.createConfiguredBot() : null;
-      this.enemies = this.mode === 'pve' ? createWaveEnemies(1, 1) : [];
+      this.enemies = this.mode === 'pve' ? [createTrainingDummy(1)] : [];
       if (heroChanged) {
         this.playActorVoice(this.player, 'idle', { priority: 2 });
       }
@@ -957,9 +978,11 @@ export class GameEngine {
       this.enemies = [];
     } else {
       this.bot = null;
-      this.enemies = createWaveEnemies(1, 1);
+      this.enemies = [createTrainingDummy(1)];
       for (const en of this.enemies) {
         this.resolveEntityWorld(en, en.radius);
+        en.homeX = en.x;
+        en.homeY = en.y;
       }
     }
     this.projectiles = [];
@@ -976,7 +999,7 @@ export class GameEngine {
     this.delayedEvents = [];
     this.pendingBasicAttacks = [];
     this.floatingTexts = [];
-    this.playerBasicAttackDisplayRange = resolveHeroBasicAttackStats(this.player.heroId).rangeWorld;
+    this.playerBasicAttackDisplayRange = this.getActorDisplayBasicAttackRange(this.player);
     this.resetSkillCastRings();
     for (const p of this.particles) p.active = false;
     this.kills = 0;
@@ -994,7 +1017,7 @@ export class GameEngine {
       const bName = getHeroSpec(this.selectedBotHero).name;
       this.setBanner(`PvP 1v1 — ${pName} vs Bot ${bName}`, 3.0);
     } else {
-      this.setBanner('Đợt 1 — Bảo Vệ Thánh Địa Cổ', 2.8);
+      this.setBanner('Trường Luyện — Hình Nhân Luyện Tập', 2.8);
     }
     this.clearInputs();
     this.phase = 'playing';
@@ -1034,7 +1057,7 @@ export class GameEngine {
     this.player = createInitialPlayer(this.selectedHero, this.selectedSkin, this.mode);
     this.bot = this.mode === 'pvp' ? this.createConfiguredBot() : null;
     this.chests = createInitialChests();
-    this.enemies = this.mode === 'pve' ? createWaveEnemies(1, 1) : [];
+    this.enemies = this.mode === 'pve' ? [createTrainingDummy(1)] : [];
     this.projectiles = [];
     this.slashes = [];
     this.afterImages = [];
@@ -1049,7 +1072,7 @@ export class GameEngine {
     this.delayedEvents = [];
     this.pendingBasicAttacks = [];
     this.floatingTexts = [];
-    this.playerBasicAttackDisplayRange = resolveHeroBasicAttackStats(this.player.heroId).rangeWorld;
+    this.playerBasicAttackDisplayRange = this.getActorDisplayBasicAttackRange(this.player);
     this.resetSkillCastRings();
     this.idleStillTime = 0;
     this.sfx.stopAllVoices();
@@ -1118,6 +1141,9 @@ export class GameEngine {
     this.justPressed.clear();
     this.skillAimSuppressedCodes.clear();
     this.mobileBasicAttackHeld = false;
+    this.mobileBasicJustPressed = false;
+    this.playerBasicPressedTick = false;
+    this.playerBasicHeldTick = false;
     this.mobileMoveX = 0;
     this.mobileMoveY = 0;
     this.hudWantsHeal = false;
@@ -1205,17 +1231,115 @@ export class GameEngine {
     this.mobileBasicAttackHeld = held;
     if (held) {
       if (!wasHeld) {
-        this.player.attackBuffered = true;
-        this.player.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
-        const rt = this.player.comboRuntime;
-        if (rt && canQueueNextComboStep(rt.elapsed, rt.duration)) {
-          rt.queuedNext = true;
-          this.player.attackBuffered = false;
+        this.mobileBasicJustPressed = true;
+        if (!isMobaBasicAttackEnabledForHero(this.player.heroId)) {
+          this.player.attackBuffered = true;
+          this.player.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
+          const rt = this.player.comboRuntime;
+          if (rt && canQueueNextComboStep(rt.elapsed, rt.duration)) {
+            rt.queuedNext = true;
+            this.player.attackBuffered = false;
+          }
         }
       }
-      this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(this.player);
+      this.playerBasicAttackDisplayRange = this.getActorDisplayBasicAttackRange(this.player);
       this.basicAttackRingTimer = Math.max(this.basicAttackRingTimer, BASIC_ATTACK_RING_HOLD_SEC);
     }
+  }
+
+  public getMobaDebugVisible(): boolean {
+    return this.mobaDebugVisible;
+  }
+
+  public toggleMobaBasicDebug(force?: boolean): boolean {
+    this.mobaDebugVisible = typeof force === 'boolean' ? force : !this.mobaDebugVisible;
+    return this.mobaDebugVisible;
+  }
+
+  public setMobaDebugAS(asOverride: number | null, bonusASOverride: number | null): void {
+    const p = this.player;
+    if (!isMobaBasicAttackEnabledForHero(p.heroId)) return;
+    if (!p.mobaAutoAttack) {
+      p.mobaAutoAttack = createMobaAutoAttackRuntime(p.heroId);
+    }
+    p.mobaAutoAttack.debugASOverride = asOverride;
+    p.mobaAutoAttack.debugBonusASOverride = bonusASOverride;
+  }
+
+  public getMobaAutoAttackDebugSnapshot(): MobaAutoAttackDebugSnapshot | null {
+    const p = this.player;
+    if (!isMobaBasicAttackEnabledForHero(p.heroId)) {
+      return {
+        enabled: false,
+        heroId: p.heroId,
+        state: 'idle',
+        attackAS: 0,
+        attackCycleSec: 0,
+        windupSec: 0,
+        backswingSec: 0,
+        cooldownRemainingSec: 0,
+        stateElapsedSec: 0,
+        targetId: null,
+        targetDistMeters: null,
+        attackRangeMeters: 0,
+        attackIndex: 0,
+        variantName: 'Legacy combo',
+        lastHitResult: 'none',
+        hitsLanded: 0,
+        hitsMissed: 0,
+        bonusAS: 0,
+        debugASOverride: null,
+      };
+    }
+    const heroId = p.heroId;
+    const heroData = getMobaBasicAttackHeroData(heroId);
+    const rt = p.mobaAutoAttack ?? createMobaAutoAttackRuntime(heroId);
+    const timing = computeAttackTiming(
+      heroData.baseAS,
+      rt.bonusAS,
+      heroData.windupRatio,
+      rt.debugASOverride,
+      rt.debugBonusASOverride
+    );
+    let targetDistMeters: number | null = null;
+    if (rt.targetId !== null) {
+      const cands = this.collectMobaTargetCandidates(p);
+      const tgt = cands.find((c) => c.id === rt.targetId);
+      if (tgt) {
+        const edgeWorld = computeEdgeToEdgeDistanceWorld(p.x, p.y, p.radius, tgt.x, tgt.y, tgt.radius);
+        targetDistMeters = mobaWorldToMeters(edgeWorld);
+      }
+    }
+    const variantIdx = rt.attackIndex % 4;
+    return {
+      enabled: true,
+      heroId: p.heroId,
+      state: rt.state,
+      attackAS: timing.as,
+      attackCycleSec: rt.state === 'windup' || rt.state === 'backswing' ? rt.attackCycleSec : timing.attackCycleSec,
+      windupSec: rt.state === 'windup' || rt.state === 'backswing' ? rt.windupSec : timing.windupSec,
+      backswingSec: rt.state === 'windup' || rt.state === 'backswing' ? rt.backswingSec : timing.backswingSec,
+      cooldownRemainingSec: rt.cooldownRemainingSec,
+      stateElapsedSec: rt.stateElapsedSec,
+      targetId: rt.targetId,
+      targetDistMeters,
+      attackRangeMeters: heroData.attackRangeMeters,
+      attackIndex: rt.attackIndex,
+      variantName: heroData.variants[variantIdx].name,
+      lastHitResult: rt.lastHitResult,
+      hitsLanded: rt.hitsLanded,
+      hitsMissed: rt.hitsMissed,
+      bonusAS: rt.debugBonusASOverride ?? rt.bonusAS,
+      debugASOverride: rt.debugASOverride,
+    };
+  }
+
+  private getActorDisplayBasicAttackRange(actor: Player): number {
+    if (!actor.isBot && isMobaBasicAttackEnabledForHero(actor.heroId)) {
+      const data = getMobaBasicAttackHeroData(actor.heroId);
+      return mobaMetersToWorld(data.attackRangeMeters) + actor.radius;
+    }
+    return resolveEffectiveBasicAttackRange(actor);
   }
 
   public switchPlayerHero(heroId: HeroId): void {
@@ -1252,7 +1376,9 @@ export class GameEngine {
     this.cancelSkillAim();
 
     const stats = resolveHeroBasicAttackStats(heroId);
-    this.playerBasicAttackDisplayRange = resolveEffectiveBasicAttackRange(this.player);
+    fresh.mobaAutoAttack = null;
+    this.mobileBasicJustPressed = false;
+    this.playerBasicAttackDisplayRange = this.getActorDisplayBasicAttackRange(this.player);
     if (this.keysHeld.has('Space') || this.keysHeld.has(this.keyBindings.basicAttack) || this.mobileBasicAttackHeld) {
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
     }
@@ -1698,6 +1824,7 @@ export class GameEngine {
     aimX: number,
     aimY: number
   ): boolean {
+    if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
     if (p.comboRuntime) {
       if (!canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) {
         return false;
@@ -1873,6 +2000,11 @@ export class GameEngine {
 
     if (code === 'KeyM') {
       this.toggleMute();
+      return;
+    }
+
+    if (code === 'KeyB' && !e.repeat && (this.phase === 'playing' || this.phase === 'paused')) {
+      this.toggleMobaBasicDebug();
       return;
     }
 
@@ -5453,22 +5585,29 @@ export class GameEngine {
     const iy = combinedMove.y;
 
     const p = this.player;
-    const effectiveRange = resolveEffectiveBasicAttackRange(p);
+    const effectiveRange = this.getActorDisplayBasicAttackRange(p);
     const basicPressed =
       !this.inputPaused &&
-      (this.justPressed.has('Space') || this.justPressed.has(this.keyBindings.basicAttack));
+      (this.justPressed.has('Space') ||
+        this.justPressed.has(this.keyBindings.basicAttack) ||
+        this.mobileBasicJustPressed);
+    this.mobileBasicJustPressed = false;
     const basicHeld =
       !this.inputPaused &&
       (this.keysHeld.has('Space') ||
         this.keysHeld.has(this.keyBindings.basicAttack) ||
         this.mobileBasicAttackHeld);
+    this.playerBasicPressedTick = basicPressed;
+    this.playerBasicHeldTick = basicHeld;
 
     if (basicPressed) {
-      p.attackBuffered = true;
-      p.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
-      if (p.comboRuntime && canQueueNextComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) {
-        p.comboRuntime.queuedNext = true;
-        p.attackBuffered = false;
+      if (!isMobaBasicAttackEnabledForHero(p.heroId)) {
+        p.attackBuffered = true;
+        p.attackBufferTimer = COMBO_INPUT_BUFFER_SEC;
+        if (p.comboRuntime && canQueueNextComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration)) {
+          p.comboRuntime.queuedNext = true;
+          p.attackBuffered = false;
+        }
       }
       this.playerBasicAttackDisplayRange = effectiveRange;
       this.basicAttackRingTimer = BASIC_ATTACK_RING_HOLD_SEC;
@@ -5634,6 +5773,7 @@ export class GameEngine {
 
     const inKamuiStasis = p.hp > 0 && this.isUnitInKamuiStasis(p.x, p.y);
     if (inKamuiStasis) {
+      if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
       if (p.comboRuntime) this.cancelActorCombo(p, false);
       if (p.heroId === 'kakashi' && input.wantsR) {
         this.executeActorSkillWithRing(p, 'r', input.aimX, input.aimY);
@@ -5650,6 +5790,7 @@ export class GameEngine {
     }
 
     if (p.kakashiVanishTimer > 0 && p.hp > 0) {
+      if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
       if (p.comboRuntime) this.cancelActorCombo(p, false);
       p.vx = 0;
       p.vy = 0;
@@ -5662,11 +5803,13 @@ export class GameEngine {
 
     this.resolveActorWindup(p, dt);
     if (this.stepActorForcedMotion(p, dt)) {
+      if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
       if (p.comboRuntime) this.cancelActorCombo(p, false);
       return;
     }
 
     if (p.stunTimer > 0 || p.hp <= 0) {
+      if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
       if (p.comboRuntime) this.cancelActorCombo(p, false);
       p.vx *= Math.pow(0.03, dt);
       p.vy *= Math.pow(0.03, dt);
@@ -5714,24 +5857,59 @@ export class GameEngine {
       p.spriteLiftMeters = lerp(p.spriteLiftMeters, 0, clamp(dt * 16, 0, 1));
     }
 
+    const useMobaBasic =
+      !p.isBot &&
+      isMobaBasicAttackEnabledForHero(p.heroId) &&
+      !isNarutoQShotsActive(p) &&
+      !isKakashiEmpoweredActive(p) &&
+      p.luffyChannelTimer <= 0;
+    const mobaEvents = useMobaBasic
+      ? this.stepActorMobaAutoAttack(
+          p,
+          dt,
+          inputLen > 0.05 && !isRooted,
+          this.playerBasicPressedTick,
+          this.playerBasicHeldTick
+        )
+      : null;
+    if (!useMobaBasic && p.mobaAutoAttack) {
+      this.cancelActorMobaAutoAttackForSkill(p, false);
+    }
+
     const slowScale = p.slowTimer > 0 ? clamp(1 - p.slowPct, 0.25, 1) : 1;
     const channelScale = p.luffyChannelTimer > 0 ? 0.55 : 1;
     const speedMult = (1 + (p.speedBoostTimer > 0 ? p.speedBoostPct : 0)) * slowScale * channelScale;
     const moveSpeed = isRooted ? 0 : 117.5 * speedMult;
-    p.vx = isRooted ? 0 : lerp(p.vx, ix * moveSpeed, clamp(dt * 15, 0, 1));
-    p.vy = isRooted ? 0 : lerp(p.vy, iy * moveSpeed, clamp(dt * 15, 0, 1));
-    p.facingAngle =
-      p.luffyChannelTimer > 0
-        ? p.luffyChannelAngle
-        : resolveMovementFacingAngle(
-            p.facingAngle,
-            ix,
-            iy,
-            p.attackTimer,
-            p.windupTimer
-          );
-    p.isMoving = !isRooted && (inputLen > 0 || Math.hypot(p.vx, p.vy) > 12);
-    if (p.isMoving) p.moveAnimTime += dt;
+
+    if (mobaEvents && mobaEvents.lockMovement) {
+      p.vx = 0;
+      p.vy = 0;
+      p.facingAngle = mobaEvents.facingAngle;
+      p.isMoving = false;
+    } else if (mobaEvents && mobaEvents.chaseActive && !isRooted) {
+      p.vx = lerp(p.vx, mobaEvents.chaseDirX * moveSpeed, clamp(dt * 18, 0, 1));
+      p.vy = lerp(p.vy, mobaEvents.chaseDirY * moveSpeed, clamp(dt * 18, 0, 1));
+      p.facingAngle = mobaEvents.facingAngle;
+      p.isMoving = true;
+      p.moveAnimTime += dt;
+    } else {
+      p.vx = isRooted ? 0 : lerp(p.vx, ix * moveSpeed, clamp(dt * 15, 0, 1));
+      p.vy = isRooted ? 0 : lerp(p.vy, iy * moveSpeed, clamp(dt * 15, 0, 1));
+      p.facingAngle =
+        p.luffyChannelTimer > 0
+          ? p.luffyChannelAngle
+          : mobaEvents && inputLen <= 0.05 && p.mobaAutoAttack?.targetId !== null
+            ? mobaEvents.facingAngle
+            : resolveMovementFacingAngle(
+                p.facingAngle,
+                ix,
+                iy,
+                p.attackTimer,
+                p.windupTimer
+              );
+      p.isMoving = !isRooted && (inputLen > 0 || Math.hypot(p.vx, p.vy) > 12);
+      if (p.isMoving) p.moveAnimTime += dt;
+    }
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -5762,10 +5940,14 @@ export class GameEngine {
     const ownerKey = this.getActorOwnerKey(p);
     const hasPendingBasic = this.pendingBasicAttacks.some((b) => b.owner === ownerKey);
     if (p.luffyChannelTimer <= 0) {
-      const attackRequested = p.attackBuffered || input.wantsBasic;
-      if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0 && !hasPendingBasic && !p.comboRuntime) {
+      if (!useMobaBasic) {
+        const attackRequested = p.attackBuffered || input.wantsBasic;
+        if (attackRequested && p.attackCooldown <= 0 && p.windupTimer <= 0 && !hasPendingBasic && !p.comboRuntime) {
+          p.attackBuffered = false;
+          this.startBasicAttack(p);
+        }
+      } else {
         p.attackBuffered = false;
-        this.startBasicAttack(p);
       }
 
       if (input.wantsQ) {
@@ -5780,6 +5962,233 @@ export class GameEngine {
     } else {
       p.attackBuffered = false;
     }
+  }
+
+  private collectMobaTargetCandidates(attacker: Player): MobaTargetCandidate[] {
+    const raw = this.collectBasicAttackCandidates(attacker);
+    const out: MobaTargetCandidate[] = new Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      out[i] = {
+        id: c.id,
+        x: c.x,
+        y: c.y,
+        radius: c.radius,
+        hp: c.hp,
+        alive: c.alive,
+        targetable: true,
+        kind: c.isHero ? 'hero' : 'creep',
+      };
+    }
+    return out;
+  }
+
+  private clearMobaSwingFx(rt: MobaAutoAttackRuntime): void {
+    if (rt.activeSwingFxIds.length === 0) return;
+    const idSet = new Set(rt.activeSwingFxIds);
+    this.atlasFx = this.atlasFx.filter((fx) => !idSet.has(fx.id));
+    rt.activeSwingFxIds.length = 0;
+  }
+
+  private cancelActorMobaAutoAttackForSkill(p: Player, resetAutoAttack = false): void {
+    const rt = p.mobaAutoAttack;
+    if (!rt) return;
+    const res = cancelMobaAutoAttackForSkill(rt, resetAutoAttack);
+    if (res.cancelActiveSwingFx) {
+      this.clearMobaSwingFx(rt);
+      p.attackTimer = 0;
+      p.spriteAttackTimer = 0;
+    }
+  }
+
+  private stepActorMobaAutoAttack(
+    p: Player,
+    dt: number,
+    hasMoveInput: boolean,
+    basicPressed: boolean,
+    basicHeld: boolean
+  ): MobaAutoAttackEvents {
+    const heroId = p.heroId;
+    if (!isMobaBasicAttackEnabledForHero(heroId)) {
+      throw new Error(`MOBA auto attack not enabled for hero ${heroId}`);
+    }
+    const heroData = getMobaBasicAttackHeroData(heroId);
+    if (!p.mobaAutoAttack || p.mobaAutoAttack.heroId !== heroId) {
+      p.mobaAutoAttack = createMobaAutoAttackRuntime(heroId);
+    }
+    const rt = p.mobaAutoAttack;
+    const candidates = this.collectMobaTargetCandidates(p);
+
+    const events = stepMobaAutoAttack({
+      rt,
+      heroData,
+      dt,
+      originX: p.x,
+      originY: p.y,
+      originRadius: p.radius,
+      facingAngle: p.facingAngle,
+      hasMoveInput,
+      basicPressed,
+      basicHeld,
+      candidates,
+    });
+
+    const owner = this.getActorOwnerKey(p);
+    if (events.cancelActiveSwingFx) {
+      this.clearMobaSwingFx(rt);
+      p.attackTimer = 0;
+      p.spriteAttackTimer = 0;
+    }
+
+    if (events.spawnSwingLayers.length > 0) {
+      const baseCycleSec = 1 / Math.max(0.05, heroData.baseAS);
+      const scaleRatio = clamp(rt.attackCycleSec / baseCycleSec, 0.25, 2.5);
+      p.attackTimer = rt.attackCycleSec;
+      const baseSpriteDur = getTankSpriteAttackDuration(p.heroId);
+      if (baseSpriteDur > 0) {
+        p.spriteAttackTimer = Math.max(0.08, baseSpriteDur * scaleRatio);
+      }
+      for (let i = 0; i < events.spawnSwingLayers.length; i++) {
+        this.spawnAtlasFxLayer(
+          owner,
+          events.spawnSwingLayers[i],
+          p.x,
+          p.y,
+          rt.aimAngle,
+          1,
+          rt.activeSwingFxIds
+        );
+      }
+    }
+
+    if (events.fireHit && events.hitTargetId !== null) {
+      this.executeMobaAutoAttackHit(p, rt, heroData, events);
+    }
+
+    return events;
+  }
+
+  private executeMobaAutoAttackHit(
+    p: Player,
+    rt: MobaAutoAttackRuntime,
+    heroData: ReturnType<typeof getMobaBasicAttackHeroData>,
+    events: MobaAutoAttackEvents
+  ): void {
+    const targetId = events.hitTargetId;
+    if (targetId === null) return;
+
+    const owner = this.getActorOwnerKey(p);
+    const swordMult = 1 + Math.max(0, p.swordLevel - 1) * 0.25;
+    const nineTailsActive = p.heroId === 'naruto' && p.narutoNineTailsTimer > 0;
+    const sasukeSusanooActive = p.heroId === 'sasuke' && p.sasukeSusanooTimer > 0;
+    const baseHitDmg = Math.max(
+      1,
+      Math.round(heroData.baseDamage * swordMult * (nineTailsActive ? 1.5 : 1))
+    );
+    const variant = heroData.variants[events.hitVariantIndex % 4];
+    const baseCycleSec = 1 / Math.max(0.05, heroData.baseAS);
+    const lifesteal = nineTailsActive ? 0.5 : undefined;
+    const appliesAmaterasu = sasukeSusanooActive;
+
+    const spawnImpacts = (tx: number, ty: number, hitAng: number) => {
+      for (let i = 0; i < variant.impactLayers.length; i++) {
+        const layer = variant.impactLayers[i];
+        const ratio = clamp(events.hitCycleSec / Math.max(0.05, baseCycleSec), 0.15, 4.0);
+        const scaledLayer: AtlasFxLayerSpec = {
+          ...layer,
+          fps: Math.max(1, layer.fps / ratio),
+          delay: 0,
+          duration: layer.duration !== undefined ? layer.duration * ratio : undefined,
+        };
+        this.spawnAtlasFxLayer(owner, scaledLayer, tx, ty, hitAng, 1);
+      }
+    };
+
+    if (this.mode === 'pvp') {
+      const opp = this.getOpponentFighter(p);
+      if (!opp || opp.id !== targetId || opp.hp <= 0) return;
+      const hitAng = Math.atan2(opp.y - p.y, opp.x - p.x);
+      let bonusTrue = 0;
+      if (p.heroId === 'naruto') {
+        applyNarutoBasicHitPassive(p, opp);
+        const cloneRes = applyNarutoCloneStack(opp);
+        if (cloneRes.triggered) {
+          bonusTrue = cloneRes.trueDamage;
+          this.spawnSpriteEffect('yingfenshenjiansu', opp.x, opp.y, 0, 1.05, false, false, '10000044');
+          this.spawnFloatingText(opp.x, opp.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+        }
+      } else if (p.heroId === 'zoro' && opp.oniMarkTimer > 0) {
+        triggerZoroOniMarkHit(p);
+        opp.oniMarkTimer = 3.0;
+      }
+      spawnImpacts(opp.x, opp.y, hitAng);
+      const finalDamage = baseHitDmg + bonusTrue;
+      this.damageFighter(opp, p, finalDamage, p.x, p.y, {
+        knockback: 0,
+        isCrit: false,
+        stunDuration: 0,
+        lifesteal,
+        appliesAmaterasu,
+        amaterasuForm: sasukeSusanooActive,
+        suppressHitVfx: true,
+        whiteFlashDuration: MOBA_WHITE_FLASH_SEC,
+      });
+      this.sfx.playHit(false, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
+      if (p.heroId === 'naruto') {
+        this.narutoFocusTargetByOwner[owner] = { id: opp.id, timer: 2.0 };
+      }
+      emitMobaOnHit(p.id, opp.id, {
+        heroId: heroData.heroId,
+        damage: finalDamage,
+        attackIndex: events.hitAttackIndex,
+        isCrit: false,
+        lifesteal,
+        appliesAmaterasu,
+        source: 'basicAutoAttack',
+      });
+      void rt;
+      return;
+    }
+
+    const en = this.enemies.find((e) => e.id === targetId && e.aiState !== 'ko' && e.hp > 0);
+    if (!en) return;
+    const hitAng = Math.atan2(en.y - p.y, en.x - p.x);
+    let bonusTrue = 0;
+    if (p.heroId === 'naruto') {
+      applyNarutoBasicHitPassive(p);
+      const cloneRes = applyNarutoCloneStack(en);
+      if (cloneRes.triggered) {
+        bonusTrue = cloneRes.trueDamage;
+        this.spawnSpriteEffect('yingfenshenjiansu', en.x, en.y, 0, 1.05, false, false, '10000044');
+        this.spawnFloatingText(en.x, en.y - 36, `ẢNH PHÂN THÂN +${cloneRes.trueDamage}`, '#fb923c', 1.1);
+      }
+    } else if (p.heroId === 'zoro' && en.oniMarkTimer > 0) {
+      triggerZoroOniMarkHit(p);
+      en.oniMarkTimer = 3.0;
+    }
+    spawnImpacts(en.x, en.y, hitAng);
+    const finalDamage = baseHitDmg + bonusTrue;
+    this.damageEnemy(en, finalDamage, hitAng, 0, false, false, {
+      stunDuration: 0,
+      lifesteal,
+      appliesAmaterasu,
+      amaterasuForm: sasukeSusanooActive,
+      suppressHitVfx: true,
+      whiteFlashDuration: MOBA_WHITE_FLASH_SEC,
+    });
+    this.sfx.playHit(false, this.getSpatialAudioScale(p.x, p.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
+    if (p.heroId === 'naruto') {
+      this.narutoFocusTargetByOwner[owner] = { id: en.id, timer: 2.0 };
+    }
+    emitMobaOnHit(p.id, en.id, {
+      heroId: heroData.heroId,
+      damage: finalDamage,
+      attackIndex: events.hitAttackIndex,
+      isCrit: false,
+      lifesteal,
+      appliesAmaterasu,
+      source: 'basicAutoAttack',
+    });
   }
 
   private collectBasicAttackCandidates(attacker: Player): BasicAttackTargetCandidate[] {
@@ -6435,7 +6844,7 @@ export class GameEngine {
     const { damage, isCrit } = rollBasicAttackDamage(stats);
     const speed = stats.speedWorld;
     const radius = Math.max(4, stats.widthWorld * 0.5);
-    const maxRange = p.heroId === 'apocalypse' ? 580 : stats.rangeWorld;
+    const maxRange = stats.rangeWorld;
     const muzzleOffset = Math.min(18, maxRange * 0.12);
     const launchX = p.x + Math.cos(angle) * muzzleOffset;
     const launchY = p.y + Math.sin(angle) * muzzleOffset;
@@ -7297,18 +7706,24 @@ export class GameEngine {
     if (opts?.whiteFlashDuration && opts.whiteFlashDuration > 0) {
       en.whiteFlashTimer = Math.max(en.whiteFlashTimer, opts.whiteFlashDuration);
     }
+    const isDummy = Boolean(en.isDummy || en.kind === 'dummy');
+    if (isDummy) {
+      en.idleRegenTimer = 2.5;
+    }
     if (!inKamuiStasis) {
-      const kbX = opts?.knockbackVec ? opts.knockbackVec.x : Math.cos(hitAngle);
-      const kbY = opts?.knockbackVec ? opts.knockbackVec.y : Math.sin(hitAngle);
-      en.vx += kbX * knockback;
-      en.vy += kbY * knockback;
+      if (!isDummy) {
+        const kbX = opts?.knockbackVec ? opts.knockbackVec.x : Math.cos(hitAngle);
+        const kbY = opts?.knockbackVec ? opts.knockbackVec.y : Math.sin(hitAngle);
+        en.vx += kbX * knockback;
+        en.vy += kbY * knockback;
+      }
       en.squashX = 1.25;
       en.squashY = 0.78;
       if (opts?.stunDuration && opts.stunDuration > 0 && en.hp > 0) {
         en.stunTimer = Math.max(en.stunTimer, opts.stunDuration);
       }
     }
-    if (en.aiState === 'patrol') {
+    if (!isDummy && en.aiState === 'patrol') {
       en.aiState = 'chase';
     }
 
@@ -7355,7 +7770,7 @@ export class GameEngine {
         en.x,
         en.y,
         isCrit ? 16 : 9,
-        en.kind === 'slime' ? '#7cf25b' : '#ff6b81',
+        en.kind === 'slime' ? '#7cf25b' : en.kind === 'dummy' ? '#f59e0b' : '#ff6b81',
         70,
         230,
         3.5,
@@ -7374,6 +7789,16 @@ export class GameEngine {
     }
 
     if (en.hp <= 0 && en.aiState !== 'ko') {
+      if (isDummy) {
+        en.hp = en.maxHp;
+        en.idleRegenTimer = 0;
+        if (!opts?.suppressHitVfx) {
+          this.spawnBurst(en.x, en.y, 16, '#fbbf24', 50, 200, 3.6, true);
+        }
+        this.spawnFloatingText(en.x, en.y - 42, 'HỒI ĐẦY HP', '#fbbf24', 0.95);
+        this.emitHud(true);
+        return;
+      }
       en.hp = 0;
       en.aiState = 'ko';
       en.koTimer = 0.35;
@@ -7929,7 +8354,7 @@ export class GameEngine {
             }
           }
         }
-        if (en.luffyPushRemaining > 0) {
+        if (!(en.isDummy || en.kind === 'dummy') && en.luffyPushRemaining > 0) {
           const pushDt = Math.min(dt, en.luffyPushRemaining);
           const nextX = en.x + en.luffyPushVx * pushDt;
           const nextY = en.y + en.luffyPushVy * pushDt;
@@ -7963,7 +8388,9 @@ export class GameEngine {
             en.luffyPushRemaining = Math.max(0, en.luffyPushRemaining - pushDt);
           }
         }
-        this.resolveEntityWorld(en, en.radius);
+        if (!(en.isDummy || en.kind === 'dummy')) {
+          this.resolveEntityWorld(en, en.radius);
+        }
       }
 
       if (outcome.meleeHitPlayer) {
@@ -7999,27 +8426,13 @@ export class GameEngine {
     this.enemies = this.enemies.filter((e) => !(e.aiState === 'ko' && e.koTimer <= 0));
 
     if (this.enemies.length === 0 && this.phase === 'playing') {
-      if (this.wave < MAX_WAVES) {
-        this.wave += 1;
-        this.enemies = createWaveEnemies(this.wave, this.nextId);
-        for (const en of this.enemies) {
-          this.resolveEntityWorld(en, en.radius);
-        }
-        this.nextId += 20;
-        this.setBanner(
-          this.wave === 2
-            ? 'Đợt 2 — Pháp Sư Đền Cổ Thức Tỉnh'
-            : 'Đợt Cuối — Trấn Giữ Thánh Địa',
-          2.8
-        );
-        this.emitHud(true);
-      } else {
-        this.phase = 'victory';
-        this.sfx.playVictory();
-        this.playActorVoice(this.player, 'win', { priority: 3 });
-        this.syncBodyState('victory');
-        this.emitHud(true);
+      this.enemies = [createTrainingDummy(this.nextId++)];
+      for (const en of this.enemies) {
+        this.resolveEntityWorld(en, en.radius);
+        en.homeX = en.x;
+        en.homeY = en.y;
       }
+      this.emitHud(true);
     }
   }
 
@@ -10316,7 +10729,7 @@ export class GameEngine {
     dst.basicAttackDashRange = basicStats.dashWorld;
     dst.basicAttackWidth = basicStats.widthWorld;
     dst.basicAttackRange = !isBot
-      ? resolveEffectiveBasicAttackRange(src)
+      ? this.getActorDisplayBasicAttackRange(src)
       : basicStats.rangeWorld;
     dst.basicAttackRingAlpha =
       !isBot && this.phase === 'playing' && src.hp > 0

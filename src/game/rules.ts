@@ -22,6 +22,8 @@ export const SKILL_COST = 25;
 export const PVP_HP_MULTIPLIER = 4;
 export const PVP_PLAYER_SPAWN = { x: 560, y: 685 };
 export const PVP_BOT_SPAWN = { x: 1220, y: 685 };
+export const TRAINING_DUMMY_SPAWN = { x: 984, y: 720 };
+export const TRAINING_DUMMY_MAX_HP = 99999;
 
 // Deterministic PRNG for procedural foliage & ruins placement
 export function createSeededRng(seed: number): () => number {
@@ -1671,6 +1673,69 @@ export function createWaveEnemies(wave: number, startId: number): Enemy[] {
   return spawns.map((s, idx) => spawnEnemy(startId + idx, s.kind, s.x, s.y, wave));
 }
 
+export function createTrainingDummy(
+  id = 1,
+  x = TRAINING_DUMMY_SPAWN.x,
+  y = TRAINING_DUMMY_SPAWN.y
+): Enemy {
+  return {
+    id,
+    kind: 'dummy',
+    isDummy: true,
+    idleRegenTimer: 0,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    hp: TRAINING_DUMMY_MAX_HP,
+    maxHp: TRAINING_DUMMY_MAX_HP,
+    speed: 0,
+    damage: 0,
+    aggroRange: 0,
+    attackRange: 0,
+    homeX: x,
+    homeY: y,
+    patrolAngle: 0,
+    patrolTimer: 999,
+    aiState: 'patrol',
+    stateTimer: 0,
+    aimAngle: Math.PI,
+    hitFlashTimer: 0,
+    whiteFlashTimer: 0,
+    koTimer: 0,
+    squashX: 1,
+    squashY: 1,
+    walkDist: 0,
+    didDealAttackDamage: false,
+    stunTimer: 0,
+    rootTimer: 0,
+    silenceTimer: 0,
+    slowTimer: 0,
+    slowPct: 0,
+    oniMarkTimer: 0,
+    thorMarkStacks: 0,
+    thorMarkTimer: 0,
+    thorMarkImmunityTimer: 0,
+    narutoEMarkTimer: 0,
+    narutoCloneStacks: 0,
+    narutoCloneMarkTimer: 0,
+    doraemonTrapTickCd: 0,
+    doraemonEMarkTimer: 0,
+    doraemonSpaceMarkTimer: 0,
+    amaterasuTimer: 0,
+    amaterasuTickTimer: 0,
+    amaterasuSpreadTimer: 0,
+    amaterasuChainEnd: 0,
+    amaterasuPower: 0,
+    amaterasuForm: false,
+    sasukeEMarkTimer: 0,
+    luffyPushVx: 0,
+    luffyPushVy: 0,
+    luffyPushRemaining: 0,
+  };
+}
+
 export function stepEnemyAI(
   enemy: Enemy,
   player: Player,
@@ -1715,6 +1780,30 @@ export function stepEnemyAI(
   if (enemy.slowTimer > 0) {
     enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
     if (enemy.slowTimer === 0) enemy.slowPct = 0;
+  }
+
+  if (enemy.isDummy || enemy.kind === 'dummy') {
+    if (enemy.stunTimer > 0) enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+    enemy.x = enemy.homeX;
+    enemy.y = enemy.homeY;
+    enemy.vx = 0;
+    enemy.vy = 0;
+    enemy.luffyPushRemaining = 0;
+    enemy.luffyPushVx = 0;
+    enemy.luffyPushVy = 0;
+    enemy.aiState = 'patrol';
+    enemy.squashX = lerp(enemy.squashX, 1, clamp(dt * 12, 0, 1));
+    enemy.squashY = lerp(enemy.squashY, 1, clamp(dt * 12, 0, 1));
+    if (enemy.hp <= 0) {
+      enemy.hp = enemy.maxHp;
+      enemy.idleRegenTimer = 0;
+    } else if (enemy.idleRegenTimer && enemy.idleRegenTimer > 0) {
+      enemy.idleRegenTimer = Math.max(0, enemy.idleRegenTimer - dt);
+      if (enemy.idleRegenTimer === 0 && enemy.hp < enemy.maxHp) {
+        enemy.hp = enemy.maxHp;
+      }
+    }
+    return { spawnProjectile: false, meleeHitPlayer: false };
   }
 
   if (enemy.aiState === 'ko') {
@@ -2088,14 +2177,14 @@ export function stepPvpBotDecision(
               ? 300
               : 114
             : bot.heroId === 'apocalypse'
-              ? 540
+              ? 105
               : bot.heroId === 'doraemon'
-                ? 460
+                ? 105
                 : bot.heroId === 'luffy'
                   ? 109
                   : bot.heroId === 'sasuke'
                     ? 118
-                    : 450;
+                    : 105;
 
   const opponentStealthed =
     (opponent.heroId === 'sasuke' && opponent.sasukeStealthTimer > 0) ||

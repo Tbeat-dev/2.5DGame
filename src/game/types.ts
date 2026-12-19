@@ -1,12 +1,13 @@
 import type { HeroId, TankId } from '../catalog/tanks/catalog';
 import type { ZoroSkinId } from '../catalog/zoroCatalog';
 import type { ActorComboRuntime } from './combos/types';
+import type { MobaAutoAttackRuntime } from './basicAutoAttack/types';
 
 export type { HeroId, TankId, ZoroSkinId };
 export type GamePhase = 'title' | 'playing' | 'paused' | 'victory' | 'gameover';
 export type GameMode = 'pve' | 'pvp';
 
-export type EnemyKind = 'slime' | 'skeleton' | 'acolyte';
+export type EnemyKind = 'slime' | 'skeleton' | 'acolyte' | 'dummy';
 export type EnemyAIState = 'patrol' | 'chase' | 'windup' | 'attack' | 'recover' | 'ko';
 export type ChestReward = 'heal' | 'sword';
 
@@ -305,6 +306,7 @@ export interface Player {
   comboResetTimer: number;
   comboChainWindowTimer: number;
   comboRuntime: ActorComboRuntime | null;
+  mobaAutoAttack?: MobaAutoAttackRuntime | null;
   skillCooldown: number;
   attackBuffered: boolean;
   attackBufferTimer: number;
@@ -487,6 +489,8 @@ export interface Enemy {
   luffyPushVx: number;
   luffyPushVy: number;
   luffyPushRemaining: number;
+  isDummy?: boolean;
+  idleRegenTimer?: number;
 }
 
 export interface BotHudSnapshot {

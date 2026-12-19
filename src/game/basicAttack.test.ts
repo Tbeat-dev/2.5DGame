@@ -27,7 +27,7 @@ test('heroes.config.js defines the 4 Liên Quân archetypes and BALANCE scales d
   const m = resolveHeroBasicAttackStats('apocalypse');
   assert.equal(m.archetype, 'marksman');
   assert.equal(m.type, 'projectile');
-  assert.equal(m.rangeWorld, 8 * HERO_UNIT_TO_WORLD * BALANCE.range);
+  assert.equal(m.rangeWorld, 2.5 * HERO_UNIT_TO_WORLD * BALANCE.range);
   assert.equal(m.damage, 70 * BALANCE.damage);
   assert.equal(m.attackSpeed, 1.0 * BALANCE.attackSpeed);
   assert.equal(m.hitDelay, 0.15);
@@ -65,7 +65,7 @@ test('heroes.config.js defines the 4 Liên Quân archetypes and BALANCE scales d
   const g = resolveHeroBasicAttackStats('thor');
   assert.equal(g.archetype, 'mage');
   assert.equal(g.type, 'projectile');
-  assert.equal(g.rangeWorld, 6.5 * HERO_UNIT_TO_WORLD);
+  assert.equal(g.rangeWorld, 2.5 * HERO_UNIT_TO_WORLD);
   assert.equal(g.damage, 50);
   assert.equal(g.attackSpeed, 0.85);
   assert.equal(g.hitDelay, 0.22);
@@ -83,7 +83,7 @@ test('heroes.config.js defines the 4 Liên Quân archetypes and BALANCE scales d
   assert.equal(boosted.damage, 105);
   assert.equal(boosted.attackSpeed, 2.0);
   assert.equal(boosted.cooldownSec, 0.5);
-  assert.equal(boosted.rangeWorld, 8 * 1.25 * HERO_UNIT_TO_WORLD);
+  assert.equal(boosted.rangeWorld, 2.5 * 1.25 * HERO_UNIT_TO_WORLD);
   assert.equal(Object.keys(ARCHETYPE_CONFIG).length, 4);
 });
 
@@ -109,20 +109,20 @@ test('all 10 heroes map cleanly to the 4 archetypes and keys 1-4 resolve represe
 test('selectBasicAttackTarget prioritizes lowest-HP enemy hero, then lowest-HP enemy, then nearest', () => {
   const stats = resolveHeroBasicAttackStats('apocalypse');
   const candidates: BasicAttackTargetCandidate[] = [
-    { id: 1, x: 80, y: 0, radius: 15, hp: 50, isHero: false, alive: true }, // nearest mob
-    { id: 2, x: 200, y: 0, radius: 15, hp: 20, isHero: false, alive: true }, // lower HP mob
-    { id: 3, x: 150, y: 0, radius: 15, hp: 20, isHero: false, alive: true }, // tied low HP, closer
-    { id: 4, x: 500, y: 0, radius: 15, hp: 5, isHero: false, alive: true }, // out of range (500 > 336 + 15)
+    { id: 1, x: 40, y: 0, radius: 15, hp: 50, isHero: false, alive: true }, // nearest mob
+    { id: 2, x: 90, y: 0, radius: 15, hp: 20, isHero: false, alive: true }, // lower HP mob
+    { id: 3, x: 70, y: 0, radius: 15, hp: 20, isHero: false, alive: true }, // tied low HP, closer
+    { id: 4, x: 500, y: 0, radius: 15, hp: 5, isHero: false, alive: true }, // out of range (500 > 105 + 15)
   ];
 
-  // Among non-heroes: picks lowest HP (#2/#3 have 20 HP), tie-broken by nearest (#3 at 150)
+  // Among non-heroes: picks lowest HP (#2/#3 have 20 HP), tie-broken by nearest (#3 at 70)
   const pickedMob = selectBasicAttackTarget(0, 0, stats, candidates);
   assert.equal(pickedMob?.candidate.id, 3);
 
   // Enemy hero in range always beats mob even with higher HP
   const withHero: BasicAttackTargetCandidate[] = [
     ...candidates,
-    { id: 9, x: 280, y: 0, radius: 18, hp: 300, isHero: true, alive: true },
+    { id: 9, x: 95, y: 0, radius: 18, hp: 300, isHero: true, alive: true },
   ];
   const pickedHero = selectBasicAttackTarget(0, 0, stats, withHero);
   assert.equal(pickedHero?.candidate.id, 9);

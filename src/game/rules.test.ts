@@ -49,6 +49,7 @@ import {
   createInitialChests,
   createInitialPlayer,
   createPvpBot,
+  createTrainingDummy,
   createWaveEnemies,
   DEFAULT_ATTACK_SPEED_MULT,
   endDoraemonFlight,
@@ -869,9 +870,10 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
 
   opponent.doraemonEMarkTimer = 2.0;
   const rDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
-  assert.equal(rDec.wantsBasic, true);
+  assert.equal(rDec.wantsBasic, false);
   assert.equal(rDec.wantsR, true);
 
+  doraBot.x = opponent.x + 100;
   doraBot.silenceTimer = 1.0;
   brain.skillThinkTimer = 0;
   const silencedDec = stepPvpBotDecision(doraBot, opponent, world.obstacles, [], brain, 0.016);
@@ -880,6 +882,7 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   assert.equal(silencedDec.wantsE, false);
   assert.equal(silencedDec.wantsR, false);
   doraBot.silenceTimer = 0;
+  doraBot.x = opponent.x + 280;
 
   doraBot.rCd = 7;
   opponent.doraemonEMarkTimer = 0;
@@ -1273,6 +1276,48 @@ test('Updated TANK_ASSET_MAP skill sound mappings exist on disk and are wired in
   assert.ok(engineSource.includes("getTankCatalog('luffy')?.sounds.q"));
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.r, p.isBot ? 0.55 : 0.85"));
   assert.ok(engineSource.includes("getTankCatalog('sasuke')?.sounds.e, p.isBot ? 0.55 : 0.85"));
+});
+
+test('Training dummy stays stationary, never attacks, and restores HP cleanly after combat', () => {
+  const player = createInitialPlayer('naruto', '593', 'pve');
+  const dummy = createTrainingDummy(1);
+
+  assert.equal(dummy.kind, 'dummy');
+  assert.equal(dummy.isDummy, true);
+  assert.equal(dummy.speed, 0);
+  assert.equal(dummy.damage, 0);
+  assert.equal(dummy.hp, dummy.maxHp);
+  assert.ok(dummy.maxHp >= 50000);
+
+  const homeX = dummy.homeX;
+  const homeY = dummy.homeY;
+  dummy.x += 120;
+  dummy.vx = 400;
+  dummy.luffyPushRemaining = 1.0;
+  dummy.hp = 500;
+  dummy.idleRegenTimer = 2.0;
+  dummy.stunTimer = 0.5;
+  dummy.squashX = 1.25;
+
+  const out1 = stepEnemyAI(dummy, player, 0.25, true);
+  assert.equal(out1.meleeHitPlayer, false);
+  assert.equal(out1.spawnProjectile, false);
+  assert.equal(dummy.x, homeX);
+  assert.equal(dummy.y, homeY);
+  assert.equal(dummy.vx, 0);
+  assert.equal(dummy.luffyPushRemaining, 0);
+  assert.equal(dummy.aiState, 'patrol');
+  assert.ok(dummy.stunTimer < 0.5);
+  assert.ok(dummy.squashX < 1.25);
+  assert.equal(dummy.hp, 500);
+
+  stepEnemyAI(dummy, player, 2.0, true);
+  assert.equal(dummy.hp, dummy.maxHp);
+
+  dummy.hp = 0;
+  stepEnemyAI(dummy, player, 0.016, true);
+  assert.equal(dummy.hp, dummy.maxHp);
+  assert.equal(dummy.aiState, 'patrol');
 });
 
 

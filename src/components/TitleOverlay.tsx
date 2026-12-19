@@ -131,8 +131,8 @@ export function TitleOverlay({
               className="w-full text-left"
             >
               <div className="flex flex-col text-left leading-tight">
-                <span className="text-xs font-bold text-[#f3f8ff]">Chinh Chiến PvE</span>
-                <span className="text-[10px] text-[#b4c9de]">Vượt 3 đợt quái vật bảo vệ đền cổ</span>
+                <span className="text-xs font-bold text-[#f3f8ff]">Trường Luyện</span>
+                <span className="text-[10px] text-[#b4c9de]">1 hình nhân bất tử để test chiêu</span>
               </div>
             </NavigationBar>
             <NavigationBar
@@ -319,7 +319,7 @@ export function TitleOverlay({
           >
             {selectedMode === 'pvp'
               ? `Vào Đấu PvP 1v1 (${activeSpec.name} vs Bot ${botSpec.name})`
-              : `Bắt Đầu Chơi (${activeSpec.name})`}
+              : `Vào Trường Luyện (${activeSpec.name})`}
           </NavigationBar>
         </div>
 

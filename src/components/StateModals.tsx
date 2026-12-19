@@ -84,18 +84,18 @@ export function StateModals({
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="rounded-md bg-[#0b111b] border border-white/10 py-3 px-2">
             <div className="text-[11px] text-[#7f95ab] font-semibold">
-              {isPvp ? 'CHẾ ĐỘ' : 'ĐỢT'}
+              CHẾ ĐỘ
             </div>
             <div className="text-lg font-bold text-[#f0f6fc] tabular-nums">
-              {isPvp ? 'PvP 1v1' : `${hud.wave}/${hud.maxWaves}`}
+              {isPvp ? 'PvP 1v1' : 'Trường Luyện'}
             </div>
           </div>
           <div className="rounded-md bg-[#0b111b] border border-white/10 py-3 px-2">
             <div className="text-[11px] text-[#7f95ab] font-semibold">
-              {isPvp ? 'ĐỐI THỦ' : 'ĐÃ HẠ'}
+              ĐỐI THỦ
             </div>
             <div className="text-lg font-bold text-[#3bf0e4] tabular-nums truncate">
-              {isPvp ? `Bot ${botName}` : hud.kills}
+              {isPvp ? `Bot ${botName}` : 'Hình Nhân'}
             </div>
           </div>
           <div className="rounded-md bg-[#0b111b] border border-white/10 py-3 px-2">
