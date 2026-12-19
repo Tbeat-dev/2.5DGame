@@ -6,7 +6,13 @@ import type {
   EnemySnapshot,
   GameEngine,
   GameWorldSnapshot,
+  LuffyGear5CraterSnapshot,
 } from '../game/engine';
+import {
+  LUFFY_GEAR5_CRATER_DURATION,
+  LUFFY_GEAR5_IMPACT_RADIUS,
+  computeLuffyGear5CraterProgress,
+} from '../game/luffyGear5';
 import { resolveTankAnim } from '../catalog/tanks/catalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { isMeleeDuelistHero } from '../game/rules';
@@ -14,7 +20,7 @@ import {
   MELEE_SPRITE_IDLE_FPS,
   MELEE_SPRITE_WALK_DIST_PER_FRAME,
 } from '../game/tankSpriteCatalog';
-import type { HeroId } from '../game/types';
+import type { GameMode, HeroId, ZoroSkinId } from '../game/types';
 import { aimAngleToThreeRotY, type SkillAimState } from '../game/skillTargeting';
 import { SkillIndicator3D } from './SkillIndicator3D';
 import { SkillRangeRing3D } from './SkillRangeRing3D';
@@ -148,6 +154,13 @@ export const GRAPHICS_PRESETS: Record<GraphicsQualityPreset, GraphicsSettings> =
 export interface WorldLoadProgress {
   percent: number;
   stageLabel: string;
+}
+
+export interface WorldLoadOptions {
+  heroId: HeroId;
+  zoroSkin?: ZoroSkinId;
+  mode: GameMode;
+  botHeroId?: HeroId;
 }
 
 export type CameraPresetId = 'hd2d' | 'close' | 'iso';
@@ -385,6 +398,67 @@ export interface ChunkDebugStats {
   activeVfxCount: number;
 }
 
+interface LuffyGear5ActorRig {
+  root: THREE.Group;
+  auraGroup: THREE.Group;
+  auraGlowSprite: THREE.Sprite;
+  auraGlowMat: THREE.SpriteMaterial;
+  auraHalo: THREE.Mesh;
+  auraHaloMat: THREE.MeshBasicMaterial;
+  auraClouds: THREE.Sprite[];
+  auraCloudMat: THREE.SpriteMaterial;
+  targetGroup: THREE.Group;
+  targetShadowMat: THREE.MeshBasicMaterial;
+  targetOuterRingMat: THREE.MeshBasicMaterial;
+  targetInnerRing: THREE.Mesh;
+  targetInnerRingMat: THREE.MeshBasicMaterial;
+  fistGroup: THREE.Group;
+  forearmMesh: THREE.Mesh;
+  fistCoreGroup: THREE.Group;
+  fistBodyMat: THREE.MeshStandardMaterial;
+  fistHakiGlow: THREE.Sprite;
+  fistHakiGlowMat: THREE.SpriteMaterial;
+  fistVortexGroup: THREE.Group;
+  vortexPlaneA: THREE.Mesh;
+  vortexPlaneB: THREE.Mesh;
+  vortexRingMat: THREE.MeshBasicMaterial;
+  vortexClouds: THREE.Sprite[];
+  vortexCloudMat: THREE.SpriteMaterial;
+  whiteBoltMesh: THREE.Mesh;
+  whiteBoltPos: Float32Array;
+  whiteBoltMat: THREE.MeshBasicMaterial;
+  hakiRedBoltMesh: THREE.Mesh;
+  hakiRedBoltPos: Float32Array;
+  hakiRedBoltMat: THREE.MeshBasicMaterial;
+  hakiDarkBoltMesh: THREE.Mesh;
+  hakiDarkBoltPos: Float32Array;
+  hakiDarkBoltMat: THREE.MeshBasicMaterial;
+}
+
+interface LuffyGear5CraterRig {
+  root: THREE.Group;
+  crackMesh: THREE.Mesh;
+  crackMat: THREE.MeshBasicMaterial;
+  shockOuterMesh: THREE.Mesh;
+  shockOuterMat: THREE.MeshBasicMaterial;
+  shockInnerMesh: THREE.Mesh;
+  shockInnerMat: THREE.MeshBasicMaterial;
+  dustGroup: THREE.Group;
+  dustSprites: THREE.Sprite[];
+  dustMats: THREE.SpriteMaterial[];
+  rockMeshes: THREE.Mesh[];
+  rockMat: THREE.MeshStandardMaterial;
+  redBoltMesh: THREE.Mesh;
+  redBoltPos: Float32Array;
+  redBoltMat: THREE.MeshBasicMaterial;
+  darkBoltMesh: THREE.Mesh;
+  darkBoltPos: Float32Array;
+  darkBoltMat: THREE.MeshBasicMaterial;
+  whiteBoltMesh: THREE.Mesh;
+  whiteBoltPos: Float32Array;
+  whiteBoltMat: THREE.MeshBasicMaterial;
+}
+
 const UP_VECTOR = new THREE.Vector3(0, 1, 0);
 const X_VECTOR = new THREE.Vector3(1, 0, 0);
 const Z_VECTOR = new THREE.Vector3(0, 0, 1);
@@ -488,6 +562,8 @@ export class WorldRenderer {
   private lastRenderMs = 0;
   private activeVfxCount = 0;
   private debugStressVfxCount = 0;
+  private luffyGear5Pool: LuffyGear5ActorRig[] = [];
+  private luffyGear5CraterPool: LuffyGear5CraterRig[] = [];
 
   // Shared lightweight geometries for contact shadows, ground rings, slashes, HP bars
   private shadowGeo: THREE.PlaneGeometry;
@@ -1371,8 +1447,11 @@ export class WorldRenderer {
     this.renderer.setSize(width, height, false);
   }
 
-  public async loadWorld(onProgress?: (progress: WorldLoadProgress) => void): Promise<void> {
-    onProgress?.({ percent: 20, stageLabel: 'Đang dựng đấu trường lưới 3D...' });
+  public async loadWorld(
+    onProgress?: (progress: WorldLoadProgress) => void,
+    options?: WorldLoadOptions
+  ): Promise<void> {
+    onProgress?.({ percent: 8, stageLabel: 'Đang dựng đấu trường lưới 3D...' });
     if (!this.gridArena) {
       this.gridArena = createGridArena();
       this.gridArena.accentGroup.visible = this.graphicsSettings.brazierLights;
@@ -1384,24 +1463,42 @@ export class WorldRenderer {
       this.engineRef.setExternal3DCollision(this.buildExternalCollisionConfig());
     }
 
-    onProgress?.({ percent: 55, stageLabel: 'Đang nạp sprite tướng cốt lõi...' });
-    await this.spriteBank.preloadEssentialSprites();
+    const matchHeroes: HeroId[] = [];
+    if (options?.heroId) {
+      matchHeroes.push(options.heroId);
+      if (options.mode === 'pvp' && options.botHeroId && options.botHeroId !== options.heroId) {
+        matchHeroes.push(options.botHeroId);
+      }
+    }
+
+    if (matchHeroes.length > 0) {
+      for (const h of matchHeroes) {
+        this.preloadedHeroIds.add(h);
+      }
+      onProgress?.({ percent: 14, stageLabel: 'Đang nạp sprite & kỹ năng trận hiện tại...' });
+      await this.spriteBank.preloadMatchAssets(matchHeroes, options?.zoroSkin, (loaded, total) => {
+        if (this.disposed || total === 0) return;
+        const pct = 14 + Math.round((loaded / total) * 74);
+        onProgress?.({
+          percent: Math.min(88, pct),
+          stageLabel: `Đang nạp tài nguyên trận đấu (${loaded}/${total})...`,
+        });
+      });
+    } else {
+      onProgress?.({ percent: 14, stageLabel: 'Đang nạp sprite & kỹ năng nhân vật...' });
+      await this.spriteBank.preloadAll((loaded, total) => {
+        if (this.disposed || total === 0) return;
+        const pct = 14 + Math.round((loaded / total) * 74);
+        onProgress?.({
+          percent: Math.min(88, pct),
+          stageLabel: `Đang nạp sprite tướng (${loaded}/${total})...`,
+        });
+      });
+    }
     if (this.disposed) return;
 
-    onProgress?.({ percent: 85, stageLabel: 'Đang khởi tạo bộ nhớ GPU cho hiệu ứng...' });
+    onProgress?.({ percent: 92, stageLabel: 'Đang khởi tạo bộ nhớ GPU cho hiệu ứng...' });
     this.warmupVfxPoolsAndTextures();
-
-    void this.spriteBank.preloadAll().then(() => {
-      if (this.disposed) return;
-      const textures = this.spriteBank.getAllLoadedTextures();
-      for (let i = 0; i < textures.length; i++) {
-        try {
-          this.renderer.initTexture(textures[i]);
-        } catch {
-          // Ignore software WebGL limits
-        }
-      }
-    });
 
     onProgress?.({ percent: 100, stageLabel: 'Sẵn sàng chiến đấu!' });
   }
@@ -1540,13 +1637,21 @@ export class WorldRenderer {
 
     const clip = this.resolveActorAnimClip(actor);
     const dir = angleToDir8(actor.facingAngle - camYaw);
-    const tex = this.spriteBank.getHeroTexture(
-      actor.heroId,
-      actor.zoroSkin,
-      clip.anim,
-      dir,
-      clip.frameIndex
-    );
+    const isLuffyGear5Visual =
+      actor.heroId === 'luffy' && actor.luffyGear5Active && actor.luffyGear5WhiteBlend > 0.05;
+    const tex = isLuffyGear5Visual
+      ? this.spriteBank.getLuffyGear5Texture(
+          clip.anim,
+          clip.frameIndex,
+          actor.luffyGear5Phase !== 'recover'
+        )
+      : this.spriteBank.getHeroTexture(
+          actor.heroId,
+          actor.zoroSkin,
+          clip.anim,
+          dir,
+          clip.frameIndex
+        );
 
     rig.material.map = tex;
     if (actor.whiteFlash) {
@@ -1566,6 +1671,8 @@ export class WorldRenderer {
         rig.material.color.setHex(0x7dd3fc);
       } else if (actor.sasukeStealthActive) {
         rig.material.color.setHex(0xc4b5fd);
+      } else if (isLuffyGear5Visual) {
+        rig.material.color.setHex(0xffffff);
       } else if (isSkillTargeted) {
         rig.material.color.setHex(0xe0f2fe);
       } else {
@@ -1576,8 +1683,9 @@ export class WorldRenderer {
       actor.heroId === 'doraemon' && actor.doraemonFlightActive
         ? 0.52 + 0.09 * Math.sin(this.simTime * 11)
         : 0;
-    const totalLift = flightLift + (actor.spriteLiftMeters || 0);
-    const tiltRad = actor.spriteTiltRad || 0;
+    const gear5Lift = isLuffyGear5Visual ? actor.luffyGear5LiftMeters : 0;
+    const totalLift = flightLift + (actor.spriteLiftMeters || 0) + gear5Lift;
+    const tiltRad = isLuffyGear5Visual ? actor.luffyGear5CartoonTiltRad : (actor.spriteTiltRad || 0);
     const isSpinning = Math.abs(tiltRad) > 0.4;
     const pivotY = isSpinning ? 0.5 : clip.anchorY;
     const spinCenterLift = isSpinning
@@ -1606,6 +1714,8 @@ export class WorldRenderer {
 
     rig.shadow.visible = true;
     rig.shadow.position.set(this.tmp3D.x, groundY + 0.02, this.tmp3D.z);
+    const shadowShrink = gear5Lift > 0.05 ? 1 / (1 + gear5Lift * 0.14) : 1;
+    rig.shadow.scale.set(2.55 * shadowShrink, 1, 1.85 * shadowShrink);
 
     const hasPortalPostIframe =
       actor.heroId === 'doraemon' && actor.iframeTimer > 0 && !actor.doraemonPortalActive && !actor.doraemonFlightActive;
@@ -1619,6 +1729,7 @@ export class WorldRenderer {
       actor.doraemonFlightActive ||
       actor.doraemonPortalActive ||
       actor.luffyChanneling ||
+      actor.luffyGear5Active ||
       actor.sasukeSusanooActive ||
       actor.sasukeCounterStanceActive ||
       actor.sasukeStealthActive ||
@@ -1643,6 +1754,10 @@ export class WorldRenderer {
         rig.ringMaterial.color.setHex(0x22d3ee);
         rig.ringMaterial.opacity = 0.78 + 0.16 * Math.sin(this.simTime * 12);
         rig.ring.scale.setScalar(1.82);
+      } else if (actor.heroId === 'luffy' && actor.luffyGear5Active) {
+        rig.ringMaterial.color.setHex(0xf8fafc);
+        rig.ringMaterial.opacity = 0.72 + 0.2 * Math.sin(this.simTime * 14);
+        rig.ring.scale.setScalar(1.98);
       } else if (actor.heroId === 'luffy' && (actor.luffyChanneling || actor.shield > 0)) {
         rig.ringMaterial.color.setHex(actor.luffyChanneling ? 0xef4444 : 0xcfaeff);
         rig.ringMaterial.opacity = 0.78 + 0.16 * Math.sin(this.simTime * 12);
@@ -3247,7 +3362,8 @@ export class WorldRenderer {
         continue;
       }
 
-      const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z);
+      const elevOffset = fx.elevationMeters ?? 0;
+      const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z) + elevOffset;
       const rig = this.getOrCreateSkillRig(poolIdx++);
       rig.material.map = tex;
       const isThorGlowSprite =
@@ -3313,9 +3429,11 @@ export class WorldRenderer {
       rig.material.blending = useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
       const billboardOrder = resolveBillboardSkillRenderOrder(fx.anim);
       rig.material.opacity = sakugaSpec
-        ? sakugaSpec.kind === 'shield'
-          ? 0.92
-          : 0.96
+        ? fx.anim === 'sakuga_poison_shield_01'
+          ? 0.86
+          : sakugaSpec.kind === 'shield'
+            ? 0.92
+            : 0.96
         : resolveAdditiveVfxOpacity(useAdditive, billboardOrder < HERO_SPRITE_RENDER_ORDER);
       setPlaneSubRectUV(rig.geometry, frame.sx, frame.sy, frame.w, frame.h, imgW, imgH, false);
 
@@ -3646,7 +3764,8 @@ export class WorldRenderer {
           (fx.tankId === '10000046' && fx.anim === 'protect_time') ||
           fx.anim === 'sakuga_thunder_shield_01';
         const isPandaShield =
-          fx.tankId === '10000003' && (fx.anim === 'buff_xiongmao01' || fx.anim === 'buff_xiongmao02');
+          (fx.tankId === '10000003' && (fx.anim === 'buff_xiongmao01' || fx.anim === 'buff_xiongmao02')) ||
+          fx.anim === 'sakuga_poison_shield_01';
         const isApocVertical =
           fx.tankId === '10000072' &&
           (fx.anim === 'skill_tianqi02' || fx.anim === 'si_tianqi01_blow' || fx.anim === 'buff_tianqi03');
@@ -3669,8 +3788,21 @@ export class WorldRenderer {
                         : groundY + 1.45;
         const rawCenterY = basePivotY - this.tmpVec3B.y * cyM;
         const centerY =
-          isChopperAuraTall || isDoraemonDoor || isSasukeSusanooSpirit || isLuffyShield || isPandaShield
-            ? Math.max(groundY + hM * (isDoraemonDoor ? 0.45 : isSasukeSusanooSpirit ? 0.48 : 0.44), rawCenterY)
+          isChopperAuraTall ||
+          isDoraemonDoor ||
+          isSasukeSusanooSpirit ||
+          isLuffyShield ||
+          isPandaShield
+            ? Math.max(
+                groundY +
+                  hM *
+                    (isDoraemonDoor
+                      ? 0.45
+                      : isSasukeSusanooSpirit
+                        ? 0.48
+                        : 0.44),
+                rawCenterY
+              )
             : rawCenterY;
         rig.mesh.position.set(
           this.tmp3D.x + this.tmpVec3A.x * cxM - this.tmpVec3B.x * cyM,
@@ -4999,17 +5131,22 @@ export class WorldRenderer {
     const leadMax = 1.15;
     const leadScale = aimLen > 0.01 ? Math.min(leadMax, aimLen * 0.16) / aimLen : 0;
 
+    const gear5LiftRatio = snap.player.luffyGear5Active
+      ? THREE.MathUtils.clamp(snap.player.luffyGear5LiftMeters / 6.4, 0, 1)
+      : 0;
+    const effZoom = this.zoomScale * (1 + 0.72 * gear5LiftRatio);
+
     const targetX = this.tmp3D.x + aimDx3D * leadScale;
-    const targetY = groundY + 1.05;
+    const targetY = groundY + 1.05 + snap.player.luffyGear5LiftMeters * 0.44;
     const targetZ = this.tmp3D.z + aimDz3D * leadScale;
 
     if (!this.camInitialized) {
       this.camFocusPos.set(targetX, targetY, targetZ);
       this.camLookTarget.set(targetX, targetY, targetZ);
       this.camCurrentPos.set(
-        targetX + effOffsetX * this.zoomScale,
-        targetY + effOffsetY * this.zoomScale,
-        targetZ + effOffsetZ * this.zoomScale
+        targetX + effOffsetX * effZoom,
+        targetY + effOffsetY * effZoom,
+        targetZ + effOffsetZ * effZoom
       );
       this.camInitialized = true;
     } else {
@@ -5018,9 +5155,9 @@ export class WorldRenderer {
       this.camFocusPos.z = THREE.MathUtils.damp(this.camFocusPos.z, targetZ, 10, dt);
     }
 
-    const desiredCamX = this.camFocusPos.x + effOffsetX * this.zoomScale;
-    const desiredCamY = this.camFocusPos.y + effOffsetY * this.zoomScale;
-    const desiredCamZ = this.camFocusPos.z + effOffsetZ * this.zoomScale;
+    const desiredCamX = this.camFocusPos.x + effOffsetX * effZoom;
+    const desiredCamY = this.camFocusPos.y + effOffsetY * effZoom;
+    const desiredCamZ = this.camFocusPos.z + effOffsetZ * effZoom;
 
     this.camCurrentPos.x = THREE.MathUtils.damp(this.camCurrentPos.x, desiredCamX, 9, dt);
     this.camCurrentPos.y = THREE.MathUtils.damp(this.camCurrentPos.y, desiredCamY, 9, dt);
@@ -5275,11 +5412,11 @@ export class WorldRenderer {
     const snap = engine.getSnapshot();
     if (!this.preloadedHeroIds.has(snap.player.heroId)) {
       this.preloadedHeroIds.add(snap.player.heroId);
-      this.spriteBank.preloadHeroSkills(snap.player.heroId);
+      void this.spriteBank.preloadHero(snap.player.heroId, snap.player.zoroSkin);
     }
     if (snap.bot && !this.preloadedHeroIds.has(snap.bot.heroId)) {
       this.preloadedHeroIds.add(snap.bot.heroId);
-      this.spriteBank.preloadHeroSkills(snap.bot.heroId);
+      void this.spriteBank.preloadHero(snap.bot.heroId, snap.bot.zoroSkin);
     }
     const aimKey = snap.skillAim.active
       ? `${snap.skillAim.slot}|${snap.skillAim.isCanceled ? 1 : 0}|${Math.round(snap.skillAim.aimAngle * 10)}|${Math.round(snap.skillAim.targetX)}|${Math.round(snap.skillAim.targetY)}`
@@ -5296,7 +5433,12 @@ export class WorldRenderer {
       snap.player.basicAttackRingAlpha > 0.01
         ? `${Math.round(snap.player.basicAttackRange)}:${Math.round(snap.player.basicAttackRingAlpha * 10)}`
         : '0';
-    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${this.attackZoneDebugEnabled ? 1 : 0}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}`;
+    const g5Key = snap.player.luffyGear5Active
+      ? `g5:${snap.player.luffyGear5Phase}:${snap.luffyGear5Craters.length}`
+      : snap.luffyGear5Craters.length > 0
+        ? `c:${snap.luffyGear5Craters.length}`
+        : '';
+    this.lastRenderedStateKey = `${snap.phase}|${snap.player.heroId}|${basicRingKey}|${this.attackZoneDebugEnabled ? 1 : 0}|${snap.bot?.heroId ?? ''}|${aimKey}|${ringKey}|${g5Key}`;
     const camYaw = this.getActiveCamYaw();
 
     this.updateCameraRig(snap, clampedDt);
@@ -5314,6 +5456,8 @@ export class WorldRenderer {
     this.updateActorRig(this.playerRig, snap.player, camYaw, Boolean(snap.bot), false);
     const botTargeted = Boolean(snap.bot && this.targetedEnemyIdSet.has(snap.bot.id));
     this.updateActorRig(this.botRig, snap.bot, camYaw, true, botTargeted);
+    this.updateLuffyGear5Actors(snap);
+    this.updateLuffyGear5Craters(snap);
     this.updateSasukeDecoys(snap, camYaw);
     this.updateNarutoClones(snap, camYaw);
     this.updateKakashiWoodDecoys(snap);
@@ -5345,6 +5489,7 @@ export class WorldRenderer {
       snap.projectiles.length +
       snap.slashes.length +
       snap.zones.length +
+      snap.luffyGear5Craters.length +
       this.debugStressVfxCount;
 
     const tRenderStart = performance.now();
@@ -5365,6 +5510,1116 @@ export class WorldRenderer {
       }
     }
     this.lastWallMs = nowWallMs;
+  }
+
+  private static fillBoltRibbons(
+    arr: Float32Array,
+    boltCount: number,
+    segsPerBolt: number,
+    minR: number,
+    maxR: number,
+    yCenter: number,
+    ySpread: number,
+    baseWidth: number,
+    seed: number,
+    tick: number,
+    groundFan: boolean
+  ): void {
+    // Each segment emits 2 triangles (6 vertices = 18 floats) forming a crisp tapered ribbon
+    let ptr = 0;
+    for (let b = 0; b < boltCount; b++) {
+      const h0 = Math.sin((b + 1) * 12.9898 + tick * 7.23 + seed * 3.17) * 43758.5453;
+      const f0 = h0 - Math.floor(h0);
+      const baseTheta = groundFan
+        ? (b / boltCount) * Math.PI * 2 + (f0 - 0.5) * 0.45
+        : f0 * Math.PI * 2;
+      const h1 = Math.sin((b + 1) * 78.233 + tick * 11.41 + seed * 5.13) * 29831.19;
+      const f1 = h1 - Math.floor(h1);
+      const basePhi = groundFan ? 0.08 + f1 * 0.28 : (f1 - 0.5) * Math.PI * 0.85;
+
+      let prevX = Math.cos(baseTheta) * minR * Math.cos(basePhi);
+      let prevY = yCenter + Math.sin(basePhi) * minR * (groundFan ? 0.35 : 1);
+      let prevZ = Math.sin(baseTheta) * minR * Math.cos(basePhi);
+
+      for (let s = 1; s <= segsPerBolt; s++) {
+        const u = s / segsPerBolt;
+        const jhA = Math.sin((b * 17 + s) * 43.17 + tick * 19.7 + seed) * 19432.7;
+        const jA = jhA - Math.floor(jhA) - 0.5;
+        const jhB = Math.sin((b * 29 + s) * 91.53 + tick * 23.1 + seed * 2) * 31942.3;
+        const jB = jhB - Math.floor(jhB) - 0.5;
+
+        const rad = THREE.MathUtils.lerp(minR, maxR, u);
+        const theta = baseTheta + jA * (groundFan ? 0.48 : 0.78) * (1 - u * 0.28);
+        const curY =
+          yCenter +
+          (groundFan
+            ? Math.sin(u * Math.PI) * ySpread + jB * 0.45
+            : Math.sin(basePhi) * rad + jB * ySpread);
+        const curX = Math.cos(theta) * rad;
+        const curZ = Math.sin(theta) * rad;
+
+        const tx = curX - prevX;
+        const ty = curY - prevY;
+        const tz = curZ - prevZ;
+        let sx = -tz;
+        let sy = 0;
+        let sz = tx;
+        let slen = Math.hypot(sx, sy, sz);
+        if (slen < 1e-4) {
+          sx = 0;
+          sy = 1;
+          sz = 0;
+          slen = 1;
+        } else if (!groundFan) {
+          sy = Math.abs(ty) * 0.35 + slen * 0.35;
+          slen = Math.hypot(sx, sy, sz);
+        }
+        const inv = 1 / slen;
+        const w0 = baseWidth * (1 - ((s - 1) / segsPerBolt) * 0.68);
+        const w1 = baseWidth * (1 - u * 0.85);
+        const px0 = sx * inv * w0;
+        const py0 = sy * inv * w0;
+        const pz0 = sz * inv * w0;
+        const px1 = sx * inv * w1;
+        const py1 = sy * inv * w1;
+        const pz1 = sz * inv * w1;
+
+        const ax = prevX - px0, ay = prevY - py0, az = prevZ - pz0;
+        const bx = prevX + px0, by = prevY + py0, bz = prevZ + pz0;
+        const cx = curX - px1, cy = curY - py1, cz = curZ - pz1;
+        const dx = curX + px1, dy = curY + py1, dz = curZ + pz1;
+
+        arr[ptr++] = ax; arr[ptr++] = ay; arr[ptr++] = az;
+        arr[ptr++] = bx; arr[ptr++] = by; arr[ptr++] = bz;
+        arr[ptr++] = cx; arr[ptr++] = cy; arr[ptr++] = cz;
+        arr[ptr++] = bx; arr[ptr++] = by; arr[ptr++] = bz;
+        arr[ptr++] = dx; arr[ptr++] = dy; arr[ptr++] = dz;
+        arr[ptr++] = cx; arr[ptr++] = cy; arr[ptr++] = cz;
+
+        prevX = curX;
+        prevY = curY;
+        prevZ = curZ;
+      }
+    }
+  }
+
+  private getGear5CloudTexture(): THREE.Texture {
+    const key = 'luffy:gear5Cloud';
+    const existing = this.loadedTextures.get(key);
+    if (existing) return existing;
+
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, size, size);
+
+    const puffs: Array<[number, number, number, string, string]> = [
+      [128, 148, 72, 'rgba(203,213,225,0.68)', 'rgba(148,163,184,0)'],
+      [84, 134, 58, 'rgba(226,232,240,0.78)', 'rgba(203,213,225,0)'],
+      [172, 134, 58, 'rgba(226,232,240,0.78)', 'rgba(203,213,225,0)'],
+      [108, 108, 62, 'rgba(255,255,255,0.92)', 'rgba(241,245,249,0)'],
+      [152, 110, 56, 'rgba(255,255,255,0.9)', 'rgba(241,245,249,0)'],
+      [128, 92, 54, 'rgba(255,255,255,0.96)', 'rgba(255,255,255,0)'],
+    ];
+    for (const [px, py, pr, inner, outer] of puffs) {
+      const g = ctx.createRadialGradient(px, py - pr * 0.14, pr * 0.08, px, py, pr);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.58, inner.replace(/0\.\d+\)$/, '0.45)'));
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.loadedTextures.set(key, tex);
+    return tex;
+  }
+
+  private getGear5HakiGlowTexture(): THREE.Texture {
+    const key = 'luffy:gear5HakiGlow';
+    const existing = this.loadedTextures.get(key);
+    if (existing) return existing;
+
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const cx = size * 0.5;
+    const grad = ctx.createRadialGradient(cx, cx, 12, cx, cx, 124);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.28, 'rgba(239, 68, 68, 0.62)');
+    grad.addColorStop(0.62, 'rgba(153, 27, 27, 0.25)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cx, 124, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.loadedTextures.set(key, tex);
+    return tex;
+  }
+
+  private getGear5VortexTexture(): THREE.Texture {
+    const key = 'luffy:gear5Vortex';
+    const existing = this.loadedTextures.get(key);
+    if (existing) return existing;
+
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    ctx.clearRect(0, 0, size, size);
+
+    ctx.lineCap = 'round';
+    const arms = 6;
+    for (let a = 0; a < arms; a++) {
+      const startAng = (a / arms) * Math.PI * 2;
+      const steps = 22;
+      for (let s = 0; s < steps; s++) {
+        const u0 = s / steps;
+        const u1 = (s + 1) / steps;
+        const ang0 = startAng + u0 * 2.15;
+        const ang1 = startAng + u1 * 2.15;
+        const r0 = 58 + u0 * 54 + (a % 2) * 8;
+        const r1 = 58 + u1 * 54 + (a % 2) * 8;
+        const alpha = Math.sin(u0 * Math.PI) * 0.78;
+        const width = (1 - Math.abs(u0 - 0.5) * 1.7) * 10 + 1.5;
+        ctx.strokeStyle = a % 3 === 0 ? `rgba(254,226,226,${alpha})` : `rgba(248,250,252,${alpha})`;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang0) * r0, cy + Math.sin(ang0) * r0);
+        ctx.lineTo(cx + Math.cos(ang1) * r1, cy + Math.sin(ang1) * r1);
+        ctx.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.loadedTextures.set(key, tex);
+    return tex;
+  }
+
+  private getGear5ShockwaveTexture(): THREE.Texture {
+    const key = 'luffy:gear5Shockwave';
+    const existing = this.loadedTextures.get(key);
+    if (existing) return existing;
+
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    ctx.clearRect(0, 0, size, size);
+
+    const grad = ctx.createRadialGradient(cx, cy, 130, cx, cy, 248);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.14)');
+    grad.addColorStop(0.76, 'rgba(255, 255, 255, 0.94)');
+    grad.addColorStop(0.84, 'rgba(255, 255, 255, 0.55)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 248, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 36; i++) {
+      const ang = (i / 36) * Math.PI * 2 + Math.sin(i * 5.7) * 0.04;
+      const rIn = 185 + ((i * 19) % 24);
+      const rOut = 232 + ((i * 11) % 20);
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 2 + (i % 3);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+      ctx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.loadedTextures.set(key, tex);
+    return tex;
+  }
+
+  private getGear5CrackTexture(): THREE.Texture {
+    const key = 'luffy:gear5CrackV2';
+    const existing = this.loadedTextures.get(key);
+    if (existing) return existing;
+
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    ctx.clearRect(0, 0, size, size);
+
+    const pitGrad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 228);
+    pitGrad.addColorStop(0, 'rgba(7, 6, 9, 0.94)');
+    pitGrad.addColorStop(0.18, 'rgba(20, 14, 16, 0.78)');
+    pitGrad.addColorStop(0.36, 'rgba(42, 34, 30, 0.44)');
+    pitGrad.addColorStop(0.58, 'rgba(120, 113, 108, 0.14)');
+    pitGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = pitGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+    ctx.fill();
+
+    const drawTaperedFissure = (
+      x0: number,
+      y0: number,
+      angle: number,
+      length: number,
+      baseW: number,
+      seed: number,
+      depth: number
+    ) => {
+      const steps = depth === 0 ? 10 : 6;
+      const pts: Array<[number, number]> = [[x0, y0]];
+      let px = x0;
+      let py = y0;
+      let ang = angle;
+      const segLen = length / steps;
+      for (let s = 1; s <= steps; s++) {
+        const h = Math.sin(seed * 31.7 + s * 17.3) * 43758.5453;
+        const j = h - Math.floor(h) - 0.5;
+        ang += j * (depth === 0 ? 0.42 : 0.52);
+        px += Math.cos(ang) * segLen;
+        py += Math.sin(ang) * segLen;
+        pts.push([px, py]);
+      }
+
+      const left: Array<[number, number]> = [];
+      const right: Array<[number, number]> = [];
+      for (let i = 0; i < pts.length; i++) {
+        const u = i / (pts.length - 1);
+        const w = baseW * Math.pow(1 - u, 1.45);
+        const pPrev = pts[Math.max(0, i - 1)];
+        const pNext = pts[Math.min(pts.length - 1, i + 1)];
+        const tx = pNext[0] - pPrev[0];
+        const ty = pNext[1] - pPrev[1];
+        const tl = Math.max(1e-3, Math.hypot(tx, ty));
+        const nx = -ty / tl;
+        const ny = tx / tl;
+        left.push([pts[i][0] + nx * w, pts[i][1] + ny * w]);
+        right.push([pts[i][0] - nx * w, pts[i][1] - ny * w]);
+      }
+
+      ctx.save();
+      ctx.translate(1.5, 1.5);
+      ctx.fillStyle = 'rgba(214, 211, 209, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      if (depth === 0) {
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.62)';
+        ctx.lineWidth = Math.max(0.8, baseW * 0.26);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        const endIdx = Math.max(2, Math.floor(pts.length * 0.48));
+        for (let i = 1; i <= endIdx; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+
+        const b1 = pts[Math.min(pts.length - 2, 3)];
+        const b2 = pts[Math.min(pts.length - 2, 5)];
+        drawTaperedFissure(b1[0], b1[1], angle + 0.58, length * 0.36, baseW * 0.48, seed + 13, 1);
+        drawTaperedFissure(b2[0], b2[1], angle - 0.62, length * 0.28, baseW * 0.38, seed + 29, 1);
+      }
+    };
+
+    const primaryRays = 13;
+    for (let i = 0; i < primaryRays; i++) {
+      const h = Math.sin(i * 19.3 + 4.1) * 43758.5453;
+      const f = h - Math.floor(h);
+      const ang = (i / primaryRays) * Math.PI * 2 + (f - 0.5) * 0.26;
+      const len = 148 + f * 82;
+      const baseW = 5.5 + (i % 3) * 2.2;
+      drawTaperedFissure(cx + Math.cos(ang) * 14, cy + Math.sin(ang) * 14, ang, len, baseW, i * 7 + 1, 0);
+    }
+
+    ctx.strokeStyle = 'rgba(9, 9, 11, 0.85)';
+    ctx.lineWidth = 3.2;
+    for (let c = 0; c < 6; c++) {
+      const a0 = (c / 6) * Math.PI * 2 + 0.12;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42 + (c % 2) * 10, a0, a0 + 0.68);
+      ctx.stroke();
+    }
+
+    for (let p = 0; p < 48; p++) {
+      const h1 = Math.sin(p * 12.7 + 1.3) * 43758.5453;
+      const h2 = Math.sin(p * 78.2 + 9.1) * 29831.19;
+      const ang = (h1 - Math.floor(h1)) * Math.PI * 2;
+      const dist = 24 + (h2 - Math.floor(h2)) * 185;
+      const r = 1.4 + (p % 4) * 1.1;
+      ctx.fillStyle = p % 3 === 0 ? 'rgba(168,162,158,0.48)' : 'rgba(28,25,23,0.68)';
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.loadedTextures.set(key, tex);
+    return tex;
+  }
+
+  private getOrCreateLuffyGear5Rig(index: number): LuffyGear5ActorRig {
+    let rig = this.luffyGear5Pool[index];
+    if (rig) return rig;
+
+    const root = new THREE.Group();
+    this.vfxGroup.add(root);
+    const cloudTex = this.getGear5CloudTexture();
+    const hakiGlowTex = this.getGear5HakiGlowTexture();
+    const vortexTex = this.getGear5VortexTexture();
+
+    const auraGroup = new THREE.Group();
+    root.add(auraGroup);
+
+    const auraGlowMat = new THREE.SpriteMaterial({
+      map: hakiGlowTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const auraGlowSprite = new THREE.Sprite(auraGlowMat);
+    auraGlowSprite.scale.setScalar(3.6);
+    auraGlowSprite.renderOrder = 5;
+    auraGroup.add(auraGlowSprite);
+
+    const auraHaloMat = new THREE.MeshBasicMaterial({
+      map: vortexTex,
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const auraHalo = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), auraHaloMat);
+    auraHalo.renderOrder = 5;
+    auraGroup.add(auraHalo);
+
+    const auraCloudMat = new THREE.SpriteMaterial({
+      map: cloudTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    const auraClouds: THREE.Sprite[] = [];
+    for (let c = 0; c < 6; c++) {
+      const s = new THREE.Sprite(auraCloudMat);
+      s.renderOrder = 6;
+      auraGroup.add(s);
+      auraClouds.push(s);
+    }
+
+    const targetGroup = new THREE.Group();
+    root.add(targetGroup);
+
+    const targetShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x05070a,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const targetShadow = new THREE.Mesh(this.discGeo, targetShadowMat);
+    targetShadow.renderOrder = 2;
+    targetGroup.add(targetShadow);
+
+    const targetOuterRingMat = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const targetOuterRing = new THREE.Mesh(this.crispRingGeo, targetOuterRingMat);
+    targetOuterRing.renderOrder = 3;
+    targetGroup.add(targetOuterRing);
+
+    const targetInnerRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const targetInnerRing = new THREE.Mesh(this.crispRingGeo, targetInnerRingMat);
+    targetInnerRing.renderOrder = 3;
+    targetGroup.add(targetInnerRing);
+
+    // Colossal Bajrang Gun Arm & Fist — Matte Obsidian Armament Haki + Crimson Rim Glow
+    const fistGroup = new THREE.Group();
+    root.add(fistGroup);
+
+    const fistBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x0e0914,
+      emissive: 0x5c0a14,
+      emissiveIntensity: 0.45,
+      roughness: 0.58,
+      metalness: 0.38,
+    });
+
+    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.0, 14), fistBodyMat);
+    forearmMesh.renderOrder = 6;
+    fistGroup.add(forearmMesh);
+
+    const fistCoreGroup = new THREE.Group();
+    fistCoreGroup.renderOrder = 6;
+    fistGroup.add(fistCoreGroup);
+
+    const cuffMat = new THREE.MeshStandardMaterial({
+      color: 0x1c0810,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.55,
+      roughness: 0.52,
+      metalness: 0.4,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const wristCollar = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.085, 10, 22), cuffMat);
+    wristCollar.rotation.x = Math.PI / 2;
+    wristCollar.position.set(0, 0.52, 0);
+    fistCoreGroup.add(wristCollar);
+
+    const palmMesh = new THREE.Mesh(new THREE.SphereGeometry(0.8, 18, 14), fistBodyMat);
+    palmMesh.scale.set(1.08, 0.9, 0.92);
+    fistCoreGroup.add(palmMesh);
+
+    const knuckleGeo = new THREE.SphereGeometry(0.3, 12, 10);
+    for (let k = 0; k < 4; k++) {
+      const kn = new THREE.Mesh(knuckleGeo, fistBodyMat);
+      kn.position.set(-0.52 + k * 0.35, -0.66, 0.28);
+      kn.scale.set(0.95, 1.12, 0.96);
+      fistCoreGroup.add(kn);
+    }
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.31, 12, 10), fistBodyMat);
+    thumb.position.set(0.74, -0.26, 0.34);
+    thumb.scale.set(0.9, 1.18, 0.94);
+    fistCoreGroup.add(thumb);
+
+    const fistHakiGlowMat = new THREE.SpriteMaterial({
+      map: hakiGlowTex,
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const fistHakiGlow = new THREE.Sprite(fistHakiGlowMat);
+    fistHakiGlow.scale.setScalar(3.4);
+    fistHakiGlow.renderOrder = 5;
+    fistCoreGroup.add(fistHakiGlow);
+
+    const fistVortexGroup = new THREE.Group();
+    fistCoreGroup.add(fistVortexGroup);
+
+    const vortexRingMat = new THREE.MeshBasicMaterial({
+      map: vortexTex,
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const vortexGeo = new THREE.PlaneGeometry(4.2, 4.2);
+    const vortexPlaneA = new THREE.Mesh(vortexGeo, vortexRingMat);
+    vortexPlaneA.rotation.x = Math.PI * 0.44;
+    vortexPlaneA.renderOrder = 7;
+    fistVortexGroup.add(vortexPlaneA);
+
+    const vortexPlaneB = new THREE.Mesh(vortexGeo, vortexRingMat);
+    vortexPlaneB.rotation.set(Math.PI * 0.54, 0.35, 0.25);
+    vortexPlaneB.scale.setScalar(1.18);
+    vortexPlaneB.renderOrder = 7;
+    fistVortexGroup.add(vortexPlaneB);
+
+    const vortexCloudMat = new THREE.SpriteMaterial({
+      map: cloudTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+    });
+    const vortexClouds: THREE.Sprite[] = [];
+    for (let c = 0; c < 8; c++) {
+      const sp = new THREE.Sprite(vortexCloudMat);
+      sp.renderOrder = 7;
+      fistVortexGroup.add(sp);
+      vortexClouds.push(sp);
+    }
+
+    const createBoltRibbon = (
+      boltCount: number,
+      segs: number,
+      color: number,
+      opacity: number,
+      additive: boolean,
+      order: number
+    ) => {
+      const arr = new Float32Array(boltCount * segs * 18);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      fistCoreGroup.add(mesh);
+      return { mesh, arr, mat };
+    };
+
+    const dBolts = createBoltRibbon(5, 4, 0x09040c, 0.94, false, 8);
+    const rBolts = createBoltRibbon(7, 4, 0xef4444, 0.94, true, 9);
+    const wBolts = createBoltRibbon(6, 4, 0xffffff, 0.98, true, 10);
+
+    rig = {
+      root,
+      auraGroup,
+      auraGlowSprite,
+      auraGlowMat,
+      auraHalo,
+      auraHaloMat,
+      auraClouds,
+      auraCloudMat,
+      targetGroup,
+      targetShadowMat,
+      targetOuterRingMat,
+      targetInnerRing,
+      targetInnerRingMat,
+      fistGroup,
+      forearmMesh,
+      fistCoreGroup,
+      fistBodyMat,
+      fistHakiGlow,
+      fistHakiGlowMat,
+      fistVortexGroup,
+      vortexPlaneA,
+      vortexPlaneB,
+      vortexRingMat,
+      vortexClouds,
+      vortexCloudMat,
+      whiteBoltMesh: wBolts.mesh,
+      whiteBoltPos: wBolts.arr,
+      whiteBoltMat: wBolts.mat,
+      hakiRedBoltMesh: rBolts.mesh,
+      hakiRedBoltPos: rBolts.arr,
+      hakiRedBoltMat: rBolts.mat,
+      hakiDarkBoltMesh: dBolts.mesh,
+      hakiDarkBoltPos: dBolts.arr,
+      hakiDarkBoltMat: dBolts.mat,
+    };
+    this.luffyGear5Pool[index] = rig;
+    return rig;
+  }
+
+  private updateLuffyGear5Actors(snap: GameWorldSnapshot): void {
+    let idx = 0;
+    const actors = snap.bot ? [snap.player, snap.bot] : [snap.player];
+
+    for (let ai = 0; ai < actors.length; ai++) {
+      const actor = actors[ai];
+      if (!actor || actor.hp <= 0 || actor.heroId !== 'luffy' || !actor.luffyGear5Active) continue;
+
+      const rig = this.getOrCreateLuffyGear5Rig(idx++);
+      rig.root.visible = true;
+
+      world2DTo3D(actor.x, actor.y, this.tmp3D);
+      const luffyX = this.tmp3D.x;
+      const luffyZ = this.tmp3D.z;
+      const luffyGroundY = this.resolveWalkableGroundY(luffyX, luffyZ);
+      const luffyY = luffyGroundY + actor.luffyGear5LiftMeters + 1.1;
+
+      rig.auraGroup.visible = actor.luffyGear5ChakraIntensity > 0.03;
+      if (rig.auraGroup.visible) {
+        const ci = actor.luffyGear5ChakraIntensity;
+        rig.auraGroup.position.set(luffyX, luffyY, luffyZ);
+        rig.auraGlowMat.opacity = 0.68 * Math.min(1.15, ci);
+        const gs = 3.5 + 0.45 * Math.sin(this.simTime * 10);
+        rig.auraGlowSprite.scale.setScalar(gs);
+        rig.auraHaloMat.opacity = 0.56 * Math.min(1.15, ci);
+        rig.auraHalo.quaternion.copy(this.camera.quaternion);
+        rig.auraHalo.rotateZ(this.simTime * 3.8);
+        rig.auraCloudMat.opacity = 0.86 * Math.min(1, ci);
+
+        for (let c = 0; c < rig.auraClouds.length; c++) {
+          const ang = this.simTime * 3.1 + (c / rig.auraClouds.length) * Math.PI * 2;
+          const rOrb = 1.18 + 0.16 * Math.sin(this.simTime * 8 + c);
+          rig.auraClouds[c].position.set(
+            Math.cos(ang) * rOrb,
+            0.12 + 0.34 * Math.sin(ang * 2 + this.simTime * 4.5),
+            Math.sin(ang) * rOrb * 0.72
+          );
+          const s = 1.1 + 0.25 * Math.sin(this.simTime * 9 + c * 1.4);
+          rig.auraClouds[c].scale.set(s * 1.25, s * 0.9, 1);
+        }
+      }
+
+      world2DTo3D(actor.luffyGear5TargetX, actor.luffyGear5TargetY, this.tmp3DTarget);
+      const tGroundY = this.resolveWalkableGroundY(this.tmp3DTarget.x, this.tmp3DTarget.z);
+      const tRadius3d = LUFFY_GEAR5_IMPACT_RADIUS / WORLD_SCALE_K;
+      const showTelegraph =
+        actor.luffyGear5Phase === 'ascend' ||
+        actor.luffyGear5Phase === 'charge' ||
+        actor.luffyGear5Phase === 'dive';
+      rig.targetGroup.visible = showTelegraph;
+      if (showTelegraph) {
+        rig.targetGroup.position.set(this.tmp3DTarget.x, tGroundY + 0.055, this.tmp3DTarget.z);
+        rig.targetGroup.scale.set(tRadius3d, 1, tRadius3d);
+        const pulse = (this.simTime * 1.8) % 1;
+        rig.targetInnerRing.scale.setScalar(0.32 + pulse * 0.68);
+        rig.targetInnerRingMat.opacity = (1 - pulse) * 0.78;
+        rig.targetShadowMat.opacity = actor.luffyGear5Phase === 'dive' ? 0.56 : 0.32;
+        rig.targetOuterRingMat.opacity = 0.78 + 0.16 * Math.sin(this.simTime * 14);
+      }
+
+      const recScale =
+        actor.luffyGear5Phase === 'recover'
+          ? Math.max(0, 1 - (actor.luffyGear5Elapsed - 1.02) / 0.18)
+          : 1;
+      const showFist =
+        actor.luffyGear5FistVisible && actor.luffyGear5FistScale > 0.05 && recScale > 0.02;
+      rig.fistGroup.visible = showFist;
+      if (showFist) {
+        const aim = actor.luffyGear5AimAngle;
+        const backX = -Math.cos(aim);
+        const backZ = -Math.sin(aim);
+        const pullbackM = actor.luffyGear5ArmPullback * 4.8;
+
+        let fistX: number;
+        let fistY: number;
+        let fistZ: number;
+        if (actor.luffyGear5Phase === 'dive') {
+          const p = THREE.MathUtils.clamp((actor.luffyGear5Elapsed - 0.78) / 0.24, 0, 1);
+          const shoulderX = luffyX + backX * 2.4;
+          const shoulderZ = luffyZ + backZ * 2.4 - 0.6;
+          const shoulderY = luffyY + 1.75 + pullbackM * 0.24;
+          fistX = THREE.MathUtils.lerp(shoulderX, this.tmp3DTarget.x, p);
+          fistZ = THREE.MathUtils.lerp(shoulderZ, this.tmp3DTarget.z, p);
+          fistY = THREE.MathUtils.lerp(shoulderY, tGroundY + 2.0, p);
+        } else if (actor.luffyGear5Phase === 'recover') {
+          fistX = this.tmp3DTarget.x;
+          fistZ = this.tmp3DTarget.z;
+          fistY = tGroundY + 1.4;
+        } else {
+          fistX = luffyX + backX * (2.2 + pullbackM * 0.65);
+          fistZ = luffyZ + backZ * (2.2 + pullbackM * 0.65) - 1.1;
+          fistY = luffyY + 1.55 + pullbackM * 0.26;
+        }
+
+        const fScale = actor.luffyGear5FistScale * 0.7 * recScale;
+        rig.fistCoreGroup.position.set(fistX, fistY, fistZ);
+        rig.fistCoreGroup.scale.setScalar(fScale);
+        rig.fistCoreGroup.rotation.set(0.32, -aim, 0);
+
+        const armDx = fistX - luffyX;
+        const armDy = fistY - (luffyY + 0.35);
+        const armDz = fistZ - luffyZ;
+        const armLen = Math.max(0.2, Math.hypot(armDx, armDy, armDz));
+        rig.forearmMesh.visible = actor.luffyGear5Phase !== 'recover';
+        this.tmpVec3A.set(armDx / armLen, armDy / armLen, armDz / armLen);
+        rig.forearmMesh.quaternion.setFromUnitVectors(UP_VECTOR, this.tmpVec3A);
+        rig.forearmMesh.scale.set(
+          Math.max(0.38, fScale * 0.4),
+          armLen * 0.5,
+          Math.max(0.38, fScale * 0.4)
+        );
+        rig.forearmMesh.position.set(
+          (luffyX + fistX) * 0.5,
+          (luffyY + 0.35 + fistY) * 0.5,
+          (luffyZ + fistZ) * 0.5
+        );
+
+        rig.fistBodyMat.emissiveIntensity = 0.4 + 0.25 * Math.sin(this.simTime * 18);
+        rig.fistHakiGlowMat.opacity = (0.62 + 0.18 * Math.sin(this.simTime * 20)) * recScale;
+        rig.fistHakiGlow.scale.setScalar(3.35 + 0.25 * Math.sin(this.simTime * 16));
+
+        const vInt = actor.luffyGear5VortexIntensity * recScale;
+        rig.fistVortexGroup.visible = vInt > 0.04;
+        if (rig.fistVortexGroup.visible) {
+          rig.vortexPlaneA.rotation.z = this.simTime * 6.8;
+          rig.vortexPlaneB.rotation.z = -this.simTime * 5.6;
+          rig.vortexRingMat.opacity = 0.72 * Math.min(1, vInt);
+          rig.vortexCloudMat.opacity = 0.85 * Math.min(1, vInt);
+          for (let c = 0; c < rig.vortexClouds.length; c++) {
+            const a = this.simTime * 5.2 + (c / rig.vortexClouds.length) * Math.PI * 2;
+            const rr = 1.65 + (c % 2) * 0.36;
+            rig.vortexClouds[c].position.set(
+              Math.cos(a) * rr,
+              Math.sin(a * 2 + this.simTime * 4) * 0.45,
+              Math.sin(a) * rr
+            );
+            const cs = 1.15 + (c % 3) * 0.26;
+            rig.vortexClouds[c].scale.set(cs * 1.35, cs * 0.92, 1);
+          }
+        }
+
+        const boltTick = Math.floor(this.simTime * 22);
+        rig.hakiDarkBoltMat.opacity = 0.92 * recScale;
+        rig.hakiRedBoltMat.opacity = 0.94 * recScale;
+        rig.whiteBoltMat.opacity = 0.98 * recScale;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.hakiDarkBoltPos, 5, 4, 0.85, 2.55, 0, 0.75, 0.105, ai * 23 + 19, boltTick + 5, false
+        );
+        (rig.hakiDarkBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.hakiRedBoltPos, 7, 4, 0.85, 2.75, 0, 0.85, 0.085, ai * 17 + 7, boltTick + 3, false
+        );
+        (rig.hakiRedBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.whiteBoltPos, 6, 4, 0.8, 2.35, 0, 0.7, 0.064, ai * 13 + 1, boltTick, false
+        );
+        (rig.whiteBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      }
+    }
+
+    for (let i = idx; i < this.luffyGear5Pool.length; i++) {
+      this.luffyGear5Pool[i].root.visible = false;
+    }
+  }
+
+  private getOrCreateLuffyGear5CraterRig(index: number): LuffyGear5CraterRig {
+    let rig = this.luffyGear5CraterPool[index];
+    if (rig) return rig;
+
+    const root = new THREE.Group();
+    this.vfxGroup.add(root);
+    const cloudTex = this.getGear5CloudTexture();
+    const shockTex = this.getGear5ShockwaveTexture();
+
+    const crackMat = new THREE.MeshBasicMaterial({
+      map: this.getGear5CrackTexture(),
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    const crackMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), crackMat);
+    crackMesh.rotation.x = -Math.PI / 2;
+    crackMesh.renderOrder = 3;
+    root.add(crackMesh);
+
+    const shockOuterMat = new THREE.MeshBasicMaterial({
+      map: shockTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const shockOuterMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shockOuterMat);
+    shockOuterMesh.rotation.x = -Math.PI / 2;
+    shockOuterMesh.renderOrder = 7;
+    root.add(shockOuterMesh);
+
+    const shockInnerMat = new THREE.MeshBasicMaterial({
+      map: shockTex,
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const shockInnerMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shockInnerMat);
+    shockInnerMesh.rotation.x = -Math.PI / 2;
+    shockInnerMesh.renderOrder = 6;
+    root.add(shockInnerMesh);
+
+    const dustGroup = new THREE.Group();
+    root.add(dustGroup);
+    const dustSprites: THREE.Sprite[] = [];
+    const dustMats: THREE.SpriteMaterial[] = [];
+    const dustColors = [0xffffff, 0xf5f5f4, 0xe7e5e4, 0xd6d3d1];
+    for (let d = 0; d < 18; d++) {
+      const mat = new THREE.SpriteMaterial({
+        map: cloudTex,
+        color: dustColors[d % dustColors.length],
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.renderOrder = 6;
+      dustGroup.add(sp);
+      dustSprites.push(sp);
+      dustMats.push(mat);
+    }
+
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x57534e,
+      roughness: 0.94,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.95,
+    });
+    const rockGeo = new THREE.DodecahedronGeometry(0.42, 0);
+    const rockMeshes: THREE.Mesh[] = [];
+    for (let r = 0; r < 14; r++) {
+      const rm = new THREE.Mesh(rockGeo, rockMat);
+      rm.renderOrder = 5;
+      root.add(rm);
+      rockMeshes.push(rm);
+    }
+
+    const createCraterRibbon = (
+      boltCount: number,
+      segs: number,
+      color: number,
+      opacity: number,
+      additive: boolean,
+      order: number
+    ) => {
+      const arr = new Float32Array(boltCount * segs * 18);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      root.add(mesh);
+      return { mesh, arr, mat };
+    };
+
+    const darkB = createCraterRibbon(6, 4, 0x09040c, 0.92, false, 7);
+    const redB = createCraterRibbon(8, 4, 0xef4444, 0.94, true, 8);
+    const whiteB = createCraterRibbon(5, 4, 0xffffff, 0.96, true, 9);
+
+    rig = {
+      root,
+      crackMesh,
+      crackMat,
+      shockOuterMesh,
+      shockOuterMat,
+      shockInnerMesh,
+      shockInnerMat,
+      dustGroup,
+      dustSprites,
+      dustMats,
+      rockMeshes,
+      rockMat,
+      redBoltMesh: redB.mesh,
+      redBoltPos: redB.arr,
+      redBoltMat: redB.mat,
+      darkBoltMesh: darkB.mesh,
+      darkBoltPos: darkB.arr,
+      darkBoltMat: darkB.mat,
+      whiteBoltMesh: whiteB.mesh,
+      whiteBoltPos: whiteB.arr,
+      whiteBoltMat: whiteB.mat,
+    };
+    this.luffyGear5CraterPool[index] = rig;
+    return rig;
+  }
+
+  private updateLuffyGear5Craters(snap: GameWorldSnapshot): void {
+    const craters: readonly LuffyGear5CraterSnapshot[] = snap.luffyGear5Craters;
+    let poolIdx = 0;
+
+    for (let i = 0; i < craters.length; i++) {
+      const cr = craters[i];
+      world2DTo3D(cr.x, cr.y, this.tmp3D);
+      const r3d = cr.radius / WORLD_SCALE_K;
+      if (!this.isInScene(this.tmp3D.x, this.camFocusPos.y, this.tmp3D.z, r3d + 10)) continue;
+
+      const groundY = this.groundHeightAt(this.tmp3D.x, this.tmp3D.z);
+      const prog = computeLuffyGear5CraterProgress(
+        cr.elapsed,
+        cr.duration || LUFFY_GEAR5_CRATER_DURATION
+      );
+      const rig = this.getOrCreateLuffyGear5CraterRig(poolIdx++);
+      rig.root.visible = true;
+      rig.root.position.set(this.tmp3D.x, groundY + 0.04, this.tmp3D.z);
+
+      rig.crackMesh.visible = prog.crackOpacity > 0.01;
+      rig.crackMesh.scale.setScalar(r3d * 1.24);
+      rig.crackMesh.rotation.z = (cr.id % 7) * 0.45;
+      rig.crackMat.opacity = prog.crackOpacity;
+
+      const showShock = prog.shockwaveOpacity > 0.01;
+      rig.shockOuterMesh.visible = showShock;
+      rig.shockInnerMesh.visible = showShock;
+      if (showShock) {
+        const sr = r3d * prog.shockwaveScale * 1.15;
+        rig.shockOuterMesh.position.set(0, 0.16, 0);
+        rig.shockOuterMesh.scale.setScalar(sr);
+        rig.shockOuterMat.opacity = prog.shockwaveOpacity * 0.94;
+
+        rig.shockInnerMesh.position.set(0, 0.1, 0);
+        rig.shockInnerMesh.scale.setScalar(sr * 0.78);
+        rig.shockInnerMat.opacity = prog.shockwaveOpacity * 0.88;
+      }
+
+      rig.dustGroup.visible = prog.dustOpacity > 0.01;
+      if (rig.dustGroup.visible) {
+        for (let d = 0; d < rig.dustSprites.length; d++) {
+          const sp = rig.dustSprites[d];
+          const mat = rig.dustMats[d];
+          const ringTier = d < 7 ? 0.32 : 0.78;
+          const ang = (d / rig.dustSprites.length) * Math.PI * 2 + cr.id * 0.7 + prog.progress * 0.3;
+          const radial = r3d * ringTier * prog.dustScale;
+          const lift = (0.85 + (d % 4) * 0.42) * (0.45 + prog.progress * 1.15);
+          sp.position.set(Math.cos(ang) * radial, lift, Math.sin(ang) * radial);
+          const puffScale = (4.6 + (d % 3) * 1.85) * prog.dustScale;
+          sp.scale.set(puffScale * 1.25, puffScale * 0.88, 1);
+          mat.opacity = prog.dustOpacity * (ringTier < 0.5 ? 0.72 : 0.58);
+        }
+      }
+
+      const rockActive = cr.elapsed < 2.0;
+      rig.rockMat.opacity = rockActive ? Math.min(1, (2.0 - cr.elapsed) / 0.45) : 0;
+      for (let r = 0; r < rig.rockMeshes.length; r++) {
+        const rm = rig.rockMeshes[r];
+        rm.visible = rockActive;
+        if (!rockActive) continue;
+        const ang = (r / rig.rockMeshes.length) * Math.PI * 2 + (cr.id % 5) * 0.37;
+        const speed = 5.0 + (r % 4) * 1.9;
+        const vUp = 7.4 + (r % 3) * 2.2;
+        const g = 21.0;
+        const t = cr.elapsed;
+        const tLand1 = (2 * vUp) / g;
+        const vBounce = vUp * 0.34;
+        const tLand2 = tLand1 + (2 * vBounce) / g;
+        let h = 0.16;
+        let dist = 0;
+        let spin = 0;
+        if (t < tLand1) {
+          h = Math.max(0.16, 0.16 + vUp * t - 0.5 * g * t * t);
+          dist = speed * t;
+          spin = t;
+        } else if (t < tLand2) {
+          const tb = t - tLand1;
+          h = Math.max(0.16, 0.16 + vBounce * tb - 0.5 * g * tb * tb);
+          dist = speed * tLand1 + speed * 0.42 * tb;
+          spin = tLand1 + tb * 0.5;
+        } else {
+          h = 0.16;
+          dist = speed * tLand1 + speed * 0.42 * (tLand2 - tLand1);
+          spin = tLand1 + (tLand2 - tLand1) * 0.5;
+        }
+        rm.position.set(Math.cos(ang) * dist, h, Math.sin(ang) * dist);
+        rm.rotation.set(spin * (4 + r), spin * (3 + r * 0.5), 0);
+        const s = 0.68 + (r % 3) * 0.28;
+        rm.scale.set(s, s * 0.78, s * 0.88);
+      }
+
+      const showBolts = prog.lightningOpacity > 0.02;
+      rig.redBoltMesh.visible = showBolts;
+      rig.darkBoltMesh.visible = showBolts;
+      rig.whiteBoltMesh.visible = showBolts;
+      if (showBolts) {
+        const boltTick = Math.floor(this.simTime * 16);
+        rig.darkBoltMat.opacity = prog.lightningOpacity * 0.92;
+        rig.redBoltMat.opacity = prog.lightningOpacity * 0.96;
+        rig.whiteBoltMat.opacity = prog.lightningOpacity * 0.94;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.darkBoltPos, 6, 4, 0.9, r3d * 0.92, 0.25, 1.35, 0.24, cr.id * 17 + 5, boltTick + 2, true
+        );
+        (rig.darkBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.redBoltPos, 8, 4, 1.0, r3d * 1.02, 0.35, 1.75, 0.19, cr.id * 11 + 1, boltTick, true
+        );
+        (rig.redBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+        WorldRenderer.fillBoltRibbons(
+          rig.whiteBoltPos, 5, 4, 0.8, r3d * 0.84, 0.45, 1.55, 0.12, cr.id * 23 + 9, boltTick + 4, true
+        );
+        (rig.whiteBoltMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      }
+    }
+
+    for (let i = poolIdx; i < this.luffyGear5CraterPool.length; i++) {
+      this.luffyGear5CraterPool[i].root.visible = false;
+    }
   }
 
   public dispose(): void {
@@ -5435,6 +6690,8 @@ export class WorldRenderer {
     this.narutoClonePool.length = 0;
     this.bulletSheetPool.length = 0;
     this.floatTextPool.length = 0;
+    this.luffyGear5Pool.length = 0;
+    this.luffyGear5CraterPool.length = 0;
 
     this.envTarget.dispose();
     this.pmremGenerator.dispose();

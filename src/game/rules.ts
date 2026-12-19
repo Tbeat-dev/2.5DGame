@@ -125,7 +125,7 @@ export function getRpgSkillCost(heroId: HeroId, slot: 'q' | 'e' | 'r'): number {
     case 'doraemon':
       return slot === 'q' ? 25 : slot === 'e' ? 35 : 60;
     case 'luffy':
-      return slot === 'q' ? 25 : slot === 'e' ? 40 : 55;
+      return slot === 'q' ? 25 : slot === 'e' ? 40 : 40;
     case 'sasuke':
       return slot === 'r' ? 100 : 0;
     case 'naruto':
@@ -235,7 +235,7 @@ export function createInitialPlayer(
   } else if (heroId === 'luffy') {
     qMaxCd = 8;
     eMaxCd = 10;
-    rMaxCd = 25;
+    rMaxCd = 10;
   } else if (heroId === 'sasuke') {
     qMaxCd = 6;
     eMaxCd = 8;
@@ -395,6 +395,14 @@ export function createInitialPlayer(
     luffyPassiveCd: 0,
     luffyChannelTimer: 0,
     luffyChannelAngle: 0,
+    luffyGear5Active: false,
+    luffyGear5Elapsed: 0,
+    luffyGear5StartX: 0,
+    luffyGear5StartY: 0,
+    luffyGear5TargetX: 0,
+    luffyGear5TargetY: 0,
+    luffyGear5Power: 0,
+    luffyGear5Impacted: false,
 
     sasukeSusanooTimer: 0,
     sasukeIndraReadyTimer: 0,
@@ -1310,6 +1318,12 @@ export function computeLuffyPushCollisionDamage(targetMaxHp: number): number {
 export function applyLuffyRCooldownReset(actor: Pick<Player, 'heroId' | 'rCd'>): boolean {
   if (actor.heroId !== 'luffy') return false;
   actor.rCd = 0;
+  return true;
+}
+
+export function applyLuffyECooldownReset(actor: Pick<Player, 'heroId' | 'eCd'>): boolean {
+  if (actor.heroId !== 'luffy') return false;
+  actor.eCd = 0;
   return true;
 }
 
@@ -2290,12 +2304,12 @@ export function stepPvpBotDecision(
         wantsE = true;
       }
     } else if (bot.heroId === 'luffy') {
-      if (canE && canMove && dist <= 212) {
+      if (canR && canMove && !bot.luffyGear5Active && dist <= 420) {
+        wantsR = true;
+      } else if (canE && canMove && dist <= 212) {
         wantsE = true;
       } else if (canQ && dist <= 212 && hasLineOfSight) {
         wantsQ = true;
-      } else if (canR && dist <= 212) {
-        wantsR = true;
       }
     } else if (bot.heroId === 'sasuke') {
       if (canR && bot.sasukeIndraReadyTimer > 0 && dist <= 212 && !opponentStealthed) {

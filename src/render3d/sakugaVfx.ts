@@ -38,7 +38,8 @@ export type SakugaAnimKey =
   | 'sakuga_rock_impact_03'
   | 'sakuga_light_slash_01'
   | 'sakuga_light_impact_01'
-  | 'sakuga_light_impact_02';
+  | 'sakuga_light_impact_02'
+  | 'sakuga_poison_shield_01';
 
 /**
  * Pixel analysis of `kanaworks-sakuga-vfx` `*_slash_01.png` flipbooks shows the crescent
@@ -357,6 +358,19 @@ export const SAKUGA_FLIPBOOK_SPECS: Record<SakugaAnimKey, SakugaFlipbookSpec> = 
     flashHex: 0xd9f99d,
     cssColor: '#d9f99d',
   },
+  sakuga_poison_shield_01: {
+    key: 'sakuga_poison_shield_01',
+    url: '/vfx/sakuga/poison_shield_01.png',
+    cols: 8,
+    rows: 5,
+    cellW: 256,
+    cellH: 256,
+    frames: 40,
+    fps: 30,
+    kind: 'shield',
+    flashHex: 0x93e24d,
+    cssColor: '#a9e871',
+  },
 };
 
 export function buildSakugaGridFrames(spec: SakugaFlipbookSpec): TankAnimFrame[] {
@@ -420,6 +434,62 @@ export function isSakugaShieldAnim(animKey: string): boolean {
 
 export function getAllSakugaAtlasUrls(): string[] {
   return Object.values(SAKUGA_FLIPBOOK_SPECS).map((s) => s.url);
+}
+
+const HERO_SAKUGA_KEYS: Partial<Record<HeroId, readonly SakugaAnimKey[]>> = {
+  zoro: [
+    'sakuga_wind_slash_01',
+    'sakuga_wind_impact_01',
+    'sakuga_wind_impact_02',
+    'sakuga_wind_vortex_01',
+  ],
+  luffy: [
+    'sakuga_fire_slash_01',
+    'sakuga_fire_impact_01',
+    'sakuga_fire_impact_03',
+    'sakuga_light_slash_01',
+    'sakuga_light_impact_02',
+    'sakuga_thunder_shield_01',
+    'sakuga_thunder_impact_02',
+    'sakuga_wind_vortex_01',
+    'sakuga_wind_impact_02',
+    'sakuga_dark_impact_03',
+    'sakuga_rock_impact_03',
+  ],
+  naruto: [
+    'sakuga_light_slash_01',
+    'sakuga_light_impact_01',
+    'sakuga_light_impact_02',
+    'sakuga_fire_slash_01',
+    'sakuga_fire_impact_01',
+  ],
+  kakashi: [
+    'sakuga_thunder_slash_01',
+    'sakuga_thunder_impact_01',
+    'sakuga_thunder_impact_02',
+  ],
+  sasuke: [
+    'sakuga_dark_slash_01',
+    'sakuga_dark_impact_01',
+    'sakuga_dark_impact_02',
+    'sakuga_dark_impact_03',
+    'sakuga_thunder_slash_01',
+  ],
+  panda: [
+    'sakuga_rock_slash_01',
+    'sakuga_rock_impact_01',
+    'sakuga_rock_impact_02',
+    'sakuga_rock_impact_03',
+    'sakuga_light_impact_01',
+    'sakuga_light_impact_02',
+    'sakuga_poison_shield_01',
+  ],
+};
+
+export function getHeroSakugaAtlasUrls(heroId: HeroId): string[] {
+  const keys = HERO_SAKUGA_KEYS[heroId];
+  if (!keys || keys.length === 0) return [];
+  return Array.from(new Set(keys.map((k) => SAKUGA_FLIPBOOK_SPECS[k].url)));
 }
 
 export const MELEE_SAKUGA_HERO_IDS: readonly HeroId[] = [

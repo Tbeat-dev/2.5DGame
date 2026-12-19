@@ -23,13 +23,28 @@ import {
 } from '../render3d/ornateRingAtlas';
 import { MAX_SKILL_CAST_RINGS, type SkillCastRingSnapshot } from '../render3d/SkillRangeRing3D';
 import {
+  LUFFY_GEAR5_CAST_RANGE,
+  LUFFY_GEAR5_CRATER_DURATION,
+  LUFFY_GEAR5_DAMAGE_MULT,
+  LUFFY_GEAR5_DIVE_END,
+  LUFFY_GEAR5_IMPACT_RADIUS,
+  LUFFY_GEAR5_KNOCKBACK_IMPULSE,
+  LUFFY_GEAR5_SHIELD_SEC,
+  LUFFY_GEAR5_STUN_SEC,
+  LUFFY_GEAR5_TOTAL_DURATION,
+  computeLuffyGear5Kinematics,
+  computeLuffyGear5OutwardVector,
+  type LuffyGear5CraterState,
+  type LuffyGear5Phase,
+} from './luffyGear5';
+import {
   activateSasukeCounter,
   advanceSpriteEffectLifetime,
   applyAmaterasuIgnite,
   applyChestReward,
   applyDoraemonMark,
+  applyLuffyECooldownReset,
   applyLuffyPhysicalMitigation,
-  applyLuffyRCooldownReset,
   applyNarutoBasicHitPassive,
   applyNarutoCloneStack,
   applyPlayerDamageWithShield,
@@ -120,9 +135,18 @@ import {
 import {
   NARUTO_CLONE_DAMAGE_RATIO,
   NARUTO_CLONE_DURATION_SEC,
+  NARUTO_CLONE_E_BLAST_RADIUS_PX,
+  NARUTO_CLONE_E_CONTACT_PAD_PX,
+  NARUTO_CLONE_E_POWER_MULT,
+  NARUTO_CLONE_E_PULL_DIST_PX,
+  NARUTO_CLONE_E_RANGE_PX,
+  NARUTO_CLONE_E_RETREAT_PX,
+  createNarutoCloneEDashMotion,
   createNarutoCloneState,
   resolveNarutoCloneAnimState,
+  resolveNarutoCloneEAimAngle,
   stepNarutoCloneSunAI,
+  type NarutoCloneForcedMotion,
   type NarutoCloneState,
 } from './narutoClone';
 import { resolveMeleeSakugaComboVfx } from '../render3d/sakugaVfx';
@@ -145,6 +169,7 @@ import {
   isMobaBasicAttackEnabledForHero,
   mobaMetersToWorld,
   mobaWorldToMeters,
+  scaleAtlasLayerForCycle,
   stepMobaAutoAttack,
   type MobaAutoAttackDebugSnapshot,
   type MobaAutoAttackEvents,
@@ -240,6 +265,20 @@ export interface ActorSnapshot {
   doraemonFlightActive: boolean;
   doraemonPortalActive: boolean;
   luffyChanneling: boolean;
+  luffyGear5Active: boolean;
+  luffyGear5Phase: LuffyGear5Phase;
+  luffyGear5Elapsed: number;
+  luffyGear5LiftMeters: number;
+  luffyGear5FistScale: number;
+  luffyGear5ArmPullback: number;
+  luffyGear5WhiteBlend: number;
+  luffyGear5ChakraIntensity: number;
+  luffyGear5CartoonTiltRad: number;
+  luffyGear5VortexIntensity: number;
+  luffyGear5FistVisible: boolean;
+  luffyGear5AimAngle: number;
+  luffyGear5TargetX: number;
+  luffyGear5TargetY: number;
   sasukeSusanooActive: boolean;
   sasukeStealthActive: boolean;
   sasukeCounterStanceActive: boolean;
@@ -358,6 +397,16 @@ export interface SpriteEffectSnapshot {
   isSpherical: boolean;
   flipY?: boolean;
   tiltRad?: number;
+  elevationMeters?: number;
+}
+
+export interface LuffyGear5CraterSnapshot {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  elapsed: number;
+  duration: number;
 }
 
 export interface ZoneSnapshot {
@@ -451,6 +500,7 @@ export interface GameWorldSnapshot {
   atlasFx: readonly AtlasFxSnapshotItem[];
   skillAim: Readonly<SkillAimState>;
   castRings: readonly SkillCastRingSnapshot[];
+  luffyGear5Craters: readonly LuffyGear5CraterSnapshot[];
 }
 
 interface PooledSkillCastRing {
@@ -651,6 +701,20 @@ export class GameEngine {
     doraemonFlightActive: false,
     doraemonPortalActive: false,
     luffyChanneling: false,
+    luffyGear5Active: false,
+    luffyGear5Phase: 'inactive',
+    luffyGear5Elapsed: 0,
+    luffyGear5LiftMeters: 0,
+    luffyGear5FistScale: 0,
+    luffyGear5ArmPullback: 0,
+    luffyGear5WhiteBlend: 0,
+    luffyGear5ChakraIntensity: 0,
+    luffyGear5CartoonTiltRad: 0,
+    luffyGear5VortexIntensity: 0,
+    luffyGear5FistVisible: false,
+    luffyGear5AimAngle: 0,
+    luffyGear5TargetX: 0,
+    luffyGear5TargetY: 0,
     sasukeSusanooActive: false,
     sasukeStealthActive: false,
     sasukeCounterStanceActive: false,
@@ -710,6 +774,20 @@ export class GameEngine {
     doraemonFlightActive: false,
     doraemonPortalActive: false,
     luffyChanneling: false,
+    luffyGear5Active: false,
+    luffyGear5Phase: 'inactive',
+    luffyGear5Elapsed: 0,
+    luffyGear5LiftMeters: 0,
+    luffyGear5FistScale: 0,
+    luffyGear5ArmPullback: 0,
+    luffyGear5WhiteBlend: 0,
+    luffyGear5ChakraIntensity: 0,
+    luffyGear5CartoonTiltRad: 0,
+    luffyGear5VortexIntensity: 0,
+    luffyGear5FistVisible: false,
+    luffyGear5AimAngle: 0,
+    luffyGear5TargetX: 0,
+    luffyGear5TargetY: 0,
     sasukeSusanooActive: false,
     sasukeStealthActive: false,
     sasukeCounterStanceActive: false,
@@ -754,6 +832,9 @@ export class GameEngine {
   private readonly snapshotAtlasFxOut: AtlasFxSnapshotItem[] = [];
   private readonly snapshotClonePool: NarutoCloneSnapshot[] = [];
   private readonly snapshotClonesOut: NarutoCloneSnapshot[] = [];
+  private luffyGear5Craters: LuffyGear5CraterState[] = [];
+  private readonly snapshotGear5CraterPool: LuffyGear5CraterSnapshot[] = [];
+  private readonly snapshotGear5CratersOut: LuffyGear5CraterSnapshot[] = [];
   private skillAimState: SkillAimState = createEmptySkillAimState();
   private skillAimStartMs = 0;
   private skillAimTouchNormX = 0;
@@ -790,6 +871,7 @@ export class GameEngine {
     atlasFx: this.snapshotAtlasFxOut,
     skillAim: this.snapshotSkillAimObj,
     castRings: this.snapshotCastRingsOut,
+    luffyGear5Craters: this.snapshotGear5CratersOut,
   };
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
@@ -992,6 +1074,7 @@ export class GameEngine {
     this.spriteEffects = [];
     this.atlasFx = [];
     this.zones = [];
+    this.luffyGear5Craters = [];
     this.narutoClones = [];
     this.narutoFocusTargetByOwner = {
       player: { id: 0, timer: 0 },
@@ -1065,6 +1148,7 @@ export class GameEngine {
     this.spriteEffects = [];
     this.atlasFx = [];
     this.zones = [];
+    this.luffyGear5Craters = [];
     this.narutoClones = [];
     this.narutoFocusTargetByOwner = {
       player: { id: 0, timer: 0 },
@@ -1468,6 +1552,7 @@ export class GameEngine {
       p.windupTimer > 0 ||
       p.forcedMotion ||
       p.luffyChannelTimer > 0 ||
+      (p.luffyGear5Active && p.luffyGear5Elapsed < LUFFY_GEAR5_DIVE_END) ||
       (p.comboRuntime && !canCancelComboStep(p.comboRuntime.elapsed, p.comboRuntime.duration))
     ) {
       return false;
@@ -1708,7 +1793,7 @@ export class GameEngine {
     if (p.hp <= 0) return false;
     if (p.windupTimer > 0 && (slot === null || p.windupSlot === slot)) return true;
     if (p.forcedMotion !== null) return true;
-    if (p.heroId === 'luffy' && slot === 'r' && p.luffyChannelTimer > 0) return true;
+    if (p.heroId === 'luffy' && slot === 'r' && (p.luffyChannelTimer > 0 || p.luffyGear5Active)) return true;
     if (p.heroId === 'zoro' && slot === 'r' && p.parryTimer > 0) return true;
     if (p.heroId === 'kakashi' && slot === 'r' && p.kakashiVanishTimer > 0) return true;
     if (p.heroId === 'sasuke' && slot === 'e' && p.sasukeCounterStanceTimer > 0) return true;
@@ -2231,7 +2316,9 @@ export class GameEngine {
     attachZoneId?: number,
     maxDuration?: number,
     flipY?: boolean,
-    tiltRad?: number
+    tiltRad?: number,
+    attachCloneId?: number,
+    elevationMeters?: number
   ): void {
     this.spriteEffects.push({
       id: this.nextId++,
@@ -2249,10 +2336,12 @@ export class GameEngine {
       attachTag,
       attachProjectileId,
       attachZoneId,
+      attachCloneId,
       maxDuration,
       isSpherical,
       flipY,
       tiltRad,
+      elevationMeters,
     });
   }
 
@@ -2839,6 +2928,189 @@ export class GameEngine {
     }
   }
 
+  private stepActorLuffyGear5(p: Player, dt: number): boolean {
+    if (!p.luffyGear5Active) return false;
+    if (p.hp <= 0) {
+      p.luffyGear5Active = false;
+      p.luffyGear5Elapsed = 0;
+      return false;
+    }
+
+    const owner = this.getActorOwnerKey(p);
+    p.luffyGear5Elapsed += dt;
+
+    if (!p.luffyGear5Impacted && p.luffyGear5Elapsed >= LUFFY_GEAR5_DIVE_END) {
+      p.luffyGear5Impacted = true;
+      p.x = p.luffyGear5TargetX;
+      p.y = p.luffyGear5TargetY;
+      this.resolveEntityWorld(p, p.radius);
+      this.triggerLuffyGear5Impact(p, owner);
+    }
+
+    if (p.luffyGear5Elapsed >= LUFFY_GEAR5_TOTAL_DURATION) {
+      p.luffyGear5Active = false;
+      p.luffyGear5Elapsed = 0;
+      p.squashX = 1;
+      p.squashY = 1;
+      return false;
+    }
+
+    const kin = computeLuffyGear5Kinematics(
+      true,
+      p.luffyGear5Elapsed,
+      p.luffyGear5StartX,
+      p.luffyGear5StartY,
+      p.luffyGear5TargetX,
+      p.luffyGear5TargetY,
+      p.facingAngle
+    );
+
+    if (kin.phase !== 'recover') {
+      p.x = kin.x;
+      p.y = kin.y;
+      p.vx = 0;
+      p.vy = 0;
+      p.isMoving = false;
+      p.facingAngle = kin.aimAngle;
+      p.squashX = kin.cartoonSquashX;
+      p.squashY = kin.cartoonSquashY;
+      p.attackBuffered = false;
+
+      if (Math.random() < (kin.phase === 'dive' ? 0.85 : 0.45)) {
+        const sparkCol =
+          kin.phase === 'charge' && Math.random() < 0.45
+            ? '#dc2626'
+            : Math.random() < 0.25
+              ? '#111827'
+              : '#ffffff';
+        this.spawnParticle(
+          p.x + (Math.random() - 0.5) * 44,
+          p.y + (Math.random() - 0.5) * 44,
+          (Math.random() - 0.5) * 90,
+          (Math.random() - 0.5) * 90,
+          3.4,
+          sparkCol,
+          0.32,
+          true,
+          0.14
+        );
+      }
+      if (kin.phase === 'dive' && Math.random() < 0.78) {
+        this.afterImages.push({
+          x: p.x,
+          y: p.y,
+          facingAngle: p.facingAngle,
+          alpha: 0.72,
+          tint: '#ffffff',
+        });
+      }
+      return true;
+    }
+
+    // During 'recover' phase after ground impact, Luffy can immediately move or chain skills while white aura fades
+    return false;
+  }
+
+  private triggerLuffyGear5Impact(p: Player, owner: 'player' | 'bot'): void {
+    this.spriteEffects = this.spriteEffects.filter(
+      (fx) => !(fx.attachTag === 'luffyGear5Vortex' && fx.attachOwner === owner)
+    );
+
+    const slamDmg = Math.max(1, Math.round(p.luffyGear5Power * LUFFY_GEAR5_DAMAGE_MULT));
+    const slamRadius = LUFFY_GEAR5_IMPACT_RADIUS;
+    const shieldAmt = Math.max(8, Math.round(p.maxHp * 0.15));
+
+    p.shield = Math.max(p.shield, shieldAmt);
+    p.shieldTimer = LUFFY_GEAR5_SHIELD_SEC;
+    p.shieldSource = 'luffyR';
+    this.spriteEffects = this.spriteEffects.filter(
+      (fx) => !(fx.attachTag === 'luffyShield' && fx.attachOwner === owner)
+    );
+    this.spawnSpriteEffect(
+      'sakuga_thunder_shield_01',
+      p.x,
+      p.y,
+      0,
+      0.88,
+      true,
+      true,
+      '10000046',
+      'luffyShield',
+      owner,
+      1,
+      undefined,
+      false,
+      undefined,
+      LUFFY_GEAR5_SHIELD_SEC
+    );
+
+    // Layer kanaworks-sakuga-vfx impact flipbooks + Luffy existing radial impact atlas
+    this.spawnSpriteEffect('sakuga_dark_impact_03', p.x, p.y, p.facingAngle, 1.56, false, false, undefined, undefined, owner, 0.96);
+    this.spawnSpriteEffect('sakuga_thunder_impact_02', p.x, p.y, p.facingAngle, 1.48, false, false, undefined, undefined, owner, 1.0);
+    this.spawnSpriteEffect('sakuga_rock_impact_03', p.x, p.y, p.facingAngle, 1.32, false, false, undefined, undefined, owner, 0.72);
+    this.spawnSpriteEffect('sakuga_wind_impact_02', p.x, p.y, p.facingAngle, 1.54, false, false, undefined, undefined, owner, 0.95);
+    this.spawnSpriteEffect('sakuga_light_impact_02', p.x, p.y, p.facingAngle, 1.24, false, false, undefined, undefined, owner, 0.76);
+    this.spawnSpriteEffect('normal_bullet_blow', p.x, p.y, 0, 1.42, false, false, '10000046', undefined, owner, 1, undefined, true);
+
+    // Persistent 3D/2D crater with ground cracks, dust cloud, rock chunks, and residual Conqueror's Haki lightning
+    this.luffyGear5Craters.push({
+      id: this.nextId++,
+      x: p.x,
+      y: p.y,
+      radius: slamRadius,
+      elapsed: 0,
+      duration: LUFFY_GEAR5_CRATER_DURATION,
+    });
+
+    this.spawnBurst(p.x, p.y, 28, '#ffffff', 95, 360, 4.8, true);
+    this.spawnBurst(p.x, p.y, 24, '#dc2626', 85, 320, 4.2, true);
+    this.spawnBurst(p.x, p.y, 18, '#18181b', 70, 260, 3.8, false);
+    this.spawnBurst(p.x, p.y, 16, '#d6d3d1', 75, 290, 4.0, false);
+
+    this.spawnFloatingText(p.x, p.y - 46, 'BAJRANG GUN!', '#f8fafc', 1.24);
+    this.spawnFloatingText(p.x, p.y - 16, `HỒI E · +${shieldAmt} KHIÊN`, '#fde68a', 0.96);
+    this.sfx.playLuffyGiant((p.isBot ? 0.62 : 0.95) * this.getActorSkillAudioScale(p));
+
+    if (this.mode === 'pvp') {
+      const opp = this.getOpponentFighter(p);
+      if (opp && opp.hp > 0 && Math.hypot(opp.x - p.x, opp.y - p.y) <= slamRadius + opp.radius) {
+        const out = computeLuffyGear5OutwardVector(p.x, p.y, opp.x, opp.y, p.facingAngle, slamRadius);
+        const dest = this.computeWorldSafeMoveDest(
+          opp.x,
+          opp.y,
+          out.ux,
+          out.uy,
+          out.slideDist * 0.72,
+          opp.radius
+        );
+        opp.x = dest.x;
+        opp.y = dest.y;
+        this.damageFighter(opp, p, slamDmg, p.x, p.y, {
+          knockback: LUFFY_GEAR5_KNOCKBACK_IMPULSE,
+          isCrit: true,
+          isSkill: true,
+          stunDuration: LUFFY_GEAR5_STUN_SEC,
+        });
+      }
+    } else if (!p.isBot) {
+      for (const en of this.enemies) {
+        if (en.aiState === 'ko') continue;
+        if (Math.hypot(en.x - p.x, en.y - p.y) <= slamRadius + en.radius) {
+          const out = computeLuffyGear5OutwardVector(p.x, p.y, en.x, en.y, p.facingAngle, slamRadius);
+          const dest = this.computeWorldSafeMoveDest(en.x, en.y, out.ux, out.uy, out.slideDist, en.radius);
+          en.x = dest.x;
+          en.y = dest.y;
+          en.stunTimer = Math.max(en.stunTimer, LUFFY_GEAR5_STUN_SEC);
+          this.damageEnemy(en, slamDmg, out.angle, LUFFY_GEAR5_KNOCKBACK_IMPULSE, true, true);
+        }
+      }
+    }
+
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.065);
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.88);
+    this.emitHud(true);
+  }
+
   private stepActorForcedMotion(p: Player, dt: number): boolean {
     const fm = p.forcedMotion;
     if (!fm) return false;
@@ -3154,7 +3426,7 @@ export class GameEngine {
         this.spawnBurst(p.x, p.y, 16, '#cfaeff', 68, 235, 3.4, true);
         this.spawnBurst(p.x, p.y, 18, '#facc15', 85, 290, 4.0, true);
         this.spawnBurst(p.x, p.y, 14, '#ef4444', 65, 240, 3.4, true);
-        this.spawnFloatingText(p.x, p.y - 38, `CỰ NHÂN! HỒI E · +${shieldAmt} KHIÊN`, '#facc15', 1.15);
+        this.spawnFloatingText(p.x, p.y - 38, `CỰ NHÂN! +${shieldAmt} KHIÊN`, '#facc15', 1.15);
         this.sfx.playLuffyGiant((p.isBot ? 0.56 : 0.88) * this.getActorSkillAudioScale(p));
 
         if (this.mode === 'pvp') {
@@ -3768,8 +4040,29 @@ export class GameEngine {
             }
           }
         }
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'pandaShield' && fx.attachOwner === owner)
+        );
         this.spawnSpriteEffect('skill_xiongmao01', p.x, p.y, 0, 0.86, false, false, '10000003');
-        this.spawnSpriteEffect('buff_xiongmao01', p.x, p.y, 0, 1.08, true, true, '10000003', 'pandaShield', owner);
+        this.spawnSpriteEffect(
+          'sakuga_poison_shield_01',
+          p.x,
+          p.y,
+          0,
+          0.92,
+          true,
+          true,
+          '10000003',
+          'pandaShield',
+          owner,
+          1,
+          undefined,
+          false,
+          undefined,
+          4.0
+        );
+        this.spawnBurst(p.x, p.y, 14, '#d9f5c1', 50, 175, 3.2, true);
+        this.spawnBurst(p.x, p.y, 16, '#93e24d', 62, 215, 3.4, true);
         this.playSpatialClip(cat.sounds.q, 0.65, p);
         return;
       }
@@ -5029,7 +5322,6 @@ export class GameEngine {
         if (!isKakashiBorrowed) {
           p.mana -= manaCost;
           p.eCd = p.eMaxCd;
-          applyLuffyRCooldownReset(p);
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
@@ -5131,6 +5423,11 @@ export class GameEngine {
         );
         this.playSpatialClip(cat.sounds.e, p.isBot ? 0.4 : 0.6, p);
         this.spawnBurst(p.x, p.y, 12, '#f97316', 55, 200, 3.2, true);
+        for (const clone of this.narutoClones) {
+          if (clone.owner === owner && clone.hp > 0 && clone.life > 0) {
+            this.triggerNarutoCloneE(clone, p, aimX, aimY, aimAngle, power);
+          }
+        }
         return true;
       }
     }
@@ -5453,30 +5750,79 @@ export class GameEngine {
         return true;
       }
       case 'luffy': {
+        const clamped = clampAimPointToRange(
+          p.x,
+          p.y,
+          aimX,
+          aimY,
+          LUFFY_GEAR5_CAST_RANGE,
+          p.facingAngle
+        );
+        const safeTarget = this.computeWorldBlinkDest(
+          p.x,
+          p.y,
+          clamped.targetX,
+          clamped.targetY,
+          LUFFY_GEAR5_CAST_RANGE,
+          p.radius
+        );
+        const dxTarget = safeTarget.x - p.x;
+        const dyTarget = safeTarget.y - p.y;
+        const resolvedAngle = Math.hypot(dxTarget, dyTarget) > 1 ? Math.atan2(dyTarget, dxTarget) : clamped.aimAngle;
+
         p.mana -= cost;
         p.rCd = p.rMaxCd;
-        p.facingAngle = aimAngle;
-        p.luffyChannelTimer = 1.0;
-        p.luffyChannelAngle = aimAngle;
-        this.triggerTankSpriteAttack(p);
-        const dirX = Math.cos(aimAngle);
-        const dirY = Math.sin(aimAngle);
+        applyLuffyECooldownReset(p);
+        p.luffyChannelTimer = 0;
         this.delayedEvents = this.delayedEvents.filter(
           (ev) => !(ev.kind === 'luffyGatlingWave' && (ev.owner ?? 'player') === owner)
         );
-        for (let i = 0; i < 5; i++) {
-          this.delayedEvents.push({
-            id: this.nextId++,
-            remaining: i * 0.2,
-            owner,
-            kind: 'luffyGatlingWave',
-            dirX,
-            dirY,
-            power,
-          });
-        }
-        this.playSpatialClip(getTankCatalog('luffy')?.sounds.r, p.isBot ? 0.5 : 0.78, p);
-        this.spawnFloatingText(p.x, p.y - 34, 'CAO SU SÚNG MÁY!', '#ef4444', 1.1);
+        p.forcedMotion = null;
+
+        p.luffyGear5Active = true;
+        p.luffyGear5Elapsed = 0;
+        p.luffyGear5StartX = p.x;
+        p.luffyGear5StartY = p.y;
+        p.luffyGear5TargetX = safeTarget.x;
+        p.luffyGear5TargetY = safeTarget.y;
+        p.luffyGear5Power = power;
+        p.luffyGear5Impacted = false;
+
+        p.facingAngle = resolvedAngle;
+        p.attackTimer = 0.28;
+        p.iframeTimer = Math.max(p.iframeTimer, LUFFY_GEAR5_DIVE_END + 0.12);
+
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'luffyGear5Vortex' && fx.attachOwner === owner)
+        );
+        this.spawnSpriteEffect('slow01', p.x, p.y, 0, 1.15, false, false, '10000046');
+        this.spawnSpriteEffect(
+          'sakuga_wind_vortex_01',
+          p.x,
+          p.y,
+          resolvedAngle,
+          0.95,
+          true,
+          true,
+          undefined,
+          'luffyGear5Vortex',
+          owner,
+          1.15,
+          undefined,
+          false,
+          undefined,
+          LUFFY_GEAR5_DIVE_END + 0.05,
+          false,
+          undefined,
+          undefined,
+          2.2
+        );
+        this.spawnBurst(p.x, p.y, 24, '#ffffff', 65, 230, 4.0, true);
+        this.spawnBurst(p.x, p.y, 12, '#dc2626', 50, 180, 3.2, true);
+        this.spawnFloatingText(p.x, p.y - 36, 'GEAR 5 · HỒI E!', '#f8fafc', 1.18);
+        this.playSpatialClip(getTankCatalog('luffy')?.sounds.r, p.isBot ? 0.52 : 0.82, p);
+        this.sfx.playLuffyGiant((p.isBot ? 0.48 : 0.72) * this.getActorSkillAudioScale(p));
+        this.emitHud(true);
         return true;
       }
       case 'sasuke': {
@@ -5844,6 +6190,11 @@ export class GameEngine {
     }
 
     this.resolveActorWindup(p, dt);
+    if (this.stepActorLuffyGear5(p, dt)) {
+      if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
+      if (p.comboRuntime) this.cancelActorCombo(p, false);
+      return;
+    }
     if (this.stepActorForcedMotion(p, dt)) {
       if (p.mobaAutoAttack) this.cancelActorMobaAutoAttackForSkill(p, false);
       if (p.comboRuntime) this.cancelActorCombo(p, false);
@@ -7078,106 +7429,224 @@ export class GameEngine {
     this.spawnBurst(clone.x, clone.y, 6, '#f8fafc', 30, 120, 2.4, true);
   }
 
+  private triggerNarutoCloneE(
+    clone: NarutoCloneState,
+    master: Player,
+    aimX: number,
+    aimY: number,
+    fallbackAimAngle: number,
+    power: number
+  ): boolean {
+    const cloneAimAngle = resolveNarutoCloneEAimAngle(
+      clone.x,
+      clone.y,
+      aimX,
+      aimY,
+      fallbackAimAngle
+    );
+    const dest = this.computeWorldSafeMoveDest(
+      clone.x,
+      clone.y,
+      Math.cos(cloneAimAngle),
+      Math.sin(cloneAimAngle),
+      NARUTO_CLONE_E_RANGE_PX,
+      clone.radius
+    );
+    const motion = createNarutoCloneEDashMotion(
+      clone.x,
+      clone.y,
+      dest.x,
+      dest.y,
+      power * NARUTO_CLONE_DAMAGE_RATIO,
+      'narutoDash'
+    );
+    if (!motion) return false;
+
+    const owner = clone.owner;
+    clone.facingAngle = cloneAimAngle;
+    clone.attackTimer = 0.24;
+    clone.attackDuration = 0.24;
+    clone.forcedMotion = motion;
+    this.spriteEffects = this.spriteEffects.filter(
+      (fx) => !(fx.attachCloneId === clone.id && fx.attachTag === 'narutoDash')
+    );
+    this.spawnSpriteEffect(
+      'buff_xuanwo_r01',
+      clone.x,
+      clone.y,
+      cloneAimAngle,
+      0.78,
+      false,
+      true,
+      '10000044',
+      'narutoDash',
+      owner,
+      1,
+      undefined,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      clone.id
+    );
+    this.spawnBurst(clone.x, clone.y, 10, '#f97316', 50, 180, 3.0, true);
+    void master;
+    return true;
+  }
+
+  private detonateNarutoCloneE(
+    clone: NarutoCloneState,
+    master: Player,
+    fm: NarutoCloneForcedMotion
+  ): void {
+    const spd = Math.max(1, Math.hypot(fm.vx, fm.vy));
+    const ux = fm.vx / spd;
+    const uy = fm.vy / spd;
+    const cat = getTankCatalog('naruto');
+    const blastDmg = Math.max(1, Math.round(fm.power * NARUTO_CLONE_E_POWER_MULT));
+    const blastRadius = NARUTO_CLONE_E_BLAST_RADIUS_PX;
+    const owner = clone.owner;
+
+    this.spawnSpriteEffect(
+      'skill_xuanwo_r01',
+      clone.x,
+      clone.y,
+      0,
+      0.96,
+      false,
+      false,
+      '10000044',
+      undefined,
+      owner,
+      1,
+      undefined,
+      true
+    );
+    this.spawnBurst(clone.x, clone.y, 18, '#f97316', 65, 250, 3.8, true);
+    this.spawnBurst(clone.x, clone.y, 12, '#fef08a', 48, 190, 2.9, true);
+    this.spawnFloatingText(clone.x, clone.y - 34, 'RASENGAN!', '#fb923c', 1.0);
+    this.playSpatialClip(cat?.sounds.e, 0.45, clone);
+
+    if (this.mode === 'pvp') {
+      const opp = this.getOpponentFighter(master);
+      if (opp && opp.hp > 0) {
+        const d = Math.hypot(opp.x - clone.x, opp.y - clone.y);
+        if (d <= blastRadius + opp.radius) {
+          if (d > NARUTO_CLONE_E_PULL_DIST_PX) {
+            const pullX = (opp.x - clone.x) / d;
+            const pullY = (opp.y - clone.y) / d;
+            const pullDest = this.computeWorldSafeMoveDest(
+              opp.x,
+              opp.y,
+              -pullX,
+              -pullY,
+              d - NARUTO_CLONE_E_PULL_DIST_PX,
+              opp.radius
+            );
+            opp.x = pullDest.x;
+            opp.y = pullDest.y;
+          }
+          this.spawnSpriteEffect('slow01', opp.x, opp.y, 0, 0.82, false, false, '10000044');
+          this.damageFighter(opp, master, blastDmg, clone.x, clone.y, {
+            knockback: 45,
+            isCrit: true,
+            isSkill: true,
+            stunDuration: 0.6,
+            slowDuration: 1.5,
+            slowPct: 0.5,
+          });
+          this.narutoFocusTargetByOwner[owner] = { id: opp.id, timer: 2.0 };
+        }
+      }
+    } else if (!master.isBot) {
+      let focusedEnemyId: number | null = null;
+      for (const en of this.enemies) {
+        if (en.aiState === 'ko' || en.hp <= 0) continue;
+        const d = Math.hypot(en.x - clone.x, en.y - clone.y);
+        if (d <= blastRadius + en.radius) {
+          if (d > NARUTO_CLONE_E_PULL_DIST_PX) {
+            const pullX = (en.x - clone.x) / d;
+            const pullY = (en.y - clone.y) / d;
+            const pullDest = this.computeWorldSafeMoveDest(
+              en.x,
+              en.y,
+              -pullX,
+              -pullY,
+              d - NARUTO_CLONE_E_PULL_DIST_PX,
+              en.radius
+            );
+            en.x = pullDest.x;
+            en.y = pullDest.y;
+          }
+          en.stunTimer = Math.max(en.stunTimer, 0.6);
+          en.slowTimer = Math.max(en.slowTimer, 1.5);
+          en.slowPct = Math.max(en.slowPct, 0.5);
+          this.spawnSpriteEffect('slow01', en.x, en.y, 0, 0.82, false, false, '10000044');
+          this.damageEnemy(
+            en,
+            blastDmg,
+            Math.atan2(en.y - clone.y, en.x - clone.x),
+            45,
+            true,
+            true
+          );
+          if (focusedEnemyId === null) focusedEnemyId = en.id;
+        }
+      }
+      if (focusedEnemyId !== null) {
+        this.narutoFocusTargetByOwner[owner] = { id: focusedEnemyId, timer: 2.0 };
+      }
+    }
+
+    const retreatDest = this.computeWorldSafeMoveDest(
+      clone.x,
+      clone.y,
+      -ux,
+      -uy,
+      NARUTO_CLONE_E_RETREAT_PX,
+      clone.radius
+    );
+    clone.forcedMotion = createNarutoCloneEDashMotion(
+      clone.x,
+      clone.y,
+      retreatDest.x,
+      retreatDest.y,
+      fm.power,
+      'narutoRetreat'
+    );
+  }
+
   private executeNarutoCloneBasicAttack(
     clone: NarutoCloneState,
     master: Player,
     angle: number,
-    stats: ResolvedBasicAttackStats,
-    dashDistance = 0
+    preferredTargetId: number | null,
+    attackCycleSec: number
   ): void {
     const owner = clone.owner;
-    clone.comboStep = (clone.comboStep % 3) + 1;
+    const heroData = getMobaBasicAttackHeroData('naruto');
+    const variantIdx = clone.comboStep % heroData.variants.length;
+    const variant = heroData.variants[variantIdx];
+    clone.comboStep = (variantIdx + 1) % heroData.variants.length;
     clone.facingAngle = angle;
-    const animDur = getHeroSpriteAttackDuration('naruto') || Math.max(0.22, stats.hitDelay + 0.1);
-    clone.attackDuration = animDur;
-    clone.attackTimer = animDur;
 
-    if (dashDistance > 4 && !clone.forcedMotion) {
-      const dest = this.computeWorldSafeMoveDest(
-        clone.x,
-        clone.y,
-        Math.cos(angle),
-        Math.sin(angle),
-        dashDistance,
-        clone.radius
-      );
-      const safeDist = Math.hypot(dest.x - clone.x, dest.y - clone.y);
-      if (safeDist > 4) {
-        const dashDuration = Math.max(0.06, stats.hitDelay);
-        clone.forcedMotion = {
-          vx: ((dest.x - clone.x) / safeDist) * (safeDist / dashDuration),
-          vy: ((dest.y - clone.y) / safeDist) * (safeDist / dashDuration),
-          remaining: dashDuration,
-          kind: 'assassinDash' as unknown as 'narutoDash',
-          power: stats.damage,
-          hitIds: new Set(),
-        };
-        this.afterImages.push({
-          x: clone.x,
-          y: clone.y,
-          facingAngle: angle,
-          alpha: 0.55,
-          tint: '#fb923c',
-        });
-      }
-    }
+    const baseCycleSec = 1 / Math.max(0.05, heroData.baseAS);
+    const scaleRatio = clamp(attackCycleSec / baseCycleSec, 0.25, 2.5);
+    const baseSpriteDur = getHeroSpriteAttackDuration('naruto');
+    clone.attackDuration =
+      baseSpriteDur > 0
+        ? Math.min(attackCycleSec, Math.max(0.42, baseSpriteDur * clamp(scaleRatio, 0.75, 1.35)))
+        : Math.max(0.24, attackCycleSec * 0.65);
+    clone.attackTimer = attackCycleSec;
 
-    const sakuga = resolveMeleeSakugaComboVfx('naruto', clone.comboStep);
-    const slashColor = sakuga?.accentColor ?? '#fb923c';
-    if (sakuga) {
-      const primaryOffset = Math.min(sakuga.forwardOffset, stats.rangeWorld * 0.92);
-      this.spawnSpriteEffect(
-        sakuga.slashAnim,
-        clone.x + Math.cos(angle) * primaryOffset,
-        clone.y + Math.sin(angle) * primaryOffset,
-        angle,
-        sakuga.slashScale * 0.94,
-        false,
-        false,
-        master.tankId,
-        undefined,
-        owner,
-        sakuga.playbackRate,
-        undefined,
-        false,
-        undefined,
-        undefined,
-        sakuga.flipY,
-        sakuga.tiltRad
+    for (let i = 0; i < variant.swingLayers.length; i++) {
+      const scaledLayer = scaleAtlasLayerForCycle(
+        variant.swingLayers[i],
+        baseCycleSec,
+        attackCycleSec
       );
-      if (sakuga.secondarySlash) {
-        const sec = sakuga.secondarySlash;
-        const secOffset = Math.min(sec.forwardOffset, stats.rangeWorld * 0.92);
-        this.spawnSpriteEffect(
-          sec.anim,
-          clone.x + Math.cos(angle) * secOffset,
-          clone.y + Math.sin(angle) * secOffset,
-          angle,
-          sec.scale * 0.94,
-          false,
-          false,
-          master.tankId,
-          undefined,
-          owner,
-          sec.playbackRate,
-          undefined,
-          false,
-          undefined,
-          undefined,
-          sec.flipY,
-          sec.tiltRad
-        );
-      }
-      this.spawnBurst(
-        clone.x + Math.cos(angle) * (stats.rangeWorld * 0.52),
-        clone.y + Math.sin(angle) * (stats.rangeWorld * 0.52),
-        5,
-        slashColor,
-        38,
-        135,
-        2.3,
-        true
-      );
+      this.spawnAtlasFxLayer(owner, scaledLayer, clone.x, clone.y, angle, 0.88);
     }
 
     const cat = getTankCatalog('naruto');
@@ -7185,65 +7654,130 @@ export class GameEngine {
       this.playSpatialClip(cat.sounds.basic, 0.24, clone);
     }
 
+    const attackRangeWorld = mobaMetersToWorld(heroData.attackRangeMeters);
     const candidates = this.collectBasicAttackCandidates(master);
-    const hits = selectConeHitTargets(
-      clone.x,
-      clone.y,
-      angle,
-      stats.rangeWorld,
-      stats.coneDeg,
-      stats.maxTargets,
-      candidates
-    );
-    const nineTailsActive = master.narutoNineTailsTimer > 0;
-    for (const hit of hits) {
-      const rolled = rollBasicAttackDamage(stats);
-      const scaledBase = nineTailsActive ? rolled.damage * 1.5 : rolled.damage;
-      const cloneDmg = Math.max(1, Math.round(scaledBase * NARUTO_CLONE_DAMAGE_RATIO));
-      const hitAng = Math.atan2(hit.y - clone.y, hit.x - clone.x);
-      if (sakuga) {
-        this.spawnSpriteEffect(
-          sakuga.impactAnim,
-          hit.x,
-          hit.y,
-          hitAng,
-          sakuga.impactScale * 0.85,
-          false,
-          false,
-          master.tankId,
-          undefined,
-          owner,
-          1.1
-        );
+    let chosen: BasicAttackTargetCandidate | null = null;
+    let bestDist = Infinity;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      if (!c.alive || c.hp <= 0) continue;
+      const edgeDist = computeEdgeToEdgeDistanceWorld(
+        clone.x,
+        clone.y,
+        clone.radius,
+        c.x,
+        c.y,
+        c.radius
+      );
+      if (edgeDist > attackRangeWorld + 6) continue;
+      if (preferredTargetId !== null && c.id === preferredTargetId) {
+        chosen = c;
+        break;
       }
-      if (hit.isHero) {
-        const opp = this.getOpponentFighter(master);
-        if (opp && opp.id === hit.id) {
-          applyNarutoBasicHitPassive(master, opp);
-          const cloneRes = applyNarutoCloneStack(opp);
-          const bonusTrue = cloneRes.triggered ? Math.max(1, Math.round(cloneRes.trueDamage * NARUTO_CLONE_DAMAGE_RATIO)) : 0;
-          this.damageFighter(opp, master, cloneDmg + bonusTrue, clone.x, clone.y, {
-            knockback: 45,
-            isCrit: rolled.isCrit,
-            lifesteal: nineTailsActive ? 0.5 : undefined,
-          });
-        }
-      } else {
-        const en = this.enemies.find((e) => e.id === hit.id && e.aiState !== 'ko');
-        if (en) {
-          applyNarutoBasicHitPassive(master);
-          const cloneRes = applyNarutoCloneStack(en);
-          const bonusTrue = cloneRes.triggered ? Math.max(1, Math.round(cloneRes.trueDamage * NARUTO_CLONE_DAMAGE_RATIO)) : 0;
-          this.damageEnemy(
-            en,
-            cloneDmg + bonusTrue,
-            hitAng,
-            45,
-            rolled.isCrit,
+      if (edgeDist < bestDist) {
+        bestDist = edgeDist;
+        chosen = c;
+      }
+    }
+
+    if (!chosen) return;
+
+    const swordMult = 1 + Math.max(0, master.swordLevel - 1) * 0.25;
+    const nineTailsActive = master.narutoNineTailsTimer > 0;
+    const cloneBaseDmg = Math.max(
+      1,
+      Math.round(
+        heroData.baseDamage *
+          swordMult *
+          (nineTailsActive ? 1.5 : 1) *
+          NARUTO_CLONE_DAMAGE_RATIO
+      )
+    );
+    const lifesteal = nineTailsActive ? 0.5 : undefined;
+    const hitAng = Math.atan2(chosen.y - clone.y, chosen.x - clone.x);
+    const impactRatio = clamp(attackCycleSec / baseCycleSec, 0.15, 4.0);
+
+    for (let i = 0; i < variant.impactLayers.length; i++) {
+      const layer = variant.impactLayers[i];
+      const scaledLayer: AtlasFxLayerSpec = {
+        ...layer,
+        fps: Math.max(1, layer.fps / impactRatio),
+        delay: 0,
+        duration: layer.duration !== undefined ? layer.duration * impactRatio : undefined,
+      };
+      this.spawnAtlasFxLayer(owner, scaledLayer, chosen.x, chosen.y, hitAng, 0.88);
+    }
+
+    if (chosen.isHero) {
+      const opp = this.getOpponentFighter(master);
+      if (opp && opp.id === chosen.id && opp.hp > 0) {
+        applyNarutoBasicHitPassive(master, opp);
+        const cloneRes = applyNarutoCloneStack(opp);
+        let bonusTrue = 0;
+        if (cloneRes.triggered) {
+          bonusTrue = Math.max(1, Math.round(cloneRes.trueDamage * NARUTO_CLONE_DAMAGE_RATIO));
+          this.spawnSpriteEffect(
+            'yingfenshenjiansu',
+            opp.x,
+            opp.y,
+            0,
+            1.0,
             false,
-            { lifesteal: nineTailsActive ? 0.5 : undefined }
+            false,
+            '10000044'
+          );
+          this.spawnFloatingText(
+            opp.x,
+            opp.y - 36,
+            `ẢNH PHÂN THÂN +${bonusTrue}`,
+            '#fb923c',
+            1.0
           );
         }
+        this.damageFighter(opp, master, cloneBaseDmg + bonusTrue, clone.x, clone.y, {
+          knockback: 0,
+          isCrit: false,
+          stunDuration: 0,
+          lifesteal,
+          suppressHitVfx: true,
+          whiteFlashDuration: MOBA_WHITE_FLASH_SEC,
+        });
+        this.sfx.playHit(false, this.getSpatialAudioScale(clone.x, clone.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
+      }
+    } else {
+      const en = this.enemies.find((e) => e.id === chosen.id && e.aiState !== 'ko' && e.hp > 0);
+      if (en) {
+        applyNarutoBasicHitPassive(master);
+        const cloneRes = applyNarutoCloneStack(en);
+        let bonusTrue = 0;
+        if (cloneRes.triggered) {
+          bonusTrue = Math.max(1, Math.round(cloneRes.trueDamage * NARUTO_CLONE_DAMAGE_RATIO));
+          this.spawnSpriteEffect(
+            'yingfenshenjiansu',
+            en.x,
+            en.y,
+            0,
+            1.0,
+            false,
+            false,
+            '10000044'
+          );
+          this.spawnFloatingText(
+            en.x,
+            en.y - 36,
+            `ẢNH PHÂN THÂN +${bonusTrue}`,
+            '#fb923c',
+            1.0
+          );
+        }
+        this.damageEnemy(en, cloneBaseDmg + bonusTrue, hitAng, 0, false, false, {
+          stunDuration: 0,
+          lifesteal,
+          suppressHitVfx: true,
+          whiteFlashDuration: MOBA_WHITE_FLASH_SEC,
+        });
+        this.sfx.playHit(false, this.getSpatialAudioScale(clone.x, clone.y, SKILL_AUDIO_AUDIBLE_DISTANCE));
       }
     }
   }
@@ -7252,6 +7786,7 @@ export class GameEngine {
     if (this.narutoClones.length === 0) return;
     const keep: NarutoCloneState[] = [];
     let removedAnyPlayerClone = false;
+    const narutoBasicData = getMobaBasicAttackHeroData('naruto');
 
     for (const clone of this.narutoClones) {
       const master = clone.owner === 'bot' ? this.bot : this.player;
@@ -7265,7 +7800,14 @@ export class GameEngine {
       const slowScale = master.slowTimer > 0 ? clamp(1 - master.slowPct, 0.25, 1) : 1;
       const speedMult = (1 + (master.speedBoostTimer > 0 ? master.speedBoostPct : 0)) * slowScale;
       const masterMoveSpeed = master.rootTimer > 0 ? 0 : 117.5 * speedMult;
-      const basicStats = resolveActorBasicAttackStats(master);
+      const attackCycleSec =
+        master.mobaAutoAttack &&
+        master.mobaAutoAttack.heroId === 'naruto' &&
+        master.mobaAutoAttack.attackCycleSec > 0
+          ? master.mobaAutoAttack.attackCycleSec
+          : computeAttackTiming(narutoBasicData.baseAS, 0, narutoBasicData.windupRatio)
+              .attackCycleSec;
+      const attackRangeWorld = mobaMetersToWorld(narutoBasicData.attackRangeMeters) + master.radius;
       const focusState = this.narutoFocusTargetByOwner[clone.owner];
       const candidates = this.collectBasicAttackCandidates(master);
 
@@ -7279,9 +7821,9 @@ export class GameEngine {
           radius: master.radius,
           maxHp: master.maxHp,
           moveSpeed: masterMoveSpeed,
-          attackCooldownSec: basicStats.cooldownSec,
-          attackRangeWorld: basicStats.rangeWorld,
-          dashRangeWorld: basicStats.dashWorld,
+          attackCooldownSec: attackCycleSec,
+          attackRangeWorld,
+          dashRangeWorld: 0,
           focusTargetId: focusState.timer > 0 ? focusState.id : null,
         },
         candidates,
@@ -7304,8 +7846,58 @@ export class GameEngine {
         clone.isMoving = true;
         this.resolveEntityWorld(clone, clone.radius);
         fm.remaining -= dt;
-        if (fm.remaining <= 0) {
+
+        let detonated = false;
+        if (fm.kind === 'narutoDash') {
+          if (Math.random() < 0.7) {
+            this.afterImages.push({
+              x: clone.x,
+              y: clone.y,
+              facingAngle: clone.facingAngle,
+              alpha: 0.55,
+              tint: '#fb923c',
+            });
+          }
+          let contact = false;
+          if (this.mode === 'pvp') {
+            const opp = this.getOpponentFighter(master);
+            if (
+              opp &&
+              opp.hp > 0 &&
+              Math.hypot(opp.x - clone.x, opp.y - clone.y) <=
+                clone.radius + opp.radius + NARUTO_CLONE_E_CONTACT_PAD_PX
+            ) {
+              contact = true;
+            }
+          } else if (!master.isBot) {
+            for (const en of this.enemies) {
+              if (en.aiState === 'ko' || en.hp <= 0) continue;
+              if (
+                Math.hypot(en.x - clone.x, en.y - clone.y) <=
+                clone.radius + en.radius + NARUTO_CLONE_E_CONTACT_PAD_PX
+              ) {
+                contact = true;
+                break;
+              }
+            }
+          }
+          if (contact) {
+            this.detonateNarutoCloneE(clone, master, fm);
+            detonated = true;
+          }
+        } else if (fm.kind === 'narutoRetreat' && Math.random() < 0.6) {
+          this.afterImages.push({
+            x: clone.x,
+            y: clone.y,
+            facingAngle: clone.facingAngle,
+            alpha: 0.45,
+            tint: '#fdba74',
+          });
+        }
+
+        if (!detonated && fm.remaining <= 0) {
           clone.forcedMotion = null;
+          clone.isMoving = false;
         }
       } else {
         this.resolveEntityWorld(clone, clone.radius);
@@ -7316,8 +7908,8 @@ export class GameEngine {
           clone,
           master,
           decision.aimAngle,
-          basicStats,
-          decision.dashDistance
+          decision.targetId,
+          attackCycleSec
         );
       }
 
@@ -10226,7 +10818,24 @@ export class GameEngine {
         if (fx.attachTag === 'zoroParry' && ownerActor.parryTimer <= 0) continue;
         if (fx.attachTag === 'speedBoost' && ownerActor.speedBoostTimer <= 0) continue;
         if (fx.attachTag === 'chopperAura' && !ownerActor.chopperAura) continue;
-        if (fx.attachTag === 'pandaShield' && (ownerActor.shield <= 0 || ownerActor.shieldSource !== 'pandaQ')) continue;
+        if (fx.attachTag === 'pandaShield') {
+          if (ownerActor.shield <= 0 || ownerActor.shieldSource !== 'pandaQ') continue;
+          if (Math.random() < 0.28) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 18 + Math.random() * 14;
+            this.spawnParticle(
+              ownerActor.x + Math.cos(ang) * r,
+              ownerActor.y + Math.sin(ang) * r,
+              (Math.random() - 0.5) * 24,
+              -52 - Math.random() * 48,
+              2.8,
+              Math.random() < 0.5 ? '#a9e871' : '#b9ec8b',
+              0.42,
+              true,
+              0.18
+            );
+          }
+        }
         if (fx.attachTag === 'pandaAura' && !ownerActor.pandaAura) continue;
         if (fx.attachTag === 'pandaRoll' && ownerActor.forcedMotion?.kind !== 'pandaRoll') continue;
         if (fx.attachTag === 'narutoNineTails') {
@@ -10274,6 +10883,25 @@ export class GameEngine {
             );
           }
         }
+        if (fx.attachTag === 'luffyGear5Vortex') {
+          if (!ownerActor.luffyGear5Active || ownerActor.luffyGear5Elapsed >= LUFFY_GEAR5_DIVE_END) continue;
+          const g5Kin = computeLuffyGear5Kinematics(
+            true,
+            ownerActor.luffyGear5Elapsed,
+            ownerActor.luffyGear5StartX,
+            ownerActor.luffyGear5StartY,
+            ownerActor.luffyGear5TargetX,
+            ownerActor.luffyGear5TargetY,
+            ownerActor.facingAngle
+          );
+          const backAng = g5Kin.aimAngle + Math.PI;
+          const backDist2D = (1.6 + g5Kin.armPullback * 2.2) * 14;
+          fx.x = ownerActor.x + Math.cos(backAng) * backDist2D;
+          fx.y = ownerActor.y + Math.sin(backAng) * backDist2D;
+          fx.elevationMeters = Math.max(1.2, g5Kin.liftMeters + 1.0);
+          fx.scale = 0.6 + g5Kin.fistScale * 0.25;
+          continue;
+        }
         if (fx.attachTag === 'luffyInvuln' && ownerActor.iframeTimer <= 0) continue;
         if (fx.attachTag === 'sasukeSusanoo' && ownerActor.sasukeSusanooTimer <= 0) continue;
         if (fx.attachTag === 'sasukeCounter' && ownerActor.sasukeCounterStanceTimer <= 0) continue;
@@ -10296,6 +10924,17 @@ export class GameEngine {
       }
     }
     this.spriteEffects = keepFx;
+
+    if (this.luffyGear5Craters.length > 0) {
+      const keepCraters: LuffyGear5CraterState[] = [];
+      for (const cr of this.luffyGear5Craters) {
+        cr.elapsed += dt;
+        if (cr.elapsed < cr.duration) {
+          keepCraters.push(cr);
+        }
+      }
+      this.luffyGear5Craters = keepCraters;
+    }
 
     for (const ft of this.floatingTexts) {
       ft.y += ft.vy * dt;
@@ -10504,6 +11143,7 @@ export class GameEngine {
       doraemonFlightActive: p.doraemonFlightTimer > 0,
       doraemonPortalActive: p.doraemonPortalTimer > 0,
       luffyChanneling: p.luffyChannelTimer > 0,
+      luffyGear5Active: p.luffyGear5Active,
       sasukeSusanooActive: p.sasukeSusanooTimer > 0,
       sasukeIndraReady: p.sasukeIndraReadyTimer > 0,
       sasukeCounterStanceActive: p.sasukeCounterStanceTimer > 0,
@@ -10520,7 +11160,7 @@ export class GameEngine {
       ? `${botSnapshot.heroId}|${botSnapshot.hp}|${botSnapshot.shield}|${botSnapshot.mana}|${botSnapshot.stunned}|${botSnapshot.rooted}|${botSnapshot.silenced}|${botSnapshot.auraActive}|${botSnapshot.parryActive}`
       : 'nobot';
 
-    const sig = `${hud.phase}|${hud.mode}|${hud.heroId}|${hud.zoroSkin}|${hud.botHeroId}|${botSig}|${hud.hp}|${hud.shield}|${hud.mana}|${hud.swordLevel}|${hud.wave}|${hud.enemiesRemaining}|${hud.kills}|${hud.chestsOpened}|${hud.elapsedSeconds}|${hud.muted}|${hud.bannerText}|${hud.nearbyChestLabel}|${hud.qCd}|${hud.qCharges}|${hud.eCd}|${hud.eCharges}|${hud.rCd}|${hud.rCharges}|${hud.healCd}|${hud.flashCd}|${hud.scatterShots}|${hud.parryActive}|${hud.reflectCharges}|${hud.apocBurstReady}|${hud.apocCastBurstCount}|${hud.auraActive}|${hud.narutoCloneActive}|${hud.narutoCloneTimer}|${hud.narutoNineTailsActive}|${hud.kakashiQShots}|${hud.kakashiBorrowedHeroId}|${hud.kakashiCopyReady}|${hud.kakashiEmpowerActive}|${hud.kakashiStacks}|${hud.kakashiKamuiActive}|${hud.doraemonFlightActive}|${hud.doraemonPortalActive}|${hud.luffyChanneling}|${hud.sasukeSusanooActive}|${hud.sasukeIndraReady}|${hud.sasukeCounterStanceActive}|${hud.sasukeCounterReady}|${hud.sasukeStealthActive}|${hud.sasukeWards}|${hud.silenceActive}|${hud.rootActive}|${hud.aimingSlot ?? ''}|${hud.aimCanceled}`;
+    const sig = `${hud.phase}|${hud.mode}|${hud.heroId}|${hud.zoroSkin}|${hud.botHeroId}|${botSig}|${hud.hp}|${hud.shield}|${hud.mana}|${hud.swordLevel}|${hud.wave}|${hud.enemiesRemaining}|${hud.kills}|${hud.chestsOpened}|${hud.elapsedSeconds}|${hud.muted}|${hud.bannerText}|${hud.nearbyChestLabel}|${hud.qCd}|${hud.qCharges}|${hud.eCd}|${hud.eCharges}|${hud.rCd}|${hud.rCharges}|${hud.healCd}|${hud.flashCd}|${hud.scatterShots}|${hud.parryActive}|${hud.reflectCharges}|${hud.apocBurstReady}|${hud.apocCastBurstCount}|${hud.auraActive}|${hud.narutoCloneActive}|${hud.narutoCloneTimer}|${hud.narutoNineTailsActive}|${hud.kakashiQShots}|${hud.kakashiBorrowedHeroId}|${hud.kakashiCopyReady}|${hud.kakashiEmpowerActive}|${hud.kakashiStacks}|${hud.kakashiKamuiActive}|${hud.doraemonFlightActive}|${hud.doraemonPortalActive}|${hud.luffyChanneling}|${hud.luffyGear5Active}|${hud.sasukeSusanooActive}|${hud.sasukeIndraReady}|${hud.sasukeCounterStanceActive}|${hud.sasukeCounterReady}|${hud.sasukeStealthActive}|${hud.sasukeWards}|${hud.silenceActive}|${hud.rootActive}|${hud.aimingSlot ?? ''}|${hud.aimCanceled}`;
     if (force || sig !== this.lastHudSignature) {
       this.lastHudSignature = sig;
       this.callbacks.onHudChange(hud);
@@ -10827,6 +11467,29 @@ export class GameEngine {
     dst.doraemonFlightActive = src.doraemonFlightTimer > 0;
     dst.doraemonPortalActive = src.doraemonPortalTimer > 0;
     dst.luffyChanneling = src.luffyChannelTimer > 0;
+    const g5Kin = computeLuffyGear5Kinematics(
+      src.luffyGear5Active,
+      src.luffyGear5Elapsed,
+      src.luffyGear5StartX,
+      src.luffyGear5StartY,
+      src.luffyGear5TargetX,
+      src.luffyGear5TargetY,
+      src.facingAngle
+    );
+    dst.luffyGear5Active = g5Kin.active;
+    dst.luffyGear5Phase = g5Kin.phase;
+    dst.luffyGear5Elapsed = src.luffyGear5Active ? src.luffyGear5Elapsed : 0;
+    dst.luffyGear5LiftMeters = g5Kin.liftMeters;
+    dst.luffyGear5FistScale = g5Kin.fistScale;
+    dst.luffyGear5ArmPullback = g5Kin.armPullback;
+    dst.luffyGear5WhiteBlend = g5Kin.whiteBlend;
+    dst.luffyGear5ChakraIntensity = g5Kin.chakraIntensity;
+    dst.luffyGear5CartoonTiltRad = g5Kin.cartoonTiltRad;
+    dst.luffyGear5VortexIntensity = g5Kin.vortexIntensity;
+    dst.luffyGear5FistVisible = g5Kin.fistVisible;
+    dst.luffyGear5AimAngle = g5Kin.aimAngle;
+    dst.luffyGear5TargetX = src.luffyGear5TargetX;
+    dst.luffyGear5TargetY = src.luffyGear5TargetY;
     dst.sasukeSusanooActive = src.sasukeSusanooTimer > 0;
     dst.sasukeStealthActive = src.sasukeStealthTimer > 0;
     dst.sasukeCounterStanceActive = src.sasukeCounterStanceTimer > 0;
@@ -11191,6 +11854,7 @@ export class GameEngine {
       dst.isSpherical = Boolean(fx.isSpherical);
       dst.flipY = Boolean(fx.flipY);
       dst.tiltRad = fx.tiltRad;
+      dst.elevationMeters = fx.elevationMeters;
       this.snapshotSfxsOut.push(dst);
     }
 
@@ -11381,6 +12045,42 @@ export class GameEngine {
       dst.angle = fx.angle;
       dst.attachToActor = fx.attachToActor;
       this.snapshotAtlasFxOut.push(dst);
+    }
+
+    // Luffy Gear 5 Craters (reused pool)
+    this.snapshotGear5CratersOut.length = 0;
+    for (let i = 0; i < this.luffyGear5Craters.length; i++) {
+      const cr = this.luffyGear5Craters[i];
+      let dst = this.snapshotGear5CraterPool[i];
+      if (!dst) {
+        dst = {
+          id: 0,
+          x: 0,
+          y: 0,
+          radius: LUFFY_GEAR5_IMPACT_RADIUS,
+          elapsed: 0,
+          duration: LUFFY_GEAR5_CRATER_DURATION,
+        };
+        this.snapshotGear5CraterPool[i] = dst;
+      }
+      dst.id = cr.id;
+      dst.x = cr.x;
+      dst.y = cr.y;
+      dst.radius = cr.radius;
+      dst.elapsed = cr.elapsed;
+      dst.duration = cr.duration;
+      this.snapshotGear5CratersOut.push(dst);
+    }
+
+    if (typeof document !== 'undefined') {
+      const g5Phase = this.snapshotPlayerObj.luffyGear5Active ? this.snapshotPlayerObj.luffyGear5Phase : '';
+      if ((document.body.dataset.luffyGear5 ?? '') !== g5Phase) {
+        document.body.dataset.luffyGear5 = g5Phase;
+      }
+      const crStr = String(this.snapshotGear5CratersOut.length);
+      if (document.body.dataset.luffyGear5Craters !== crStr) {
+        document.body.dataset.luffyGear5Craters = crStr;
+      }
     }
 
     return snap;

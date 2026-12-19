@@ -1073,7 +1073,7 @@ export class GameRenderer {
     if (player.shield > 0) {
       ctx.strokeStyle =
         player.shieldSource === 'pandaQ'
-          ? 'rgba(56, 189, 248, 0.85)'
+          ? 'rgba(147, 226, 77, 0.9)'
           : player.shieldSource === 'luffyR'
             ? 'rgba(239, 68, 68, 0.88)'
             : 'rgba(226, 232, 240, 0.88)';

@@ -10,8 +10,12 @@ import { getTankCatalog, TANK_CATALOG } from '../catalog/tanks/catalog';
 import { ZORO_ANIMATIONS, ZORO_SKINS } from '../catalog/zoroCatalog';
 import type { EnemyKind, HeroId, ZoroSkinId } from '../game/types';
 import { HERO_SPRITE_SCALE_CONFIG } from './heroSpriteScale';
-import { getAllSakugaAtlasUrls } from './sakugaVfx';
-import { getAllExtraAtlasFxUrls } from './atlasFx';
+import { getAllSakugaAtlasUrls, getHeroSakugaAtlasUrls } from './sakugaVfx';
+import {
+  getAllExtraAtlasFxUrls,
+  getHeroExtraAtlasFxUrls,
+  getSharedExtraAtlasFxUrls,
+} from './atlasFx';
 
 export const DIRS_8 = [
   'east',
@@ -94,6 +98,7 @@ export class SpriteAssetBank {
   private slashArcTex: THREE.CanvasTexture;
   private proceduralTextures = new Map<string, THREE.Texture>();
   private preloadAllPromise: Promise<void> | null = null;
+  private heroPreloadPromises = new Map<string, Promise<void>>();
   private disposed = false;
 
   constructor() {
@@ -185,31 +190,252 @@ export class SpriteAssetBank {
     await Promise.all(Array.from({ length: workers }, () => worker()));
   }
 
-  public preloadHeroSkills(heroId: HeroId): void {
+  /**
+   * Smart Tier-B preload: loads idle frames, bullets, and skill VFX ONLY for the
+   * active match hero(es) instead of all 10 heroes.
+   */
+  public async preloadSelectedHeroEssentialSprites(
+    heroIds: readonly HeroId[],
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<void> {
     if (this.disposed) return;
-    if (heroId === 'zoro') {
-      for (const skin of Object.values(ZORO_SKINS)) {
-        void this.preloadSingleVfx(skin.bullet1Url);
-        void this.preloadSingleVfx(skin.bullet2Url);
-        void this.preloadSingleVfx(skin.bullet3Url);
+    const uniqueHeroes = Array.from(new Set(heroIds));
+    const pixelUrls: string[] = [];
+    const vfxUrls: string[] = [
+      ...getAllSakugaAtlasUrls(),
+      ...getAllExtraAtlasFxUrls(),
+    ];
+
+    for (const heroId of uniqueHeroes) {
+      if (heroId === 'zoro') {
+        for (const dir of DIRS_8) {
+          pixelUrls.push(`/heroes/zoro/sprites/idle/${dir}/frame_000.png`);
+        }
+        vfxUrls.push(ZORO_SKINS['593'].bullet1Url);
+        continue;
       }
+      if (heroId in TANK_SPRITE_CONFIG) {
+        for (const dir of DIRS_8) {
+          pixelUrls.push(getTankSpriteFrameUrl(heroId as TankSpriteHeroId, 'idle', dir, 0));
+        }
+      }
+      if (heroId === 'doraemon') {
+        vfxUrls.push('/heroes/doraemon/vfx/lanpangzi03_body.png');
+        vfxUrls.push('/heroes/doraemon/vfx/lanpangzi03_cannon.png');
+      }
+      const entry = getTankCatalog(heroId);
+      if (entry) {
+        if (entry.basicBullet?.url) vfxUrls.push(entry.basicBullet.url);
+        for (const sb of Object.values(entry.skillBullets)) {
+          if (sb?.url) vfxUrls.push(sb.url);
+        }
+      }
+    }
+
+    const tasks: Array<() => Promise<void>> = [
+      ...Array.from(new Set(pixelUrls)).map((url) => () => this.preloadSinglePixel(url)),
+      ...Array.from(new Set(vfxUrls)).map((url) => () => this.preloadSingleVfx(url)),
+    ];
+
+    const total = tasks.length;
+    if (total === 0) {
+      onProgress?.(0, 0);
+      return;
+    }
+
+    let loaded = 0;
+    const CONCURRENCY = 5;
+    let cursor = 0;
+    const worker = async () => {
+      while (!this.disposed && cursor < tasks.length) {
+        const idx = cursor++;
+        await tasks[idx]();
+        loaded += 1;
+        onProgress?.(loaded, total);
+      }
+    };
+    const workers = Math.min(CONCURRENCY, tasks.length);
+    await Promise.all(Array.from({ length: workers }, () => worker()));
+
+    // Queue full skill atlases for ONLY the selected hero(es)
+    for (const heroId of uniqueHeroes) {
+      this.preloadHeroSkills(heroId);
+    }
+  }
+
+  private appendHeroAssetTasks(
+    heroId: HeroId,
+    zoroSkin: ZoroSkinId | undefined,
+    seen: Set<string>,
+    vfxTasks: Array<() => Promise<void>>,
+    pixelTasks: Array<() => Promise<void>>
+  ): void {
+    const queueVfx = (url: string) => {
+      if (!url || seen.has(`v:${url}`) || this.vfxCache.has(url)) return;
+      seen.add(`v:${url}`);
+      vfxTasks.push(() => this.preloadSingleVfx(url));
+    };
+
+    const queuePixel = (url: string) => {
+      if (!url || seen.has(`p:${url}`) || this.cache.has(url)) return;
+      seen.add(`p:${url}`);
+      pixelTasks.push(() => this.preloadSinglePixel(url));
+    };
+
+    // 1. Hero-specific Sakuga & extra grid atlases
+    for (const url of getHeroSakugaAtlasUrls(heroId)) {
+      queueVfx(url);
+    }
+    for (const url of getHeroExtraAtlasFxUrls(heroId)) {
+      queueVfx(url);
+    }
+
+    // 2. Hero-specific bullet sheets, skill atlases & sprite frames
+    if (heroId === 'zoro') {
+      const activeSkin = ZORO_SKINS[zoroSkin ?? '593'] ?? ZORO_SKINS['593'];
+      queueVfx(activeSkin.bullet1Url);
+      queueVfx(activeSkin.bullet2Url);
+      queueVfx(activeSkin.bullet3Url);
       for (const anim of Object.values(ZORO_ANIMATIONS)) {
-        void this.preloadSingleVfx(anim.atlasUrl);
+        queueVfx(anim.atlasUrl);
+      }
+      for (const anim of ['idle', 'running', 'attack'] as const) {
+        const count = ZORO_CLIP_COUNTS[anim];
+        for (const dir of DIRS_8) {
+          for (let i = 0; i < count; i++) {
+            queuePixel(`/heroes/zoro/sprites/${anim}/${dir}/frame_${String(i).padStart(3, '0')}.png`);
+          }
+        }
       }
       return;
     }
-    const entry = getTankCatalog(heroId);
-    if (!entry) return;
-    void this.preloadSingleVfx(entry.basicBullet.url);
-    for (const sb of Object.values(entry.skillBullets)) {
-      if (sb) void this.preloadSingleVfx(sb.url);
+
+    if (heroId === 'doraemon') {
+      queueVfx('/heroes/doraemon/vfx/lanpangzi03_body.png');
+      queueVfx('/heroes/doraemon/vfx/lanpangzi03_cannon.png');
     }
-    for (const anim of Object.values(entry.animations)) {
-      void this.preloadSingleVfx(anim.atlasUrl);
-      for (const frame of anim.frames) {
-        void this.preloadSingleVfx(frame.atlasUrl);
+
+    const entry = getTankCatalog(heroId);
+    if (entry) {
+      queueVfx(entry.basicBullet.url);
+      for (const sb of Object.values(entry.skillBullets)) {
+        if (sb?.url) queueVfx(sb.url);
+      }
+      for (const anim of Object.values(entry.animations)) {
+        queueVfx(anim.atlasUrl);
+        for (const frame of anim.frames) {
+          queueVfx(frame.atlasUrl);
+        }
       }
     }
+
+    if (isTankSpriteHero(heroId)) {
+      const cfg = TANK_SPRITE_CONFIG[heroId];
+      for (const anim of ['idle', 'running', 'attack'] as const) {
+        const count = cfg.clips[anim].frameCount;
+        for (const dir of DIRS_8) {
+          for (let i = 0; i < count; i++) {
+            queuePixel(getTankSpriteFrameUrl(heroId, anim, dir, i));
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Match-scoped preload: fetches ALL sprites, skill atlases, bullets, and Sakuga VFX
+   * ONLY for the hero(es) active in the current match (plus the shared skill range ring atlas).
+   */
+  public async preloadMatchAssets(
+    heroIds: readonly HeroId[],
+    zoroSkin?: ZoroSkinId,
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<void> {
+    if (this.disposed) return;
+    const uniqueHeroes = Array.from(new Set(heroIds));
+    const seen = new Set<string>();
+    const vfxTasks: Array<() => Promise<void>> = [];
+    const pixelTasks: Array<() => Promise<void>> = [];
+
+    for (const url of getSharedExtraAtlasFxUrls()) {
+      if (!url || seen.has(`v:${url}`) || this.vfxCache.has(url)) continue;
+      seen.add(`v:${url}`);
+      vfxTasks.push(() => this.preloadSingleVfx(url));
+    }
+
+    for (const heroId of uniqueHeroes) {
+      this.appendHeroAssetTasks(heroId, zoroSkin, seen, vfxTasks, pixelTasks);
+    }
+
+    // Load VFX atlases first, then hero frames, all within a safe concurrency cap
+    const tasks = [...vfxTasks, ...pixelTasks];
+    const total = tasks.length;
+    if (total === 0) {
+      onProgress?.(1, 1);
+      return;
+    }
+
+    const CONCURRENCY = 6;
+    let cursor = 0;
+    let completed = 0;
+    const worker = async () => {
+      while (!this.disposed && cursor < tasks.length) {
+        const idx = cursor++;
+        await tasks[idx]();
+        completed += 1;
+        if (completed === total || completed % 4 === 0) {
+          onProgress?.(completed, total);
+        }
+      }
+    };
+    const workers = Math.min(CONCURRENCY, tasks.length);
+    const run = Promise.all(Array.from({ length: workers }, () => worker())).then(() => undefined);
+    for (const heroId of uniqueHeroes) {
+      const cacheKey = heroId === 'zoro' ? `zoro:${zoroSkin ?? '593'}` : heroId;
+      if (!this.heroPreloadPromises.has(cacheKey)) {
+        this.heroPreloadPromises.set(cacheKey, run);
+      }
+    }
+    await run;
+  }
+
+  /**
+   * On-demand full preload for a single hero (used if the player switches hero mid-match in PvE).
+   */
+  public preloadHero(heroId: HeroId, zoroSkin?: ZoroSkinId): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const cacheKey = heroId === 'zoro' ? `zoro:${zoroSkin ?? '593'}` : heroId;
+    const existing = this.heroPreloadPromises.get(cacheKey);
+    if (existing) return existing;
+
+    const seen = new Set<string>();
+    const vfxTasks: Array<() => Promise<void>> = [];
+    const pixelTasks: Array<() => Promise<void>> = [];
+    this.appendHeroAssetTasks(heroId, zoroSkin, seen, vfxTasks, pixelTasks);
+    const tasks = [...vfxTasks, ...pixelTasks];
+    if (tasks.length === 0) {
+      const done = Promise.resolve();
+      this.heroPreloadPromises.set(cacheKey, done);
+      return done;
+    }
+
+    const CONCURRENCY = 6;
+    let cursor = 0;
+    const worker = async () => {
+      while (!this.disposed && cursor < tasks.length) {
+        const idx = cursor++;
+        await tasks[idx]();
+      }
+    };
+    const promise = Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, tasks.length) }, () => worker())
+    ).then(() => undefined);
+    this.heroPreloadPromises.set(cacheKey, promise);
+    return promise;
+  }
+
+  public preloadHeroSkills(heroId: HeroId): void {
+    void this.preloadHero(heroId);
   }
 
   public preloadAll(onProgress?: (loaded: number, total: number) => void): Promise<void> {
@@ -1349,6 +1575,161 @@ export class SpriteAssetBank {
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  public getLuffyGear5Texture(
+    anim: SpriteAnimKey,
+    frameIndex: number,
+    airborne: boolean
+  ): THREE.Texture {
+    const phase = frameIndex % 2;
+    const key = `hero:luffy_gear5:${anim}:${phase}:${airborne ? 'air' : 'ground'}`;
+    const existing = this.proceduralTextures.get(key);
+    if (existing) return existing;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 68;
+    canvas.height = 68;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+
+    const bob = airborne ? (phase === 0 ? -2 : 2) : anim === 'running' ? (phase === 0 ? -2 : 1) : 0;
+    ctx.translate(34, 55 + bob);
+
+    // Radiant white Nika chakra halo behind Gear 5 Luffy
+    const halo = ctx.createRadialGradient(0, -24, 4, 0, -24, 28);
+    halo.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    halo.addColorStop(0.55, 'rgba(241, 245, 249, 0.46)');
+    halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, -24, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floating white Nika cloud hagoromo scarf looping around shoulders
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.6;
+    const cloudPuffs: Array<[number, number, number]> = [
+      [-14, -27, 5.5],
+      [-11, -34, 5],
+      [14, -27, 5.5],
+      [11, -34, 5],
+      [-12, -19, 4.5],
+      [12, -19, 4.5],
+    ];
+    for (const [cx, cy, cr] of cloudPuffs) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Cartoon free-floating white shorts & legs
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    if (airborne) {
+      ctx.save();
+      ctx.translate(-5, -10);
+      ctx.rotate(-0.45);
+      ctx.fillRect(-3, 0, 5.5, 9);
+      ctx.strokeRect(-3, 0, 5.5, 9);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(4, -10);
+      ctx.rotate(0.58);
+      ctx.fillRect(-2.5, 0, 5.5, 9);
+      ctx.strokeRect(-2.5, 0, 5.5, 9);
+      ctx.restore();
+    } else {
+      ctx.fillRect(-7 + (anim === 'running' && phase === 0 ? -2 : 0), -10, 5, 10);
+      ctx.strokeRect(-7 + (anim === 'running' && phase === 0 ? -2 : 0), -10, 5, 10);
+      ctx.fillRect(2 + (anim === 'running' && phase === 1 ? 2 : 0), -10, 5, 10);
+      ctx.strokeRect(2 + (anim === 'running' && phase === 1 ? 2 : 0), -10, 5, 10);
+    }
+
+    // Torso: white open coat, luminous skin + crimson X scar, white-silver waist sash
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-10, -29, 20, 20);
+    ctx.strokeRect(-10, -29, 20, 20);
+
+    ctx.fillStyle = '#fef2f2';
+    ctx.fillRect(-5, -28, 10, 15);
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-3.2, -24);
+    ctx.lineTo(3.2, -17);
+    ctx.moveTo(3.2, -24);
+    ctx.lineTo(-3.2, -17);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-10, -13, 20, 4);
+
+    // Head + pure white glowing skin
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -37, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Billowing white wavy flame hair spikes
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-9, -40);
+    ctx.lineTo(-14, -48);
+    ctx.lineTo(-8, -46);
+    ctx.lineTo(-5, -55);
+    ctx.lineTo(0, -49);
+    ctx.lineTo(5, -56);
+    ctx.lineTo(9, -46);
+    ctx.lineTo(14, -49);
+    ctx.lineTo(9, -40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Luminous Nika pink-white eyes + wide joyful grin
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(-5, -39, 3, 2.5);
+    ctx.fillRect(2, -39, 3, 2.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4.2, -38.5, 1.5, 1.5);
+    ctx.fillRect(2.8, -38.5, 1.5, 1.5);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, -35, 4.2, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Free cartoon arms (white glowing sleeves / hands)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(-13, airborne ? -31 : -24, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(13, airborne ? -29 : -24, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    this.proceduralTextures.set(key, tex);
     return tex;
   }
 

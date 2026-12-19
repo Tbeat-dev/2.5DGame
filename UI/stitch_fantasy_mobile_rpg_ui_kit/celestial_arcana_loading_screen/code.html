@@ -1,0 +1,417 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1600, initial-scale=1.0">
+  <title>Celestial Arcana — Loading Screen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Rajdhani:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-light: #fff1b8;
+      --gold-bright: #f6d06b;
+      --gold-mid: #d6a13b;
+      --cyan-bright: #38bdf8;
+      --text-ivory: #f8f5ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: #060918;
+      color: var(--text-ivory);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .loading-viewport {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+    }
+
+    /* Full-bleed Anime Fantasy Key Art */
+    .loading-key-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      z-index: 1;
+    }
+
+    /* Subtle top & bottom atmospheric scrims so HUD & tip text are crisp */
+    .loading-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(6, 10, 26, 0.65) 0%, rgba(6, 10, 26, 0) 20%, rgba(6, 10, 26, 0) 64%, rgba(6, 10, 26, 0.88) 100%);
+    }
+
+    /* Ornate Golden Corner Brackets & Celestial Border Frame */
+    .celestial-frame-svg {
+      position: absolute;
+      inset: 0;
+      width: 1600px;
+      height: 900px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* =========================================================
+       TOP HEADER: CENTERED MATCH BADGE + TOP-RIGHT PING/SERVER
+    ========================================================= */
+    .top-bar {
+      position: absolute;
+      top: 24px;
+      left: 36px;
+      right: 36px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .match-mode-crest {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 34px;
+      background: linear-gradient(180deg, rgba(16, 28, 70, 0.86) 0%, rgba(8, 14, 38, 0.92) 100%);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(246, 208, 107, 0.72);
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.22), 0 8px 22px rgba(0, 0, 0, 0.55);
+    }
+
+    .crest-diamond {
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      background: #7dd3fc;
+      border: 1px solid #fff4c2;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .match-mode-text {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.18em;
+      color: #fff6d6;
+      text-shadow: 0 0 10px rgba(246, 208, 107, 0.45);
+    }
+
+    .network-status-group {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      background: rgba(10, 17, 44, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(214, 161, 59, 0.42);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.1em;
+    }
+
+    .ping-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+    }
+
+    .ping-text {
+      color: #86efac;
+    }
+
+    .server-text {
+      color: #bae6fd;
+    }
+
+    /* =========================================================
+       CENTER-BOTTOM LOADING BAR AREA
+    ========================================================= */
+    .loading-bottom-area {
+      position: absolute;
+      bottom: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 1120px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .tip-text {
+      font-family: 'Cinzel', serif;
+      font-weight: 600;
+      font-size: 15.5px;
+      letter-spacing: 0.06em;
+      color: #fff2c2;
+      text-align: center;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 16px rgba(246, 208, 107, 0.35);
+      cursor: pointer;
+    }
+
+    /* Heavily Ornate Elongated Progress Bar */
+    .ornate-bar-wrap {
+      position: relative;
+      width: 100%;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+    }
+
+    .bar-frame-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7));
+    }
+
+    /* Translucent Navy Glass Track */
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: 16px;
+      background: linear-gradient(180deg, rgba(8, 14, 38, 0.92) 0%, rgba(16, 28, 68, 0.85) 100%);
+      backdrop-filter: blur(10px);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    /* Glowing Sapphire Energy Fill up to 78% */
+    .bar-fill {
+      position: relative;
+      width: 78%;
+      height: 100%;
+      background: linear-gradient(90deg, #1d4ed8 0%, #0284c7 45%, #38bdf8 82%, #e0f7ff 100%);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 28px;
+    }
+
+    /* Glowing Magic Runes along the progress line */
+    .magic-rune {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(255, 248, 214, 0.82);
+      text-shadow: 0 0 8px #fff6cc, 0 0 12px #38bdf8;
+      letter-spacing: 0.25em;
+      opacity: 0.9;
+    }
+
+    /* Bright Glowing Golden Diamond Gem at 78% Front Tip */
+    @keyframes tipFlare {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.95); filter: drop-shadow(0 0 14px rgba(246, 208, 107, 0.95)); }
+      50% { transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 0 24px rgba(125, 211, 252, 1)); }
+    }
+
+    .bar-tip-crest {
+      position: absolute;
+      left: calc(18px + (100% - 36px) * 0.78);
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      width: 48px;
+      height: 48px;
+      pointer-events: none;
+      animation: tipFlare 2.2s ease-in-out infinite;
+    }
+
+    /* Below Bar Status & Constellation Motifs */
+    .loading-status-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: 0.16em;
+      color: #bae6fd;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .loading-pct {
+      color: var(--gold-bright);
+    }
+  </style>
+</head>
+<body>
+  <div class="loading-viewport">
+    <!-- Full-Bleed Anime Fantasy Key Art -->
+    <img class="loading-key-art" src="images/image_1.png" alt="Celestial Heroes Charging Toward Floating Islands">
+    <div class="loading-scrim"></div>
+
+    <!-- Ornate Golden Corner Brackets & Celestial Frame -->
+    <svg class="celestial-frame-svg" viewBox="0 0 1600 900" fill="none">
+      <defs>
+        <linearGradient id="cornerGold" x1="0" y1="0" x2="1600" y2="900">
+          <stop offset="0%" stop-color="#fff4c2"></stop>
+          <stop offset="50%" stop-color="#d6a13b"></stop>
+          <stop offset="100%" stop-color="#fff0a6"></stop>
+        </linearGradient>
+      </defs>
+      <!-- Subtle Outer Celestial Border -->
+      <polygon points="28,16 1572,16 1584,28 1584,872 1572,884 28,884 16,872 16,28" stroke="rgba(246, 208, 107, 0.36)" stroke-width="1.2"></polygon>
+
+      <!-- Top-Left Decorative Corner Bracket -->
+      <path d="M16 96 L16 28 L28 16 L96 16" stroke="url(#cornerGold)" stroke-width="2.5"></path>
+      <polygon points="24,24 32,24 24,32" fill="#fff4c2"></polygon>
+
+      <!-- Top-Right Decorative Corner Bracket -->
+      <path d="M1504 16 L1572 16 L1584 28 L1584 96" stroke="url(#cornerGold)" stroke-width="2.5"></path>
+      <polygon points="1576,24 1568,24 1576,32" fill="#fff4c2"></polygon>
+
+      <!-- Bottom-Left Decorative Corner Bracket -->
+      <path d="M16 804 L16 872 L28 884 L96 884" stroke="url(#cornerGold)" stroke-width="2.5"></path>
+      <polygon points="24,876 32,876 24,868" fill="#fff4c2"></polygon>
+
+      <!-- Bottom-Right Decorative Corner Bracket -->
+      <path d="M1504 884 L1572 884 L1584 872 L1584 804" stroke="url(#cornerGold)" stroke-width="2.5"></path>
+      <polygon points="1576,876 1568,876 1576,868" fill="#fff4c2"></polygon>
+    </svg>
+
+    <!-- TOP HEADER -->
+    <header class="top-bar">
+      <div class="match-mode-crest">
+        <span class="crest-diamond"></span>
+        <span class="match-mode-text">MODE: 1V1 DUEL - SANCTUARY ARENA</span>
+        <span class="crest-diamond"></span>
+      </div>
+
+      <div class="network-status-group">
+        <div class="status-pill">
+          <span class="ping-dot"></span>
+          <span class="ping-text">MS: 24</span>
+        </div>
+        <div class="status-pill">
+          <span class="server-text">ASIA-CELESTIAL-01</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CENTER-BOTTOM LOADING BAR AREA -->
+    <section class="loading-bottom-area">
+      <p class="tip-text" id="tipText">
+        Tip: Timing your ultimate skill during an enemy&#39;s dash can turn the tide of battle.
+      </p>
+
+      <div class="ornate-bar-wrap">
+        <!-- Layered Antique-Gold Filigree Frame -->
+        <svg class="bar-frame-svg" viewBox="0 0 1120 36" preserveAspectRatio="none" fill="none">
+          <defs>
+            <linearGradient id="barGold" x1="0" y1="0" x2="1120" y2="36">
+              <stop offset="0%" stop-color="#fff4c2"></stop>
+              <stop offset="50%" stop-color="#d6a13b"></stop>
+              <stop offset="100%" stop-color="#fff4c2"></stop>
+            </linearGradient>
+          </defs>
+          <polygon points="18,4 1102,4 1116,18 1102,32 18,32 4,18" stroke="url(#barGold)" stroke-width="2"></polygon>
+          <polygon points="22,8 1098,8 1109,18 1098,28 22,28 11,18" stroke="rgba(186, 230, 253, 0.4)" stroke-width="1"></polygon>
+          <!-- Left & Right End Diamond Rivets -->
+          <polygon points="10,18 15,13 20,18 15,23" fill="#fff4c2" stroke="#8a5c14" stroke-width="1"></polygon>
+          <polygon points="1100,18 1105,13 1110,18 1105,23" fill="#fff4c2" stroke="#8a5c14" stroke-width="1"></polygon>
+        </svg>
+
+        <!-- Translucent Navy Glass Track & 78% Sapphire Fill -->
+        <div class="bar-track">
+          <div class="bar-fill">
+            <span class="magic-rune">✦ ᚷ ᚱ</span>
+            <span class="magic-rune">ᛁ ✧ ᛋ</span>
+            <span class="magic-rune">ᚺ ✦ ᚳ</span>
+            <span class="magic-rune">ᛉ ✧ ᚾ</span>
+          </div>
+        </div>
+
+        <!-- Glowing Golden Diamond Gem & Particle Flares at 78% Front Tip -->
+        <svg class="bar-tip-crest" viewBox="0 0 48 48" fill="none">
+          <defs>
+            <radialGradient id="tipFlareGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"></stop>
+              <stop offset="38%" stop-color="#fde68a" stop-opacity="0.9"></stop>
+              <stop offset="70%" stop-color="#38bdf8" stop-opacity="0.45"></stop>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"></stop>
+            </radialGradient>
+          </defs>
+          <circle cx="24" cy="24" r="22" fill="url(#tipFlareGlow)"></circle>
+          <polygon points="24,8 34,24 24,40 14,24" fill="#fff6cc" stroke="#d6a13b" stroke-width="1.6"></polygon>
+          <polygon points="24,14 29,24 24,34 19,24" fill="#7dd3fc"></polygon>
+          <!-- Forward Particle Flares -->
+          <circle cx="40" cy="18" r="1.8" fill="#fff4c2"></circle>
+          <circle cx="43" cy="26" r="1.4" fill="#bae6fd"></circle>
+          <circle cx="38" cy="31" r="1.5" fill="#fff4c2"></circle>
+        </svg>
+      </div>
+
+      <!-- Loading Resources Text & Constellation Motifs -->
+      <div class="loading-status-row">
+        <svg width="28" height="12" viewBox="0 0 28 12" fill="none">
+          <line x1="2" y1="6" x2="22" y2="6" stroke="#f6d06b" stroke-width="1" opacity="0.7"></line>
+          <polygon points="24,2 28,6 24,10 20,6" fill="#fff4c2"></polygon>
+          <circle cx="2" cy="6" r="1.5" fill="#7dd3fc"></circle>
+        </svg>
+        <span>Loading resources... <span class="loading-pct">78% / 100%</span></span>
+        <svg width="28" height="12" viewBox="0 0 28 12" fill="none" style="transform: scaleX(-1);">
+          <line x1="2" y1="6" x2="22" y2="6" stroke="#f6d06b" stroke-width="1" opacity="0.7"></line>
+          <polygon points="24,2 28,6 24,10 20,6" fill="#fff4c2"></polygon>
+          <circle cx="2" cy="6" r="1.5" fill="#7dd3fc"></circle>
+        </svg>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const tips = [
+      "Tip: Timing your ultimate skill during an enemy's dash can turn the tide of battle.",
+      "Tip: Securing the Celestial Spire grants your entire team a shield and bonus mana regen.",
+      "Tip: Combine Crowd Control with Seraphina's Astral Nova for guaranteed burst damage."
+    ];
+    let tipIdx = 0;
+    const tipEl = document.getElementById('tipText');
+    if (tipEl) {
+      tipEl.addEventListener('click', () => {
+        tipIdx = (tipIdx + 1) % tips.length;
+        tipEl.textContent = tips[tipIdx];
+      });
+    }
+  </script>
+
+
+</body></html>

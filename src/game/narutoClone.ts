@@ -7,6 +7,13 @@ export const NARUTO_CLONE_HP_RATIO = 0.65;
 export const NARUTO_CLONE_COMPANION_OFFSET_PX = 54;
 export const NARUTO_CLONE_ACQUIRE_RANGE_PX = 420;
 export const NARUTO_CLONE_LEASH_RANGE_PX = 480;
+export const NARUTO_CLONE_E_RANGE_PX = 212;
+export const NARUTO_CLONE_E_SPEED_PX = 960;
+export const NARUTO_CLONE_E_RETREAT_PX = 106;
+export const NARUTO_CLONE_E_BLAST_RADIUS_PX = 144;
+export const NARUTO_CLONE_E_PULL_DIST_PX = 72;
+export const NARUTO_CLONE_E_CONTACT_PAD_PX = 14;
+export const NARUTO_CLONE_E_POWER_MULT = 1.96;
 
 export interface NarutoCloneForcedMotion {
   vx: number;
@@ -15,6 +22,50 @@ export interface NarutoCloneForcedMotion {
   kind: 'narutoDash' | 'narutoRetreat';
   power: number;
   hitIds: Set<number>;
+}
+
+/**
+ * Resolves the dash angle for a shadow clone mirroring Naruto's E skill.
+ * Aims toward the player's target point so clone and Naruto converge,
+ * falling back to Naruto's cast angle when the clone is already on the point.
+ */
+export function resolveNarutoCloneEAimAngle(
+  cloneX: number,
+  cloneY: number,
+  aimX: number,
+  aimY: number,
+  fallbackAngle: number
+): number {
+  const dx = aimX - cloneX;
+  const dy = aimY - cloneY;
+  if (Math.hypot(dx, dy) < 12) return fallbackAngle;
+  return Math.atan2(dy, dx);
+}
+
+/**
+ * Builds forced dash/retreat motion matching Naruto's real E skill velocity and timing.
+ */
+export function createNarutoCloneEDashMotion(
+  startX: number,
+  startY: number,
+  destX: number,
+  destY: number,
+  power: number,
+  kind: NarutoCloneForcedMotion['kind'] = 'narutoDash',
+  speed: number = NARUTO_CLONE_E_SPEED_PX
+): NarutoCloneForcedMotion | null {
+  const dist = Math.hypot(destX - startX, destY - startY);
+  const minDist = kind === 'narutoRetreat' ? 12 : 10;
+  if (dist < minDist) return null;
+  const safeSpeed = Math.max(1, speed);
+  return {
+    vx: ((destX - startX) / dist) * safeSpeed,
+    vy: ((destY - startY) / dist) * safeSpeed,
+    remaining: dist / safeSpeed,
+    kind,
+    power,
+    hitIds: new Set(),
+  };
 }
 
 export interface NarutoCloneState {

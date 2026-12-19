@@ -58,9 +58,9 @@ interface GameHudProps {
 }
 
 const SKILL_ARC_LAYOUT: Record<SkillSlot, { stylePos: { left?: number; right?: number; bottom: number }; sizeClass: string; isUlt: boolean }> = {
-  q: { stylePos: { left: 42, bottom: 16 }, sizeClass: 'w-14 h-14', isUlt: false },
-  e: { stylePos: { left: 66, bottom: 92 }, sizeClass: 'w-14 h-14', isUlt: false },
-  r: { stylePos: { right: 24, bottom: 132 }, sizeClass: 'w-16 h-16', isUlt: true },
+  q: { stylePos: { left: 26, bottom: 14 }, sizeClass: 'w-[60px] h-[60px]', isUlt: false },
+  e: { stylePos: { left: 54, bottom: 96 }, sizeClass: 'w-[60px] h-[60px]', isUlt: false },
+  r: { stylePos: { right: 20, bottom: 142 }, sizeClass: 'w-[68px] h-[68px]', isUlt: true },
 };
 
 export function GameHud({
@@ -429,16 +429,16 @@ export function GameHud({
                 e.currentTarget.blur();
                 onToggleMute();
               }}
-              className="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
             >
               {hud.muted ? (
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M11 5L6 9H2v6h4l5 4V5z" />
                   <line x1="23" y1="9" x2="17" y2="15" />
                   <line x1="17" y1="9" x2="23" y2="15" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M11 5L6 9H2v6h4l5 4V5z" />
                   <path d="M15.5 8.5a5 5 0 010 7" />
                 </svg>
@@ -454,9 +454,9 @@ export function GameHud({
                 e.currentTarget.blur();
                 onTogglePause();
               }}
-              className="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
             >
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor">
+              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4 sm:h-4" fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" rx="1" />
                 <rect x="14" y="5" width="4" height="14" rx="1" />
               </svg>
@@ -471,9 +471,9 @@ export function GameHud({
                 e.currentTarget.blur();
                 onRestart();
               }}
-              className="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
             >
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4 sm:h-4" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                 <path d="M3 3v5h5" />
               </svg>
@@ -489,7 +489,7 @@ export function GameHud({
                 e.currentTarget.blur();
                 onOpenSettings();
               }}
-              className="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#10131B]/78 backdrop-blur-md border border-[#DFE2ED]/25 text-[#DFE2ED] flex items-center justify-center hover:border-[#E6C875] cursor-pointer"
             >
               <svg
                 className="w-4 h-4 sm:w-5 sm:h-5"
@@ -536,7 +536,7 @@ export function GameHud({
       </div>
 
       {/* MIDDLE-RIGHT: Live PvP Bot Status OR 1-4 Hero Quick-Switch Squad Strip (anchored cleanly in middle band) */}
-      <div className="hud-squad-scale fixed right-2 sm:right-3 top-[38%] sm:top-[44%] -translate-y-1/2 z-15 pointer-events-none">
+      <div className="hud-squad-scale hud-squad-anchor fixed z-15 pointer-events-none">
         {hud.mode === 'pvp' && hud.bot && botSpec ? (
           <aside
             aria-label="Đối thủ PvP"
@@ -584,7 +584,7 @@ export function GameHud({
           <aside
             aria-label="Đội hình đổi tướng nhanh"
             data-hud-control="true"
-            className="pointer-events-auto flex flex-col gap-1 sm:gap-1.5"
+            className="hud-squad-list pointer-events-auto flex flex-col gap-1 sm:gap-1.5"
           >
             {SQUAD_QUICK_SWITCH_HEROES.map((heroId, idx) => {
               const memberSpec = getHeroSpec(heroId);
@@ -609,7 +609,7 @@ export function GameHud({
                       : 'bg-[#10131B]/65 border-[#DFE2ED]/18 hover:border-[#DFE2ED]/45'
                   }`}
                 >
-                  <div className="relative w-7 h-7 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#DFE2ED]/35">
+                  <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#DFE2ED]/35">
                     <HeroPortrait
                       heroId={heroId}
                       zoroSkin={heroId === 'zoro' ? hud.zoroSkin : undefined}
@@ -625,7 +625,7 @@ export function GameHud({
                       />
                     )}
                   </div>
-                  <div className="w-7 sm:w-9 h-1 rounded-full bg-[#31353D] overflow-hidden">
+                  <div className="w-8 sm:w-9 h-1 rounded-full bg-[#31353D] overflow-hidden">
                     <div
                       className={`h-full ${barColor}`}
                       style={{ width: isCurrent ? `${Math.round(hpRatio * 100)}%` : '100%' }}
@@ -664,7 +664,7 @@ export function GameHud({
         hud.silenceActive ||
         hud.rootActive ||
         hud.auraActive) && (
-        <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 bottom-[184px] sm:bottom-[86px] z-20 flex flex-col items-center gap-1 max-w-[92vw]">
+        <div className="hud-banner-anchor pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 max-w-[92vw]">
           {hud.bannerText && (
             <NavigationBar
               as="div"
@@ -821,7 +821,7 @@ export function GameHud({
       {/* BOTTOM PERIMETER ANCHORS: Independent fixed corners so unscaled flex widths never push controls off narrow viewports */}
       {/* BOTTOM-LEFT: Virtual Movement Joystick returning vector (x, y) */}
       <div
-        className="hud-joystick-scale fixed bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 pointer-events-none"
+        className="hud-joystick-scale hud-joystick-anchor fixed z-20 pointer-events-none"
         data-hud-control="true"
       >
         <VirtualJoystick
@@ -834,7 +834,7 @@ export function GameHud({
       <div
         data-hud-control="true"
         data-testid="hud-health-hub"
-        className="hud-health-scale fixed left-1/2 -translate-x-1/2 bottom-[154px] sm:bottom-3 z-20 pointer-events-auto flex items-center gap-2 sm:gap-2.5"
+        className="hud-health-scale hud-health-anchor fixed z-20 pointer-events-auto flex items-center gap-2 sm:gap-2.5"
       >
           {/* Core Resonance Emblem */}
           <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-[#DFE2ED]/40 bg-[#10131B]/65 backdrop-blur-sm flex items-center justify-center shrink-0">
@@ -938,11 +938,11 @@ export function GameHud({
 
       {/* BOTTOM-RIGHT: Summoner Spells (Hồi Phục / Tốc Biến) + Concentric Arc Combat Cluster */}
       <div
-        className="hud-combat-scale fixed bottom-2 right-2 sm:bottom-3 sm:right-3 z-20 pointer-events-none flex items-end gap-1.5 sm:gap-2"
+        className="hud-combat-scale hud-combat-anchor fixed z-20 pointer-events-none flex items-end gap-2 sm:gap-2.5"
         data-hud-control="true"
       >
           {/* Summoner Spells (stacked vertically on narrow <640px so nothing exceeds 390px) */}
-          <div className="pointer-events-auto flex flex-col sm:flex-row items-center gap-2 pb-2">
+          <div className="pointer-events-auto flex flex-col sm:flex-row items-center gap-2.5 pb-2.5">
             {/* Hồi Phục */}
             <button
               type="button"
@@ -959,14 +959,14 @@ export function GameHud({
                     ? 'rgba(16, 19, 27, 0.88)'
                     : 'radial-gradient(circle at 35% 28%, rgba(52,211,153,0.22), rgba(16,19,27,0.88) 72%)',
               }}
-              className={`relative w-12 h-12 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border text-[#34D399] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:scale-95 cursor-pointer ${
+              className={`relative w-[52px] h-[52px] min-w-[52px] min-h-[52px] rounded-full backdrop-blur-md border text-[#34D399] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:scale-95 cursor-pointer ${
                 hud.healCd > 0 ? 'border-[#DFE2ED]/20 opacity-85' : 'border-[#34D399]/60'
               }`}
             >
               <span className="absolute inset-1 rounded-full border border-[#DFE2ED]/15 pointer-events-none" />
               <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-[#34D399]/80 pointer-events-none" />
               <svg
-                className="w-5 h-5"
+                className="w-6 h-6"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -977,12 +977,12 @@ export function GameHud({
                 <path d="M12 5v14M5 12h14" />
                 <circle cx="12" cy="12" r="6" strokeOpacity="0.45" strokeWidth="1.25" />
               </svg>
-              <span className="absolute -top-1.5 -right-1.5 px-1 py-0.5 rounded bg-[#31353D] border border-[#34D399]/50 font-mono text-[9px] font-bold text-[#FFE5A0] leading-none">
+              <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-[#31353D] border border-[#34D399]/50 font-mono text-[10px] font-bold text-[#FFE5A0] leading-none">
                 {formatKeyCodeLabel(keyBindings.spellHeal)}
               </span>
               {hud.healCd > 0 && (
                 <span
-                  className="absolute inset-0 rounded-full flex items-center justify-center font-mono text-[11px] font-bold text-white tabular-nums"
+                  className="absolute inset-0 rounded-full flex items-center justify-center font-mono text-xs font-bold text-white tabular-nums"
                   style={{
                     background: `conic-gradient(rgba(10,14,21,0.88) ${healSweepDeg}deg, rgba(10,14,21,0.3) 0deg)`,
                   }}
@@ -1008,14 +1008,14 @@ export function GameHud({
                     ? 'rgba(16, 19, 27, 0.88)'
                     : 'radial-gradient(circle at 35% 28%, rgba(230,200,117,0.22), rgba(16,19,27,0.88) 72%)',
               }}
-              className={`relative w-12 h-12 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border text-[#E6C875] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:scale-95 cursor-pointer ${
+              className={`relative w-[52px] h-[52px] min-w-[52px] min-h-[52px] rounded-full backdrop-blur-md border text-[#E6C875] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:scale-95 cursor-pointer ${
                 hud.flashCd > 0 ? 'border-[#DFE2ED]/20 opacity-85' : 'border-[#E6C875]/60'
               }`}
             >
               <span className="absolute inset-1 rounded-full border border-[#DFE2ED]/15 pointer-events-none" />
               <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-[#E6C875]/80 pointer-events-none" />
               <svg
-                className="w-5 h-5"
+                className="w-6 h-6"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -1026,12 +1026,12 @@ export function GameHud({
               >
                 <path d="M13 2L5 13h6l-1 9 9-12h-6l0-8z" />
               </svg>
-              <span className="absolute -top-1.5 -right-1.5 px-1 py-0.5 rounded bg-[#31353D] border border-[#E6C875]/50 font-mono text-[9px] font-bold text-[#FFE5A0] leading-none">
+              <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded bg-[#31353D] border border-[#E6C875]/50 font-mono text-[10px] font-bold text-[#FFE5A0] leading-none">
                 {formatKeyCodeLabel(keyBindings.spellFlash)}
               </span>
               {hud.flashCd > 0 && (
                 <span
-                  className="absolute inset-0 rounded-full flex items-center justify-center font-mono text-[11px] font-bold text-white tabular-nums"
+                  className="absolute inset-0 rounded-full flex items-center justify-center font-mono text-xs font-bold text-white tabular-nums"
                   style={{
                     background: `conic-gradient(rgba(10,14,21,0.88) ${flashSweepDeg}deg, rgba(10,14,21,0.3) 0deg)`,
                   }}
@@ -1043,22 +1043,22 @@ export function GameHud({
           </div>
 
           {/* Concentric Arc Skill Cluster + Astrolabe Basic Attack */}
-          <div className="relative pointer-events-auto w-[224px] h-[206px] shrink-0">
+          <div className="relative pointer-events-auto w-[238px] h-[222px] shrink-0">
             {/* Decorative Concentric Arc */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 224 206"
+              viewBox="0 0 238 222"
               fill="none"
               aria-hidden="true"
             >
               <path
-                d="M68 164 A 96 96 0 0 1 174 44"
+                d="M56 178 A 110 110 0 0 1 186 44"
                 stroke="rgba(230,200,117,0.32)"
                 strokeWidth="1"
                 strokeDasharray="3 4"
               />
               <path
-                d="M58 170 A 106 106 0 0 1 180 34"
+                d="M46 184 A 120 120 0 0 1 192 34"
                 stroke="rgba(255,255,255,0.12)"
                 strokeWidth="1"
               />
@@ -1304,27 +1304,27 @@ export function GameHud({
 
             {/* Astrolabe Basic Attack Medallion */}
             <div
-              style={{ right: 14, bottom: 12 }}
-              className="absolute w-24 h-24 flex items-center justify-center pointer-events-none"
+              style={{ right: 10, bottom: 10 }}
+              className="absolute w-[104px] h-[104px] flex items-center justify-center pointer-events-none"
             >
               <svg
                 className="absolute inset-0 w-full h-full pointer-events-none"
-                viewBox="0 0 96 96"
+                viewBox="0 0 104 104"
                 fill="none"
                 aria-hidden="true"
               >
                 <polygon
-                  points="48,3 93,48 48,93 3,48"
+                  points="52,3 101,52 52,101 3,52"
                   stroke="rgba(230,200,117,0.42)"
                   strokeWidth="1"
                 />
                 <polygon
-                  points="48,10 86,48 48,86 10,48"
+                  points="52,11 93,52 52,93 11,52"
                   stroke="rgba(255,255,255,0.18)"
                   strokeWidth="1"
                 />
-                <line x1="48" y1="0" x2="48" y2="96" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
-                <line x1="0" y1="48" x2="96" y2="48" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+                <line x1="52" y1="0" x2="52" y2="104" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+                <line x1="0" y1="52" x2="104" y2="52" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
               </svg>
               <button
                 type="button"
@@ -1341,7 +1341,7 @@ export function GameHud({
                     ? 'radial-gradient(circle at 32% 28%, rgba(230,200,117,0.34), rgba(20,53,72,0.95) 74%)'
                     : 'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.18), rgba(16,19,27,0.88) 74%)',
                 }}
-                className={`pointer-events-auto touch-none select-none cursor-pointer relative w-20 h-20 min-w-[48px] min-h-[48px] rounded-full backdrop-blur-md border-2 text-[#DFE2ED] flex flex-col items-center justify-center transition-transform duration-100 ${
+                className={`pointer-events-auto touch-none select-none cursor-pointer relative w-[88px] h-[88px] min-w-[56px] min-h-[56px] rounded-full backdrop-blur-md border-2 text-[#DFE2ED] flex flex-col items-center justify-center transition-transform duration-100 ${
                   basicAttackHeld
                     ? 'border-[#FFE5A0] ring-2 ring-[#38BDF8]/80 scale-95'
                     : 'border-[#DFE2ED]/55 hover:border-[#E6C875]'
@@ -1349,7 +1349,7 @@ export function GameHud({
               >
                 <span className="absolute inset-1.5 rounded-full border border-[#E6C875]/35 pointer-events-none" />
                 <svg
-                  className="w-8 h-8 pointer-events-none"
+                  className="w-9 h-9 pointer-events-none"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -1367,7 +1367,7 @@ export function GameHud({
                     strokeWidth="1.2"
                   />
                 </svg>
-                <span className="text-[9px] font-extrabold text-[#FFE5A0] leading-none pointer-events-none mt-0.5">
+                <span className="text-[10px] font-extrabold text-[#FFE5A0] leading-none pointer-events-none mt-0.5">
                   Đánh
                 </span>
               </button>

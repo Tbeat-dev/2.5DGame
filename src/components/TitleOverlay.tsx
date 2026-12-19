@@ -1,10 +1,16 @@
-import type { GameMode, HeroId, ZoroSkinId } from '../game/types';
+import { useMemo, useState } from 'react';
+import { Shield, Sparkles, Swords } from 'lucide-react';
+import {
+  getHeroSpec,
+  PLAYABLE_HERO_ORDER,
+} from '../catalog/tanks/registry';
+import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { formatKeyCodeLabel, type KeyBindings } from '../game/keybindings';
-import { getRpgSkillCost } from '../game/rules';
-import { getHeroSpec, PLAYABLE_HERO_ORDER } from '../catalog/tanks/registry';
-import { ZORO_SKINS, ZORO_SKIN_LIST } from '../catalog/zoroCatalog';
+import { computeHeroRadarStats, type Currencies } from '../game/mobaProfile';
+import { getHeroStaticPreviewUrl } from '../game/screenState';
+import type { GameMode, HeroId, ZoroSkinId } from '../game/types';
 import { HeroPortrait } from './HeroPortrait';
-import { AtlasDivider, AtlasEmblem, NavigationBar } from './NavigationBar';
+import { CelestialPageHeader } from './celestial/CelestialPrimitives';
 
 interface TitleOverlayProps {
   selectedHero: HeroId;
@@ -12,11 +18,16 @@ interface TitleOverlayProps {
   selectedMode: GameMode;
   selectedBotHero: HeroId;
   keyBindings: KeyBindings;
+  currencies: Currencies;
   onSelectHero: (heroId: HeroId, zoroSkin?: ZoroSkinId) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectBotHero: (botHero: HeroId) => void;
+  onBackToLobby: () => void;
+  onOpenShop: () => void;
   onStart: () => void;
 }
+
+type SkillTabKey = 'P' | 'Q' | 'E' | 'R';
 
 export function TitleOverlay({
   selectedHero,
@@ -24,338 +35,468 @@ export function TitleOverlay({
   selectedMode,
   selectedBotHero,
   keyBindings,
+  currencies,
   onSelectHero,
   onSelectMode,
   onSelectBotHero,
+  onBackToLobby,
+  onOpenShop,
   onStart,
 }: TitleOverlayProps) {
-  const activeSpec = getHeroSpec(selectedHero);
+  const [bgFailed, setBgFailed] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [activeSkillKey, setActiveSkillKey] = useState<SkillTabKey>('Q');
+
+  const heroSpec = getHeroSpec(selectedHero);
   const botSpec = getHeroSpec(selectedBotHero);
+  const radar = useMemo(() => computeHeroRadarStats(heroSpec), [heroSpec]);
+
+  const previewUrl = getHeroStaticPreviewUrl(selectedHero);
+
+  const skillEntries: {
+    slot: SkillTabKey;
+    keyLabel: string;
+    name: string;
+    cooldown: string;
+    cost: string;
+    color: string;
+    iconUrl?: string;
+    description: string;
+  }[] = [
+    {
+      slot: 'P',
+      keyLabel: 'NT',
+      name: heroSpec.passiveName,
+      cooldown: 'Nội tại',
+      cost: 'Miễn phí',
+      color: '#f6d06b',
+      iconUrl: heroSpec.avatarUrl,
+      description: heroSpec.passiveSummary,
+    },
+    {
+      slot: 'Q',
+      keyLabel: formatKeyCodeLabel(keyBindings.skillQ),
+      name: heroSpec.skills.q.name,
+      cooldown: heroSpec.skills.q.cooldownLabel,
+      cost: heroSpec.skills.q.costLabel,
+      color: heroSpec.skills.q.color,
+      iconUrl: heroSpec.skills.q.iconUrl,
+      description: heroSpec.skills.q.description,
+    },
+    {
+      slot: 'E',
+      keyLabel: formatKeyCodeLabel(keyBindings.skillE),
+      name: heroSpec.skills.e.name,
+      cooldown: heroSpec.skills.e.cooldownLabel,
+      cost: heroSpec.skills.e.costLabel,
+      color: heroSpec.skills.e.color,
+      iconUrl: heroSpec.skills.e.iconUrl,
+      description: heroSpec.skills.e.description,
+    },
+    {
+      slot: 'R',
+      keyLabel: formatKeyCodeLabel(keyBindings.skillR),
+      name: heroSpec.skills.r.name,
+      cooldown: heroSpec.skills.r.cooldownLabel,
+      cost: heroSpec.skills.r.costLabel,
+      color: heroSpec.skills.r.color,
+      iconUrl: heroSpec.skills.r.iconUrl,
+      description: heroSpec.skills.r.description,
+    },
+  ];
+
+  const activeSkill =
+    skillEntries.find((s) => s.slot === activeSkillKey) ?? skillEntries[1];
+
+  // Radar polygon points (center 90,90, radius 64)
+  const axes = [
+    { label: 'Công', value: radar.offense },
+    { label: 'Thủ', value: radar.durability },
+    { label: 'Phép', value: radar.ability },
+    { label: 'Cơ động', value: radar.mobility },
+    { label: 'Tầm', value: radar.range },
+  ];
+  const valuePoly = axes
+    .map((a, idx) => {
+      const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / axes.length;
+      const r = 56 * (a.value / 100);
+      return `${(90 + Math.cos(angle) * r).toFixed(1)},${(86 + Math.sin(angle) * r).toFixed(1)}`;
+    })
+    .join(' ');
+  const outerRing = axes
+    .map((_, idx) => {
+      const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / axes.length;
+      return `${(90 + Math.cos(angle) * 56).toFixed(1)},${(86 + Math.sin(angle) * 56).toFixed(1)}`;
+    })
+    .join(' ');
+  const midRing = axes
+    .map((_, idx) => {
+      const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / axes.length;
+      return `${(90 + Math.cos(angle) * 32).toFixed(1)},${(86 + Math.sin(angle) * 32).toFixed(1)}`;
+    })
+    .join(' ');
 
   return (
     <div
-      data-testid="title-overlay-scroll"
-      className="fixed inset-0 z-10 overflow-y-auto overflow-x-hidden pointer-events-auto touch-pan-y overscroll-y-contain mobile-scroll-y"
+      data-testid="title-overlay"
+      className="fixed inset-0 z-10 overflow-hidden bg-[#060918] text-[#f8f5ec] font-ca-body select-none flex flex-col"
     >
+      {/* Full-bleed Hero Stage Background (Zero 3D / Zero canvas) */}
+      {!bgFailed && (
+        <img
+          src="/ui/celestial/heroes/bg.jpg"
+          alt="Hero Details Stage"
+          onError={() => setBgFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-55 z-0"
+        />
+      )}
       <div
         aria-hidden="true"
-        className="fixed inset-0 pointer-events-none"
+        className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 26% 36%, rgba(8, 12, 20, 0.84) 0%, rgba(8, 12, 20, 0.52) 52%, rgba(8, 12, 20, 0.22) 100%)',
+            'linear-gradient(90deg, rgba(6,9,24,0.92) 0%, rgba(6,9,24,0.38) 38%, rgba(6,9,24,0.32) 62%, rgba(6,9,24,0.92) 100%), linear-gradient(180deg, rgba(6,9,24,0.75) 0%, rgba(6,9,24,0.12) 25%, rgba(6,9,24,0.18) 70%, rgba(6,9,24,0.95) 100%)',
         }}
       />
 
-      <div className="relative z-10 min-h-full flex flex-col justify-between px-4 pt-14 pb-20 sm:p-6 sm:pb-16 md:p-10">
-        <div className="max-w-4xl mt-2 md:mt-4">
-        {/* Bespoke SVG Title Crest & Lockup */}
-        <div className="mb-3">
-          <svg
-            viewBox="0 0 460 116"
-            className="w-full max-w-[430px] h-auto"
-            role="img"
-            aria-label="Sylvan Sanctum — Đấu Trường Lưới 3D"
-          >
-            <g transform="translate(36, 52)">
-              <polygon
-                points="0,-30 24,-9 16,24 -16,24 -24,-9"
-                fill="#111a26"
-                stroke="#3bf0e4"
-                strokeWidth="2"
-              />
-              <path
-                d="M0,-22 L6,6 L0,16 L-6,6 Z"
-                fill="#ffd166"
-                stroke="#0b1018"
-                strokeWidth="1.5"
-              />
-              <circle cx="0" cy="-6" r="3.5" fill="#3bf0e4" />
-              <path
-                d="M-13,11 Q0,20 13,11"
-                fill="none"
-                stroke="#499b7c"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </g>
+      {/* Top Header */}
+      <CelestialPageHeader
+        title="ANH HÙNG & KỸ NĂNG"
+        subtitle="Chọn chiến binh · Ngoại trang · Chế độ đấu"
+        onBack={onBackToLobby}
+        backTestId="select-back-lobby-btn"
+        currencies={currencies}
+        onAddCurrency={onOpenShop}
+      />
 
-            <text
-              x="82"
-              y="50"
-              fill="#f3f7fc"
-              stroke="#090e16"
-              strokeWidth="4"
-              paintOrder="stroke fill"
-              style={{
-                fontFamily: "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif",
-                fontSize: '34px',
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-              }}
-            >
-              SYLVAN SANCTUM
-            </text>
-            <line x1="84" y1="64" x2="365" y2="64" stroke="#3bf0e4" strokeOpacity="0.45" strokeWidth="1.5" />
-            <text
-              x="84"
-              y="86"
-              fill="#a9c2d6"
-              style={{
-                fontFamily: "'Segoe UI', system-ui, sans-serif",
-                fontSize: '14px',
-                fontWeight: 600,
-                letterSpacing: '0.12em',
-              }}
-            >
-              ĐẤU TRƯỜNG LƯỚI 3D · HD-2D ACTION RPG
-            </text>
-          </svg>
-        </div>
-
-        {/* Mode Toggle: PvE Wave RPG vs PvP 1v1 Solo vs Bot (Atlas NavigationBar) */}
-        <div className="mb-4 max-w-3xl">
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#b8cce0] mb-1.5">
-            <AtlasEmblem emblem="icon_compass" size={14} />
-            <span>Chế Độ Chơi</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl">
-            <NavigationBar
-              variant={selectedMode === 'pve' ? 'capsule_glow' : 'capsule_ornate'}
-              selected={selectedMode === 'pve'}
-              tone="arcane"
-              barHeight={52}
-              data-mode="pve"
-              onClick={() => onSelectMode('pve')}
-              leftSlot={<AtlasEmblem emblem="icon_vortex" size={22} />}
-              contentClassName="justify-start px-5"
-              className="w-full text-left"
-            >
-              <div className="flex flex-col text-left leading-tight">
-                <span className="text-xs font-bold text-[#f3f8ff]">Trường Luyện</span>
-                <span className="text-[10px] text-[#b4c9de]">1 hình nhân bất tử để test chiêu</span>
+      {/* Main 3-Column Stage */}
+      <div className="relative z-20 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden ca-scrollbar px-3 sm:px-6 pb-2 flex flex-col justify-between gap-3">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[290px_1fr_340px] gap-3 sm:gap-4 items-center">
+          {/* LEFT: Hero Identity + Radar Stat Chart + Mode */}
+          <div className="flex flex-col gap-3 min-w-0">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0284c7]/30 border border-[#38bdf8]/60 text-[10px] font-ca-hud font-bold uppercase tracking-[0.14em] text-[#bae6fd] mb-1.5">
+                <Shield className="w-3 h-3 text-[#f6d06b]" />
+                {heroSpec.roleLabel}
               </div>
-            </NavigationBar>
-            <NavigationBar
-              variant={selectedMode === 'pvp' ? 'capsule_glow' : 'capsule_ornate'}
-              selected={selectedMode === 'pvp'}
-              tone="crimson"
-              barHeight={52}
-              data-mode="pvp"
-              onClick={() => onSelectMode('pvp')}
-              leftSlot={<AtlasEmblem emblem="icon_flame" size={22} />}
-              contentClassName="justify-start px-5"
-              className="w-full text-left"
-            >
-              <div className="flex flex-col text-left leading-tight">
-                <span className="text-xs font-bold text-[#f3f8ff]">Đấu Trường PvP 1v1</span>
-                <span className="text-[10px] text-[#fda4af]">Solo đối kháng trực tiếp vs Bot</span>
+              <h2
+                data-testid="selected-hero-name"
+                className="font-ca-display text-2xl sm:text-3xl font-extrabold tracking-wide text-white leading-tight drop-shadow"
+              >
+                {heroSpec.name}
+              </h2>
+              <div className="font-ca-hud text-xs font-semibold text-[#f6d06b] mt-0.5">
+                {heroSpec.title}
               </div>
-            </NavigationBar>
-          </div>
-        </div>
+              <p className="mt-1.5 text-[11px] sm:text-xs text-[#cbd5e1]/90 leading-relaxed line-clamp-2">
+                {heroSpec.introBark}
+              </p>
+            </div>
 
-        {/* Playable Characters Grid */}
-        <div className="mb-3.5">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#88a4bd] mb-2">
-            Chọn Chiến Binh Của Bạn ({PLAYABLE_HERO_ORDER.length} Nhân Vật Huyền Thoại)
-          </div>
-          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-5 gap-2 max-w-4xl">
-            {PLAYABLE_HERO_ORDER.map((id) => {
-              const spec = getHeroSpec(id);
-              const isSelected = id === selectedHero;
-              return (
+            {/* Combat Attribute Radar Chart */}
+            <div className="ca-glass-panel ca-chamfer-sm px-3 py-2 flex items-center gap-2">
+              <svg viewBox="0 0 180 172" className="w-32 h-32 sm:w-36 sm:h-36 shrink-0" aria-label="Biểu đồ thuộc tính tướng">
+                <polygon points={outerRing} fill="rgba(14,28,64,0.45)" stroke="rgba(246,208,107,0.35)" strokeWidth="1" />
+                <polygon points={midRing} fill="none" stroke="rgba(246,208,107,0.2)" strokeWidth="1" />
+                {axes.map((a, idx) => {
+                  const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / axes.length;
+                  const x2 = 90 + Math.cos(angle) * 56;
+                  const y2 = 86 + Math.sin(angle) * 56;
+                  const lx = 90 + Math.cos(angle) * 73;
+                  const ly = 86 + Math.sin(angle) * 70;
+                  return (
+                    <g key={a.label}>
+                      <line x1="90" y1="86" x2={x2} y2={y2} stroke="rgba(148,163,184,0.25)" strokeWidth="1" />
+                      <text
+                        x={lx}
+                        y={ly + 3}
+                        textAnchor="middle"
+                        fill="#dbeafe"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        className="font-ca-hud"
+                      >
+                        {a.label}
+                      </text>
+                    </g>
+                  );
+                })}
+                <polygon
+                  points={valuePoly}
+                  fill="rgba(56,189,248,0.32)"
+                  stroke="#38bdf8"
+                  strokeWidth="2"
+                />
+                {axes.map((a, idx) => {
+                  const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / axes.length;
+                  const r = 56 * (a.value / 100);
+                  return (
+                    <circle
+                      key={`dot-${a.label}`}
+                      cx={90 + Math.cos(angle) * r}
+                      cy={86 + Math.sin(angle) * r}
+                      r="3"
+                      fill="#fff1b8"
+                      stroke="#38bdf8"
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+              </svg>
+
+              <div className="flex-1 min-w-0 flex flex-col gap-1 text-[11px] font-ca-hud tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">HP</span>
+                  <span className="font-bold text-emerald-300">{heroSpec.baseHp}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">MP</span>
+                  <span className="font-bold text-sky-300">{heroSpec.baseMana}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">AD / AP</span>
+                  <span className="font-bold text-[#fff1b8]">
+                    {heroSpec.baseAd} / {heroSpec.baseAp}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">Tốc độ</span>
+                  <span className="font-bold text-white">{heroSpec.speed}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">Tầm đánh</span>
+                  <span className="font-bold text-[#bae6fd]">{heroSpec.attackRange}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Mode Selector */}
+            <div className="ca-glass-panel ca-chamfer-sm p-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
-                  key={id}
                   type="button"
-                  data-hero-id={id}
-                  onClick={() => onSelectHero(id)}
-                  className={`flex flex-col items-center gap-1.5 p-2 rounded-md border text-center transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#132535]/95 border-[#3bf0e4] shadow-[0_0_16px_rgba(59,240,228,0.28)]'
-                      : 'bg-[#0e1724]/85 border-white/12 hover:border-white/30'
+                  data-testid="mode-pve-btn"
+                  onClick={() => onSelectMode('pve')}
+                  className={`py-1.5 rounded text-xs font-ca-hud font-bold cursor-pointer border transition-colors ${
+                    selectedMode === 'pve'
+                      ? 'bg-[#0284c7]/40 border-[#38bdf8] text-white'
+                      : 'bg-[#060c1f] border-white/10 text-[#94a3b8] hover:border-white/30'
                   }`}
                 >
-                  <HeroPortrait
-                    heroId={id}
-                    zoroSkin={id === 'zoro' ? selectedSkin : '593'}
-                    className="w-10 h-10 rounded-md border border-white/20"
-                  />
-                  <div className="text-xs font-bold text-[#f1f6fb] leading-tight">{spec.name}</div>
-                  <div className="text-[10px] text-[#94adc4] leading-tight">
-                    {spec.roleLabel.split(' · ')[0]}
+                  Trường Luyện
+                </button>
+                <button
+                  type="button"
+                  data-testid="mode-pvp-btn"
+                  onClick={() => onSelectMode('pvp')}
+                  className={`py-1.5 rounded text-xs font-ca-hud font-bold cursor-pointer border transition-colors ${
+                    selectedMode === 'pvp'
+                      ? 'bg-[#be123c]/45 border-[#fb7185] text-white'
+                      : 'bg-[#060c1f] border-white/10 text-[#94a3b8] hover:border-white/30'
+                  }`}
+                >
+                  PvP 1v1
+                </button>
+              </div>
+              {selectedMode === 'pvp' && (
+                <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#fda4af] font-ca-hud font-bold shrink-0">
+                    Bot: {botSpec.name}
+                  </span>
+                  <select
+                    aria-label="Chọn tướng Bot đối thủ"
+                    value={selectedBotHero}
+                    onChange={(e) => onSelectBotHero(e.target.value as HeroId)}
+                    className="flex-1 min-w-0 rounded bg-[#070f24] border border-[#fb7185]/45 px-2 py-1 text-[11px] font-semibold text-white outline-none"
+                  >
+                    {PLAYABLE_HERO_ORDER.map((id) => (
+                      <option key={id} value={id}>
+                        {getHeroSpec(id).name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* CENTER: Hero Static Spotlight + Pedestal */}
+          <div className="flex flex-col items-center justify-center relative py-2">
+            <div className="relative flex flex-col items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="w-52 h-52 sm:w-64 sm:h-64 rounded-full blur-3xl opacity-35 absolute"
+                style={{ backgroundColor: heroSpec.accent }}
+              />
+              {previewFailed ? (
+                <HeroPortrait
+                  heroId={selectedHero}
+                  zoroSkin={selectedSkin}
+                  className="relative z-10 w-36 h-36 sm:w-48 sm:h-48 drop-shadow-[0_16px_32px_rgba(0,0,0,0.85)]"
+                />
+              ) : (
+                <img
+                  key={`${selectedHero}-${selectedSkin}`}
+                  src={previewUrl}
+                  alt={heroSpec.name}
+                  onError={() => setPreviewFailed(true)}
+                  className="relative z-10 h-44 sm:h-56 md:h-64 w-auto object-contain [image-rendering:pixelated] drop-shadow-[0_20px_34px_rgba(0,0,0,0.85)] ca-float"
+                />
+              )}
+              {/* Glowing Arcane Pedestal */}
+              <div
+                aria-hidden="true"
+                className="w-44 sm:w-60 h-6 -mt-3 rounded-[100%] border border-[#f6d06b]/60 bg-gradient-to-b from-[#38bdf8]/25 to-[#060918]/80 shadow-[0_0_24px_rgba(56,189,248,0.45)]"
+              />
+            </div>
+
+            {/* Zoro Skin Selector (if Zoro selected) */}
+            {selectedHero === 'zoro' && (
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                {Object.values(ZORO_SKINS).map((skin) => {
+                  const active = selectedSkin === skin.id;
+                  return (
+                    <button
+                      key={skin.id}
+                      type="button"
+                      onClick={() => onSelectHero('zoro', skin.id)}
+                      className={`px-2.5 py-1 rounded-full border text-[10px] font-ca-hud font-bold cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#f6d06b]/25 border-[#fff1b8] text-[#fff8d6]'
+                          : 'bg-[#070f24]/80 border-white/15 text-[#b8c7dc] hover:border-[#f6d06b]/55'
+                      }`}
+                    >
+                      {skin.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT: Jeweled Skill Arc + Active Tooltip Pill + CTA */}
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className="ca-glass-panel ca-chamfer-md p-3.5 sm:p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 font-ca-hud text-[11px] font-bold uppercase tracking-[0.16em] text-[#f6d06b]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  BỘ KỸ NĂNG
+                </div>
+                <span className="font-ca-hud text-[10px] font-bold text-[#7dd3fc] uppercase">
+                  Bấm để xem chi tiết
+                </span>
+              </div>
+
+              {/* 4 Jeweled Skill Sockets */}
+              <div className="flex items-center justify-between gap-2">
+                {skillEntries.map((sk) => {
+                  const active = sk.slot === activeSkill.slot;
+                  return (
+                    <button
+                      key={sk.slot}
+                      type="button"
+                      onClick={() => setActiveSkillKey(sk.slot)}
+                      aria-label={`Kỹ năng ${sk.keyLabel}: ${sk.name}`}
+                      className={`group relative w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1 transition-all cursor-pointer shrink-0 ${
+                        active
+                          ? 'bg-gradient-to-b from-[#fff1b8] via-[#f6d06b] to-[#b98524] shadow-[0_0_20px_rgba(246,208,107,0.65)] scale-105'
+                          : 'bg-[#172852] border border-[#f6d06b]/45 hover:border-[#fff1b8]'
+                      }`}
+                    >
+                      <div className="w-full h-full rounded-full overflow-hidden bg-[#060c1e] flex items-center justify-center">
+                        {sk.iconUrl ? (
+                          <img
+                            src={sk.iconUrl}
+                            alt={sk.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="font-ca-display text-sm font-bold text-white">
+                            {sk.keyLabel}
+                          </span>
+                        )}
+                      </div>
+                      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded bg-[#070f24] border border-[#f6d06b]/80 font-ca-hud text-[9px] font-bold text-[#fff1b8]">
+                        {sk.keyLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Skill Tooltip Pill */}
+              <div className="rounded-lg border border-[#38bdf8]/40 bg-[#050c20]/90 p-3 min-h-[108px]">
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <div className="font-ca-display text-xs sm:text-sm font-bold text-[#fff8d6] leading-snug">
+                    {activeSkill.name}
                   </div>
+                  <span className="px-2 py-0.5 rounded bg-[#0284c7]/30 border border-[#38bdf8]/50 font-ca-hud text-[10px] font-bold text-[#bae6fd] whitespace-nowrap shrink-0">
+                    {activeSkill.cooldown}
+                  </span>
+                </div>
+                <div className="text-[10px] font-ca-hud font-bold text-[#f6d06b] mb-1.5">
+                  Tiêu hao: {activeSkill.cost}
+                </div>
+                <p className="text-[11px] sm:text-xs text-[#cbd5e1] leading-relaxed">
+                  {activeSkill.description}
+                </p>
+              </div>
+
+              {/* Action CTA */}
+              <button
+                type="button"
+                data-testid="start-game-btn"
+                onClick={onStart}
+                className="ca-cta-gold ca-chamfer-sm w-full py-3 flex items-center justify-center gap-2 font-ca-display text-sm sm:text-base font-extrabold tracking-[0.12em] uppercase cursor-pointer"
+              >
+                <Swords className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>{selectedMode === 'pvp' ? 'VÀO TRẬN PVP 1V1' : 'VÀO TRƯỜNG LUYỆN'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* BOTTOM: All 10 Playable Heroes Strip */}
+        <div className="shrink-0 pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto ca-scrollbar py-1.5 px-1">
+            {PLAYABLE_HERO_ORDER.map((heroId) => {
+              const spec = getHeroSpec(heroId);
+              const selected = heroId === selectedHero;
+              return (
+                <button
+                  key={heroId}
+                  type="button"
+                  data-testid={`hero-card-${heroId}`}
+                  onClick={() => {
+                    setPreviewFailed(false);
+                    onSelectHero(heroId);
+                  }}
+                  className={`group relative flex flex-col items-center shrink-0 w-[68px] sm:w-[82px] p-1 rounded-lg border transition-all cursor-pointer ${
+                    selected
+                      ? 'bg-gradient-to-b from-[#f6d06b]/30 to-[#0d1c44]/95 border-[#fff1b8] shadow-[0_0_16px_rgba(246,208,107,0.45)] -translate-y-0.5'
+                      : 'bg-[#071029]/85 border-white/15 hover:border-[#f6d06b]/60'
+                  }`}
+                >
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-md overflow-hidden border border-white/20 bg-[#050a18]">
+                    <HeroPortrait
+                      heroId={heroId}
+                      zoroSkin={heroId === 'zoro' ? selectedSkin : undefined}
+                      className="w-full h-full"
+                    />
+                  </div>
+                  <span
+                    className={`mt-1 text-[10px] font-ca-hud font-bold truncate w-full text-center ${
+                      selected ? 'text-[#fff8d6]' : 'text-[#cbd5e1] group-hover:text-white'
+                    }`}
+                  >
+                    {spec.name}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        {/* Bot Opponent Selector when PvP Mode is selected */}
-        {selectedMode === 'pvp' && (
-          <div className="mb-3.5 max-w-4xl">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#fda4af] mb-1.5">
-              <AtlasEmblem emblem="icon_diamond" size={14} />
-              <span>Chọn Đối Thủ Bot (PvP 1v1)</span>
-            </div>
-            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-5 gap-2">
-              {PLAYABLE_HERO_ORDER.map((id) => {
-                const spec = getHeroSpec(id);
-                const isBotSelected = id === selectedBotHero;
-                return (
-                  <NavigationBar
-                    key={id}
-                    variant={isBotSelected ? 'capsule_glow' : 'capsule_sm'}
-                    selected={isBotSelected}
-                    tone="crimson"
-                    barHeight={38}
-                    data-bot-hero-id={id}
-                    onClick={() => onSelectBotHero(id)}
-                    contentClassName="justify-start px-3"
-                    className="w-full"
-                    leftSlot={
-                      <HeroPortrait
-                        heroId={id}
-                        zoroSkin={id === 'zoro' ? '10642' : '593'}
-                        className="w-6 h-6 rounded border border-white/25 shrink-0"
-                      />
-                    }
-                  >
-                    <span className="text-[11px] font-bold text-[#f1f6fb] truncate">{spec.name}</span>
-                  </NavigationBar>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Selected Hero Kit & Zoro Skin Picker */}
-        <div
-          className="max-w-3xl rounded-md border border-[#3bf0e4]/25 p-3.5 mb-5"
-          style={{ backgroundColor: 'rgba(11, 18, 28, 0.88)' }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div>
-              <span className="text-base font-bold text-[#f8fafc]">{activeSpec.name}</span>
-              <span className="mx-2 text-[#3bf0e4]/50">·</span>
-              <span className="text-xs font-medium text-[#9cc2dc]">{activeSpec.title}</span>
-            </div>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/10 text-[#ffd166]">
-              {activeSpec.roleLabel}
-            </span>
-          </div>
-
-          <div className="text-xs text-[#c5d6e6] mb-2.5">
-            <span className="font-semibold text-[#3bf0e4]">Nội tại · {activeSpec.passiveName}: </span>
-            {activeSpec.passiveSummary}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-            {(['q', 'e', 'r'] as const).map((slot) => {
-              const sk = activeSpec.skills[slot];
-              const rpgCost = getRpgSkillCost(selectedHero, slot);
-              const iconUrl =
-                selectedHero === 'zoro'
-                  ? slot === 'q'
-                    ? ZORO_SKINS[selectedSkin].iconQUrl
-                    : slot === 'e'
-                      ? ZORO_SKINS[selectedSkin].iconEUrl
-                      : sk.iconUrl
-                  : sk.iconUrl ?? activeSpec.avatarUrl;
-              return (
-                <div
-                  key={slot}
-                  className="rounded border border-white/10 bg-[#080e17]/80 p-2 flex flex-col gap-1"
-                >
-                  <div className="flex items-center gap-1.5 font-bold text-[#f0f6fc]">
-                    {iconUrl && <img src={iconUrl} alt="" className="w-7 h-7 rounded object-cover shrink-0" />}
-                    <span
-                      className="px-1.5 py-0.5 rounded text-[10px] text-[#081218]"
-                      style={{ backgroundColor: sk.color }}
-                    >
-                      {sk.key}
-                    </span>
-                    <span className="truncate">{sk.shortName}</span>
-                    <span className="ml-auto text-[10px] text-[#7dd3fc] tabular-nums">{rpgCost} MP</span>
-                  </div>
-                  <p className="text-[#9cb3c9] leading-snug line-clamp-3">{sk.description}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          {selectedHero === 'zoro' && (
-            <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#9fb7cd]">Ngoại hình Zoro:</span>
-              {ZORO_SKIN_LIST.map((skin) => (
-                <NavigationBar
-                  key={skin.id}
-                  variant={selectedSkin === skin.id ? 'capsule_glow' : 'capsule_wide'}
-                  selected={selectedSkin === skin.id}
-                  tone="emerald"
-                  barHeight={34}
-                  onClick={() => onSelectHero('zoro', skin.id)}
-                  contentClassName="px-4"
-                  className={`text-[11px] font-semibold whitespace-nowrap ${
-                    selectedSkin === skin.id ? 'text-[#dcfce7]' : 'text-[#b7c9dc]'
-                  }`}
-                >
-                  {skin.name}
-                </NavigationBar>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <NavigationBar
-            variant="winged"
-            selected
-            tone={selectedMode === 'pvp' ? 'crimson' : 'arcane'}
-            barHeight={56}
-            data-start="true"
-            onClick={onStart}
-            contentClassName="px-8 sm:px-10"
-            className="min-w-[290px] sm:min-w-[380px] text-sm md:text-base font-bold text-[#f8fcff] whitespace-nowrap shrink-0"
-          >
-            {selectedMode === 'pvp'
-              ? `Vào Đấu PvP 1v1 (${activeSpec.name} vs Bot ${botSpec.name})`
-              : `Vào Trường Luyện (${activeSpec.name})`}
-          </NavigationBar>
-        </div>
-
-        <AtlasDivider variant="divider_lotus" height={16} className="mt-3 max-w-md justify-start" />
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-[#9cb2c9] tracking-wide">
-        <span>
-          {formatKeyCodeLabel(keyBindings.moveUp)}/
-          {formatKeyCodeLabel(keyBindings.moveDown)}/
-          {formatKeyCodeLabel(keyBindings.moveLeft)}/
-          {formatKeyCodeLabel(keyBindings.moveRight)} Di chuyển
-        </span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>Giữ {formatKeyCodeLabel(keyBindings.basicAttack)} Đánh thường</span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>1-4 Đổi tướng</span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>` Vùng đánh</span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>
-          {formatKeyCodeLabel(keyBindings.skillQ)} / {formatKeyCodeLabel(keyBindings.skillE)} /{' '}
-          {formatKeyCodeLabel(keyBindings.skillR)} Kỹ năng
-        </span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span className="text-[#86efac] font-semibold">
-          {formatKeyCodeLabel(keyBindings.spellHeal)} Hồi phục
-        </span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span className="text-[#fde047] font-semibold">
-          {formatKeyCodeLabel(keyBindings.spellFlash)} Tốc biến
-        </span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>{formatKeyCodeLabel(keyBindings.openChest)} Mở rương</span>
-        <span className="text-[#3bf0e4]/60" aria-hidden="true">·</span>
-        <span>Esc Tạm dừng</span>
         </div>
       </div>
     </div>

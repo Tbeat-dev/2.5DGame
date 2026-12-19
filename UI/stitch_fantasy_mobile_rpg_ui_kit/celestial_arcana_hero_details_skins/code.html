@@ -1,0 +1,820 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1600, initial-scale=1.0">
+  <title>Celestial Arcana — Hero Details &amp; Skins</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Rajdhani:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-light: #fff1b8;
+      --gold-bright: #f6d06b;
+      --gold-mid: #d6a13b;
+      --cyan-bright: #38bdf8;
+      --amethyst: #c084fc;
+      --text-ivory: #f8f5ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: #070b1d;
+      color: var(--text-ivory);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .hero-viewport {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+    }
+
+    /* Full-Bleed Sanctuary & Floating Hero Centerpiece */
+    .hero-bg-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      z-index: 1;
+    }
+
+    /* Subtle edge scrims only so center hero model stays dramatic & bright */
+    .hero-edge-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(6, 10, 26, 0.72) 0%, rgba(6, 10, 26, 0.25) 26%, rgba(6, 10, 26, 0) 48%, rgba(6, 10, 26, 0.24) 76%, rgba(6, 10, 26, 0.65) 100%),
+        linear-gradient(180deg, rgba(6, 10, 26, 0.58) 0%, rgba(6, 10, 26, 0) 18%, rgba(6, 10, 26, 0) 74%, rgba(6, 10, 26, 0.78) 100%);
+    }
+
+    /* =========================================================
+       TOP HEADER: BACK + HEROES TITLE + TOP RESOURCE BAR
+    ========================================================= */
+    .top-header {
+      position: absolute;
+      top: 20px;
+      left: 32px;
+      right: 32px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .back-btn {
+      width: 44px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, rgba(19, 32, 78, 0.86) 0%, rgba(10, 17, 44, 0.9) 100%);
+      backdrop-filter: blur(12px);
+      border: 1.4px solid rgba(246, 208, 107, 0.65);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      cursor: pointer;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-diamond {
+      width: 9px;
+      height: 9px;
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #fff6cc, #d6a13b);
+      box-shadow: 0 0 10px rgba(246, 208, 107, 0.85);
+    }
+
+    .page-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 800;
+      font-size: 26px;
+      letter-spacing: 0.16em;
+      color: #fff6d6;
+      text-shadow: 0 2px 14px rgba(246, 208, 107, 0.35);
+    }
+
+    .page-subtitle {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      color: #93c5fd;
+      text-transform: uppercase;
+      padding-left: 12px;
+      border-left: 1px solid rgba(214, 161, 59, 0.38);
+    }
+
+    /* Top Resource Bar */
+    .resource-pills-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .currency-pill {
+      height: 38px;
+      min-width: 146px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 5px 0 6px;
+      background: linear-gradient(180deg, rgba(16, 27, 66, 0.86) 0%, rgba(9, 15, 38, 0.92) 100%);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(214, 161, 59, 0.55);
+      border-radius: 999px;
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.18), 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .currency-icon {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .currency-val {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      color: var(--text-ivory);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .currency-plus-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid #fff0b3;
+      background: radial-gradient(circle at 35% 30%, #ffe999 0%, #d99b26 65%, #8a570c 100%);
+      color: #261401;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       LEFT SIDE: BORDERLESS & AIRY HERO INFO + RADAR CHART
+    ========================================================= */
+    .left-hero-info {
+      position: absolute;
+      top: 120px;
+      left: 42px;
+      width: 340px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-identity {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .class-emblem-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .class-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      background: linear-gradient(90deg, rgba(246, 208, 107, 0.25), rgba(56, 189, 248, 0.14));
+      border: 1px solid rgba(246, 208, 107, 0.7);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: #fff3c4;
+      text-transform: uppercase;
+    }
+
+    .hero-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 800;
+      font-size: 46px;
+      line-height: 1.02;
+      letter-spacing: 0.1em;
+      color: #fff9e6;
+      text-shadow: 0 0 24px rgba(246, 208, 107, 0.45), 0 4px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .hero-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: 0.22em;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+    }
+
+    /* Borderless Frosted-Glass Lore Blur */
+    .lore-blur {
+      padding: 10px 14px;
+      background: linear-gradient(90deg, rgba(11, 18, 45, 0.54) 0%, rgba(11, 18, 45, 0.18) 85%, transparent 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-left: 2px solid rgba(246, 208, 107, 0.65);
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Luminous Golden Diamond / Radar Stat Chart */
+    .radar-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .radar-heading {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+    }
+
+    /* =========================================================
+       RIGHT SIDE: VERTICAL ARC OF 4 JEWELED SKILL SLOTS + EQUIP
+    ========================================================= */
+    .right-skills-stage {
+      position: absolute;
+      top: 132px;
+      right: 42px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 24px;
+    }
+
+    .skill-arc-list {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 16px;
+    }
+
+    .skill-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+
+    /* Slight arc offset for 2nd & 3rd slots */
+    .skill-row:nth-child(2) { transform: translateX(-22px); }
+    .skill-row:nth-child(3) { transform: translateX(-22px); }
+
+    .skill-tooltip-pill {
+      opacity: 0;
+      transform: translateX(8px);
+      pointer-events: none;
+      padding: 6px 14px;
+      background: linear-gradient(90deg, rgba(11, 19, 48, 0.92), rgba(18, 32, 78, 0.88));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(246, 208, 107, 0.72);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), 0 0 14px rgba(56, 189, 248, 0.25);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .skill-row.active .skill-tooltip-pill {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .skill-tt-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: #fff6cc;
+    }
+
+    .skill-tt-cd {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 11.5px;
+      color: #7dd3fc;
+    }
+
+    .skill-socket {
+      width: 68px;
+      height: 68px;
+      transition: transform 0.2s ease, filter 0.2s ease;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    }
+
+    .skill-row.active .skill-socket {
+      transform: scale(1.16);
+      filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.65)) drop-shadow(0 0 12px rgba(246, 208, 107, 0.65));
+    }
+
+    /* Secondary EQUIP / TRY Crystal Button */
+    .btn-crystal-equip {
+      position: relative;
+      width: 248px;
+      height: 54px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6));
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-crystal-equip:hover {
+      transform: translateY(-2px);
+      filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.6));
+    }
+
+    .btn-crystal-equip svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .btn-crystal-label {
+      position: relative;
+      z-index: 3;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.16em;
+      color: #e6fbff;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+    }
+
+    /* =========================================================
+       BOTTOM CENTER-RIGHT: SKIN SELECTOR CAROUSEL STRIP
+    ========================================================= */
+    .skin-carousel-wrap {
+      position: absolute;
+      bottom: 22px;
+      right: 36px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .carousel-arrow-btn {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13, 22, 54, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(246, 208, 107, 0.6);
+      transform: rotate(45deg);
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .carousel-arrow-btn svg {
+      transform: rotate(-45deg);
+    }
+
+    .carousel-arrow-btn:hover {
+      border-color: #fff4c2;
+      transform: rotate(45deg) scale(1.08);
+    }
+
+    .skin-cards-strip {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .skin-card {
+      position: relative;
+      width: 122px;
+      height: 162px;
+      overflow: hidden;
+      cursor: pointer;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+      opacity: 0.84;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .skin-card.ssr {
+      border: 1.6px solid rgba(246, 208, 107, 0.75);
+      box-shadow: 0 6px 18px rgba(246, 208, 107, 0.18);
+    }
+
+    .skin-card.sr {
+      border: 1.6px solid rgba(192, 132, 252, 0.75);
+      box-shadow: 0 6px 18px rgba(168, 85, 247, 0.18);
+    }
+
+    .skin-card.selected {
+      width: 144px;
+      height: 192px;
+      opacity: 1;
+      transform: translateY(-6px);
+      border: 2.2px solid #fff0a6;
+      box-shadow: 0 0 28px rgba(246, 208, 107, 0.55), 0 12px 26px rgba(0, 0, 0, 0.7);
+    }
+
+    .skin-card img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 15%;
+    }
+
+    .skin-scrim {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 46%;
+      background: linear-gradient(180deg, rgba(6, 10, 26, 0) 0%, rgba(6, 10, 26, 0.92) 100%);
+      z-index: 2;
+    }
+
+    .skin-rarity-tag {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 4;
+      padding: 2px 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: #fff6cc;
+      background: rgba(11, 19, 48, 0.84);
+      border: 1px solid rgba(246, 208, 107, 0.75);
+      transform: skewX(-10deg);
+    }
+
+    .skin-card-footer {
+      position: absolute;
+      inset: auto 0 0 0;
+      z-index: 4;
+      padding: 8px 10px;
+    }
+
+    .skin-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 11.5px;
+      line-height: 1.15;
+      color: #fff8ea;
+    }
+
+    .skin-card.selected .skin-name {
+      font-size: 13px;
+      color: #fff3c4;
+    }
+
+    .skin-status {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #7dd3fc;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="hero-viewport">
+    <!-- Full-Bleed Sanctuary & Floating Hero Centerpiece -->
+    <img class="hero-bg-art" src="images/image_1.png" alt="Seraphina Astral Sovereign">
+    <div class="hero-edge-scrim"></div>
+
+    <!-- TOP HEADER -->
+    <header class="top-header">
+      <div class="header-left">
+        <button class="back-btn" type="button" title="Back to Lobby">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M12.5 4.5L7 10L12.5 15.5" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <div class="title-group">
+          <span class="title-diamond"></span>
+          <h1 class="page-title">HEROES</h1>
+          <span class="page-subtitle">Codex &amp; Skins</span>
+        </div>
+      </div>
+
+      <!-- Top Resource Bar -->
+      <div class="resource-pills-group">
+        <div class="currency-pill">
+          <svg class="currency-icon" viewBox="0 0 32 32" fill="none">
+            <radialGradient id="coin3d" cx="35%" cy="30%" r="65%">
+              <stop offset="0%" stop-color="#fff8cc"></stop>
+              <stop offset="55%" stop-color="#f5c242"></stop>
+              <stop offset="100%" stop-color="#9a600a"></stop>
+            </radialGradient>
+            <circle cx="16" cy="16" r="13" fill="url(#coin3d)" stroke="#fff0a6" stroke-width="1.4"></circle>
+            <polygon points="16,9 19.5,16 16,23 12.5,16" fill="#fff7cc" stroke="#92400e" stroke-width="0.9"></polygon>
+          </svg>
+          <span class="currency-val">128,450</span>
+          <button class="currency-plus-btn" type="button" aria-label="Add Gold">+</button>
+        </div>
+
+        <div class="currency-pill">
+          <svg class="currency-icon" viewBox="0 0 32 32" fill="none">
+            <linearGradient id="starGem" x1="4" y1="4" x2="28" y2="28">
+              <stop offset="0%" stop-color="#e0f2fe"></stop>
+              <stop offset="45%" stop-color="#38bdf8"></stop>
+              <stop offset="100%" stop-color="#8b5cf6"></stop>
+            </linearGradient>
+            <polygon points="16,2 28,14 16,30 4,14" fill="url(#starGem)" stroke="#e0f7ff" stroke-width="1.2"></polygon>
+          </svg>
+          <span class="currency-val">4,820</span>
+          <button class="currency-plus-btn" type="button" aria-label="Add Diamonds">+</button>
+        </div>
+
+        <div class="currency-pill">
+          <svg class="currency-icon" viewBox="0 0 32 32" fill="none">
+            <radialGradient id="staminaOrb" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#ccfbf1"></stop>
+              <stop offset="50%" stop-color="#2dd4bf"></stop>
+              <stop offset="100%" stop-color="#0f766e"></stop>
+            </radialGradient>
+            <circle cx="16" cy="16" r="12" fill="url(#staminaOrb)" stroke="#99f6e4" stroke-width="1.3"></circle>
+            <path d="M18.5 8.5A7.5 7.5 0 1 0 23.5 20A6 6 0 1 1 18.5 8.5Z" fill="#ffffff" opacity="0.9"></path>
+          </svg>
+          <span class="currency-val">160/160</span>
+          <button class="currency-plus-btn" type="button" aria-label="Add Stamina">+</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- LEFT SIDE: BORDERLESS & AIRY HERO INFO + DIAMOND RADAR STAT CHART -->
+    <section class="left-hero-info">
+      <div class="hero-identity">
+        <div class="class-emblem-row">
+          <span class="class-badge">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1.5L10 6L14.5 8L10 10L8 14.5L6 10L1.5 8L6 6L8 1.5Z" fill="#fff3c4"></path>
+            </svg>
+            MAGE • BURST
+          </span>
+        </div>
+        <h2 class="hero-name">SERAPHINA</h2>
+        <div class="hero-title">Astral Sovereign</div>
+      </div>
+
+      <p class="lore-blur">
+        Keeper of the fallen starlight sanctuaries, channeling twin celestial orbits to shatter battlefields in radiant bursts.
+      </p>
+
+      <!-- Luminous Golden Diamond / Radar Stat Chart -->
+      <div class="radar-wrap">
+        <span class="radar-heading">◆ Combat Attributes</span>
+        <svg width="320" height="226" viewBox="0 0 320 226" fill="none">
+          <defs>
+            <radialGradient id="sapphireRadar" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.62"></stop>
+              <stop offset="100%" stop-color="#2563eb" stop-opacity="0.28"></stop>
+            </radialGradient>
+          </defs>
+          <!-- Outer Diamond Rings -->
+          <polygon points="160,28 234,108 160,188 86,108" stroke="rgba(246, 208, 107, 0.55)" stroke-width="1.3" fill="rgba(9, 15, 38, 0.35)"></polygon>
+          <polygon points="160,55 209,108 160,161 111,108" stroke="rgba(246, 208, 107, 0.3)" stroke-width="1" stroke-dasharray="3 3"></polygon>
+          <polygon points="160,82 184,108 160,134 136,108" stroke="rgba(246, 208, 107, 0.22)" stroke-width="1"></polygon>
+          <!-- Axes -->
+          <line x1="160" y1="28" x2="160" y2="188" stroke="rgba(246, 208, 107, 0.3)" stroke-width="1"></line>
+          <line x1="86" y1="108" x2="234" y2="108" stroke="rgba(246, 208, 107, 0.3)" stroke-width="1"></line>
+
+          <!-- Glowing Sapphire Stat Fill -->
+          <polygon points="160,36 220,108 160,144 102,108" fill="url(#sapphireRadar)" stroke="#7dd3fc" stroke-width="2"></polygon>
+          <!-- Glowing Vertex Dots -->
+          <circle cx="160" cy="36" r="4" fill="#fff6cc" stroke="#38bdf8" stroke-width="1.5"></circle>
+          <circle cx="220" cy="108" r="4" fill="#fff6cc" stroke="#38bdf8" stroke-width="1.5"></circle>
+          <circle cx="160" cy="144" r="4" fill="#fff6cc" stroke="#38bdf8" stroke-width="1.5"></circle>
+          <circle cx="102" cy="108" r="4" fill="#fff6cc" stroke="#38bdf8" stroke-width="1.5"></circle>
+
+          <!-- Labels -->
+          <text x="160" y="16" text-anchor="middle" fill="#fff4c2" font-family="Rajdhani, sans-serif" font-weight="700" font-size="12" letter-spacing="1.5">DAMAGE 92</text>
+          <text x="242" y="112" text-anchor="start" fill="#bae6fd" font-family="Rajdhani, sans-serif" font-weight="700" font-size="12" letter-spacing="1">CONTROL 84</text>
+          <text x="160" y="210" text-anchor="middle" fill="#94a3b8" font-family="Rajdhani, sans-serif" font-weight="700" font-size="12" letter-spacing="1">TOUGHNESS 46</text>
+          <text x="78" y="112" text-anchor="end" fill="#bae6fd" font-family="Rajdhani, sans-serif" font-weight="700" font-size="12" letter-spacing="1">MOBILITY 76</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDE: VERTICAL ARC OF 4 JEWELED SKILL SLOTS + EQUIP / TRY -->
+    <aside class="right-skills-stage">
+      <div class="skill-arc-list" id="skillArc">
+        <!-- Skill 1 (Active) -->
+        <div class="skill-row active" data-skill="0">
+          <div class="skill-tooltip-pill">
+            <span class="skill-tt-name">Astral Nova</span>
+            <span class="skill-tt-cd">CD 6s</span>
+          </div>
+          <svg class="skill-socket" viewBox="0 0 70 70" fill="none">
+            <radialGradient id="sk1" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55"></stop>
+              <stop offset="100%" stop-color="#0c193f" stop-opacity="0.94"></stop>
+            </radialGradient>
+            <circle cx="35" cy="35" r="30" fill="url(#sk1)" stroke="#f6d06b" stroke-width="3.2"></circle>
+            <circle cx="35" cy="35" r="24" stroke="rgba(186,230,253,0.55)" stroke-width="1"></circle>
+            <path d="M35 18L39 31L52 35L39 39L35 52L31 39L18 35L31 31L35 18Z" fill="#e0f7ff"></path>
+          </svg>
+        </div>
+
+        <!-- Skill 2 -->
+        <div class="skill-row" data-skill="1">
+          <div class="skill-tooltip-pill">
+            <span class="skill-tt-name">Starlight Orbit</span>
+            <span class="skill-tt-cd">CD 9s</span>
+          </div>
+          <svg class="skill-socket" viewBox="0 0 70 70" fill="none">
+            <radialGradient id="sk2" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#f6d06b" stop-opacity="0.45"></stop>
+              <stop offset="100%" stop-color="#0f172a" stop-opacity="0.94"></stop>
+            </radialGradient>
+            <circle cx="35" cy="35" r="30" fill="url(#sk2)" stroke="#e5b34b" stroke-width="3"></circle>
+            <circle cx="35" cy="35" r="14" stroke="#fff4c2" stroke-width="2" stroke-dasharray="4 3"></circle>
+            <circle cx="35" cy="35" r="5" fill="#fff4c2"></circle>
+          </svg>
+        </div>
+
+        <!-- Skill 3 -->
+        <div class="skill-row" data-skill="2">
+          <div class="skill-tooltip-pill">
+            <span class="skill-tt-name">Celestial Step</span>
+            <span class="skill-tt-cd">CD 11s</span>
+          </div>
+          <svg class="skill-socket" viewBox="0 0 70 70" fill="none">
+            <radialGradient id="sk3" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"></stop>
+              <stop offset="100%" stop-color="#0c193f" stop-opacity="0.94"></stop>
+            </radialGradient>
+            <circle cx="35" cy="35" r="30" fill="url(#sk3)" stroke="#e5b34b" stroke-width="3"></circle>
+            <path d="M24 44C28 30 38 24 48 22C42 32 38 40 24 44Z" fill="#bae6fd"></path>
+          </svg>
+        </div>
+
+        <!-- Skill 4 (Ultimate) -->
+        <div class="skill-row" data-skill="3">
+          <div class="skill-tooltip-pill">
+            <span class="skill-tt-name">Sovereign Eclipse</span>
+            <span class="skill-tt-cd">ULT 38s</span>
+          </div>
+          <svg class="skill-socket" viewBox="0 0 70 70" fill="none">
+            <radialGradient id="sk4" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#c084fc" stop-opacity="0.55"></stop>
+              <stop offset="100%" stop-color="#1e1038" stop-opacity="0.94"></stop>
+            </radialGradient>
+            <circle cx="35" cy="35" r="30" fill="url(#sk4)" stroke="#f6d06b" stroke-width="3.2"></circle>
+            <path d="M40 21A13 13 0 1 0 46 44A10 10 0 1 1 40 21Z" fill="#f3e8ff"></path>
+            <circle cx="44" cy="26" r="3" fill="#fff4c2"></circle>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Secondary EQUIP / TRY Crystal Button -->
+      <button class="btn-crystal-equip" type="button">
+        <svg viewBox="0 0 248 54" fill="none">
+          <defs>
+            <linearGradient id="cyanCrystal" x1="0" y1="0" x2="0" y2="54">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.58"></stop>
+              <stop offset="50%" stop-color="#0284c7" stop-opacity="0.78"></stop>
+              <stop offset="100%" stop-color="#0c4a6e" stop-opacity="0.92"></stop>
+            </linearGradient>
+          </defs>
+          <polygon points="15,2 233,2 246,15 246,39 233,52 15,52 2,39 2,15" fill="url(#cyanCrystal)" stroke="#f6d06b" stroke-width="1.6"></polygon>
+          <polygon points="15,27 19,23 23,27 19,31" fill="#bae6fd" stroke="#f6d06b" stroke-width="0.9"></polygon>
+          <polygon points="225,27 229,23 233,27 229,31" fill="#bae6fd" stroke="#f6d06b" stroke-width="0.9"></polygon>
+        </svg>
+        <span class="btn-crystal-label">EQUIP / TRY</span>
+      </button>
+    </aside>
+
+    <!-- BOTTOM CENTER-RIGHT: SKIN SELECTOR STRIP -->
+    <section class="skin-carousel-wrap" aria-label="Skin Selector">
+      <button class="carousel-arrow-btn" id="prevSkin" type="button" title="Previous Skin">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8L10 13" stroke="#fff3c4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+
+      <div class="skin-cards-strip" id="skinStrip">
+        <!-- Skin 1: SSR Selected -->
+        <article class="skin-card ssr selected">
+          <img src="images/image_2.png" alt="Astral Valkyrie">
+          <span class="skin-rarity-tag">SSR</span>
+          <div class="skin-scrim"></div>
+          <div class="skin-card-footer">
+            <div class="skin-name">Astral Valkyrie</div>
+            <div class="skin-status">EQUIPPED</div>
+          </div>
+        </article>
+
+        <!-- Skin 2: SSR -->
+        <article class="skin-card ssr">
+          <img src="images/image_3.png" alt="Twilight Oracle">
+          <span class="skin-rarity-tag">SSR</span>
+          <div class="skin-scrim"></div>
+          <div class="skin-card-footer">
+            <div class="skin-name">Twilight Oracle</div>
+            <div class="skin-status">OWNED</div>
+          </div>
+        </article>
+
+        <!-- Skin 3: SR -->
+        <article class="skin-card sr">
+          <img src="images/image_4.png" alt="Sakura Oath">
+          <span class="skin-rarity-tag">SR</span>
+          <div class="skin-scrim"></div>
+          <div class="skin-card-footer">
+            <div class="skin-name">Sakura Oath</div>
+            <div class="skin-status">OWNED</div>
+          </div>
+        </article>
+
+        <!-- Skin 4: SR -->
+        <article class="skin-card sr">
+          <img src="images/image_5.png" alt="Solar Empress">
+          <span class="skin-rarity-tag">SR</span>
+          <div class="skin-scrim"></div>
+          <div class="skin-card-footer">
+            <div class="skin-name">Solar Empress</div>
+            <div class="skin-status">LOCKED</div>
+          </div>
+        </article>
+      </div>
+
+      <button class="carousel-arrow-btn" id="nextSkin" type="button" title="Next Skin">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 3L11 8L6 13" stroke="#fff3c4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+    </section>
+  </div>
+
+  <script>
+    // Interactive Skill Arc
+    document.querySelectorAll('#skillArc .skill-row').forEach((row) => {
+      row.addEventListener('click', () => {
+        document.querySelectorAll('#skillArc .skill-row').forEach((el) => el.classList.remove('active'));
+        row.classList.add('active');
+      });
+    });
+
+    // Interactive Skin Carousel
+    const skinCards = Array.from(document.querySelectorAll('#skinStrip .skin-card'));
+    let activeSkin = 0;
+    function setActiveSkin(idx) {
+      activeSkin = (idx + skinCards.length) % skinCards.length;
+      skinCards.forEach((c, i) => c.classList.toggle('selected', i === activeSkin));
+    }
+    skinCards.forEach((card, i) => card.addEventListener('click', () => setActiveSkin(i)));
+    document.getElementById('prevSkin')?.addEventListener('click', () => setActiveSkin(activeSkin - 1));
+    document.getElementById('nextSkin')?.addEventListener('click', () => setActiveSkin(activeSkin + 1));
+  </script>
+
+
+</body></html>

@@ -163,8 +163,8 @@ export const HERO_SKILL_TARGET_CONFIGS: Record<HeroId, Record<SkillSlot, SkillTa
     q: { key: 'Q', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 88, cooldown: 8 },
     // Giant dash 212 + slam
     e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 112, cooldown: 10 },
-    // Gatling 5-wave cone range 212, full angle 80°
-    r: { key: 'R', type: 'cone', castRange: MELEE_DASH_SKILL_RANGE, angle: 80, cooldown: 25 },
+    // Gear 5 Bajrang Gun area slam up to 420px, impact radius 195px
+    r: { key: 'R', type: 'area', castRange: 420, radius: 195, cooldown: 10 },
   },
   sasuke: {
     // Chidori dash 212 (4x melee basic), hit width ~98

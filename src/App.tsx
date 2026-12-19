@@ -2,11 +2,17 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
+import { LobbyScreen } from './components/LobbyScreen';
 import { MobaDebugOverlay } from './components/MobaDebugOverlay';
 import { NavigationBar } from './components/NavigationBar';
 import { StateModals } from './components/StateModals';
 import { TitleOverlay } from './components/TitleOverlay';
 import { WorldLoadOverlay } from './components/WorldLoadOverlay';
+import { PartyRoomScreen } from './components/celestial/PartyRoomScreen';
+import { PreMatchVsScreen } from './components/celestial/PreMatchVsScreen';
+import { ProfileScreen } from './components/celestial/ProfileScreen';
+import { RankedScreen } from './components/celestial/RankedScreen';
+import { ShopScreen } from './components/celestial/ShopScreen';
 import { isFullscreenActive, toggleAppFullscreen } from './utils/fullscreen';
 import type { MobaAutoAttackDebugSnapshot } from './game/basicAutoAttack';
 import { GameEngine, type MinimapState } from './game/engine';
@@ -17,10 +23,30 @@ import {
   loadSavedKeyBindings,
   saveKeyBindings,
 } from './game/keybindings';
-import type { GameMode, HeroId, HUDState, ZoroSkinId } from './game/types';
-import { PLAYABLE_HERO_ORDER } from './catalog/tanks/registry';
 import {
-  CAMERA_PRESETS,
+  claimRankedMilestone,
+  loadMobaProfile,
+  type MobaProfileState,
+  purchaseShopItem,
+  type RankedMilestone,
+  saveMobaProfile,
+  type ShopItem,
+} from './game/mobaProfile';
+import {
+  collectMatchSkillIconUrls,
+  collectTierABootUrls,
+  globalAssetLoader,
+} from './game/assetLoader';
+import {
+  type LobbyPreferences,
+  loadLobbyPreferences,
+  resolveBootTargetScreen,
+  saveLobbyPreferences,
+  type Screen,
+} from './game/screenState';
+import { PLAYABLE_HERO_ORDER } from './catalog/tanks/registry';
+import type { GameMode, HeroId, HUDState, ZoroSkinId } from './game/types';
+import {
   type CameraPresetId,
   type ChunkDebugStats,
   GRAPHICS_PRESETS,
@@ -159,6 +185,7 @@ const INITIAL_HUD: HUDState = {
   doraemonFlightActive: false,
   doraemonPortalActive: false,
   luffyChanneling: false,
+  luffyGear5Active: false,
   sasukeSusanooActive: false,
   sasukeIndraReady: false,
   sasukeCounterStanceActive: false,
@@ -180,12 +207,33 @@ export default function App() {
   const hpFillRef = useRef<HTMLDivElement | null>(null);
   const hpGhostRef = useRef<HTMLDivElement | null>(null);
   const manaFillRef = useRef<HTMLDivElement | null>(null);
+  const lastMatchAssetUrlsRef = useRef<string[]>([]);
 
+  const [lobbyPrefs, setLobbyPrefs] = useState<LobbyPreferences>(() => {
+    const saved = loadLobbyPreferences();
+    if (typeof window === 'undefined') return saved;
+    const params = new URLSearchParams(window.location.search);
+    const heroParam = params.get('hero') as HeroId | null;
+    const modeParam = params.get('mode');
+    const botParam = params.get('bot') as HeroId | null;
+    return {
+      ...saved,
+      lastHero: heroParam && PLAYABLE_HERO_ORDER.includes(heroParam) ? heroParam : saved.lastHero,
+      lastMode: modeParam === 'pvp' ? 'pvp' : modeParam === 'pve' ? 'pve' : saved.lastMode,
+      lastBotHero: botParam && PLAYABLE_HERO_ORDER.includes(botParam) ? botParam : saved.lastBotHero,
+    };
+  });
+  const [screen, setScreen] = useState<Screen>('boot');
+  const [mobaProfile, setMobaProfile] = useState<MobaProfileState>(() => loadMobaProfile());
+  const [bootProgress, setBootProgress] = useState<WorldLoadProgress>({
+    percent: 15,
+    stageLabel: 'Đang tải giao diện và biểu tượng...',
+  });
   const [hud, setHud] = useState<HUDState>(INITIAL_HUD);
-  const [selectedHero, setSelectedHero] = useState<HeroId>('zoro');
-  const [selectedSkin, setSelectedSkin] = useState<ZoroSkinId>('593');
-  const [selectedMode, setSelectedMode] = useState<GameMode>('pve');
-  const [selectedBotHero, setSelectedBotHero] = useState<HeroId>('apocalypse');
+  const [selectedHero, setSelectedHero] = useState<HeroId>(() => lobbyPrefs.lastHero);
+  const [selectedSkin, setSelectedSkin] = useState<ZoroSkinId>(() => lobbyPrefs.lastSkin);
+  const [selectedMode, setSelectedMode] = useState<GameMode>(() => lobbyPrefs.lastMode);
+  const [selectedBotHero, setSelectedBotHero] = useState<HeroId>(() => lobbyPrefs.lastBotHero);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('hd2d');
   const [graphicsSettings, setGraphicsSettings] = useState<GraphicsSettings>(() =>
     loadSavedGraphicsSettings()
@@ -213,11 +261,72 @@ export default function App() {
   cameraPresetRef.current = cameraPreset;
   const graphicsSettingsRef = useRef<GraphicsSettings>(graphicsSettings);
   graphicsSettingsRef.current = graphicsSettings;
-
   const keyBindingsRef = useRef<KeyBindings>(keyBindings);
   keyBindingsRef.current = keyBindings;
+  const selectedHeroRef = useRef<HeroId>(selectedHero);
+  selectedHeroRef.current = selectedHero;
+  const selectedSkinRef = useRef<ZoroSkinId>(selectedSkin);
+  selectedSkinRef.current = selectedSkin;
+  const selectedModeRef = useRef<GameMode>(selectedMode);
+  selectedModeRef.current = selectedMode;
+  const selectedBotHeroRef = useRef<HeroId>(selectedBotHero);
+  selectedBotHeroRef.current = selectedBotHero;
+
+  const isGameActive = screen === 'loading' || screen === 'ingame';
 
   useEffect(() => {
+    saveLobbyPreferences(lobbyPrefs);
+  }, [lobbyPrefs]);
+
+  useEffect(() => {
+    saveMobaProfile(mobaProfile);
+  }, [mobaProfile]);
+
+  // BOOT PHASE (Tier A): Minimal preload only (fonts + tiny hero avatars + lobby bg). Zero 3D / Zero GameEngine.
+  useEffect(() => {
+    if (screen !== 'boot') return;
+    let cancelled = false;
+    const ac = new AbortController();
+
+    const runBoot = async () => {
+      const tierAUrls = collectTierABootUrls();
+      const fontPromise =
+        typeof document !== 'undefined' && 'fonts' in document
+          ? document.fonts.ready.catch(() => undefined)
+          : Promise.resolve();
+
+      const assetPromise = globalAssetLoader.loadBatch(tierAUrls, {
+        stageLabel: 'Đang nạp giao diện và biểu tượng tướng...',
+        signal: ac.signal,
+        onProgress: (p) => {
+          if (cancelled) return;
+          setBootProgress({
+            percent: Math.max(10, p.percent),
+            stageLabel:
+              p.loaded >= p.total
+                ? 'Sẵn sàng!'
+                : `Đang nạp biểu tượng (${p.loaded}/${p.total})...`,
+          });
+        },
+      });
+
+      // Keep boot crisp (< 1200ms cap even on slow links)
+      const timeoutPromise = new Promise<void>((resolve) => window.setTimeout(resolve, 1200));
+      await Promise.race([Promise.all([fontPromise, assetPromise]), timeoutPromise]);
+      if (cancelled) return;
+      setBootProgress({ percent: 100, stageLabel: 'Sẵn sàng!' });
+      setScreen(resolveBootTargetScreen(window.location.search));
+    };
+
+    void runBoot();
+    return () => {
+      cancelled = true;
+      ac.abort();
+    };
+  }, [screen]);
+
+  useEffect(() => {
+    if (!isGameActive) return;
     const id = window.setInterval(() => {
       const eng = engineRef.current;
       if (!eng) return;
@@ -228,11 +337,24 @@ export default function App() {
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isGameActive]);
 
+  // Mount GameEngine + WorldRenderer ONLY during 'loading' and 'ingame'.
+  // Returning to 'lobby' or 'select' disposes WebGL resources and halts all loops completely.
   useEffect(() => {
+    if (!isGameActive) {
+      setWorldReady(false);
+      setWorld3dError(null);
+      setChunkDebugOpen(false);
+      setChunkDebugStats(null);
+      setMobaDebugOpen(false);
+      setMobaDebugSnap(null);
+      return;
+    }
+
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const container = world3dContainerRef.current;
+    if (!canvas || !container) return;
 
     const engine = new GameEngine(canvas, {
       onHudChange: (next) => {
@@ -246,41 +368,19 @@ export default function App() {
       },
     });
     engine.setKeyBindings(keyBindingsRef.current);
+    engine.setHeroSelection(
+      selectedHeroRef.current,
+      selectedSkinRef.current,
+      selectedModeRef.current,
+      selectedBotHeroRef.current
+    );
     engineRef.current = engine;
-
-    const params = new URLSearchParams(window.location.search);
-    const heroParam = params.get('hero') as HeroId | null;
-    const modeParam = params.get('mode') === 'pvp' ? 'pvp' : 'pve';
-    const botParam = params.get('bot') as HeroId | null;
-
-    const validHero = heroParam && PLAYABLE_HERO_ORDER.includes(heroParam) ? heroParam : undefined;
-    const validBot = botParam && PLAYABLE_HERO_ORDER.includes(botParam) ? botParam : undefined;
-
-    if (validHero) setSelectedHero(validHero);
-    setSelectedMode(modeParam);
-    if (validBot) setSelectedBotHero(validBot);
-
-    if (validHero || modeParam === 'pvp' || validBot) {
-      engine.setHeroSelection(validHero ?? 'zoro', undefined, modeParam, validBot);
-    }
-
     engine.startLoop();
-
-    return () => {
-      engine.destroy();
-      engineRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const engine = engineRef.current;
-    const container = world3dContainerRef.current;
-    if (!engine || !container) return;
 
     let cancelled = false;
     let rafId: number | null = null;
     let cancelNextFrame: (() => void) | null = null;
-    let renderer3d: WorldRenderer;
+    let renderer3d: WorldRenderer | null = null;
 
     try {
       renderer3d = new WorldRenderer(container);
@@ -288,7 +388,11 @@ export default function App() {
       const msg = err instanceof Error ? err.message : 'Trình duyệt không khởi tạo được WebGL 3D';
       setWorldReady(false);
       setWorld3dError(msg);
-      return;
+      return () => {
+        cancelled = true;
+        engine.destroy();
+        engineRef.current = null;
+      };
     }
 
     renderer3dRef.current = renderer3d;
@@ -319,7 +423,7 @@ export default function App() {
 
     let lastTime = performance.now();
     const renderLoop = (now: number) => {
-      if (cancelled) return;
+      if (cancelled || !renderer3d) return;
       const dt = Math.min(Math.max((now - lastTime) / 1000, 0.0001), 0.05);
       lastTime = now;
       renderer3d.renderFrameFromEngine(engine, dt);
@@ -332,68 +436,98 @@ export default function App() {
       }
     };
 
-    renderer3d
-      .loadWorld((progress) => {
-        if (!cancelled) {
-          setLoadProgress(progress);
-        }
-      })
-      .then(() => {
-        if (cancelled) return;
-        engine.setExternal3DCollision(renderer3d.buildExternalCollisionConfig());
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('autostart') === '1') {
-          const heroParam = params.get('hero') as HeroId | null;
-          const modeParam = params.get('mode') === 'pvp' ? 'pvp' : 'pve';
-          const botParam = params.get('bot') as HeroId | null;
-          const validHero = heroParam && PLAYABLE_HERO_ORDER.includes(heroParam) ? heroParam : undefined;
-          const validBot = botParam && PLAYABLE_HERO_ORDER.includes(botParam) ? botParam : undefined;
-          engine.startNewGame(validHero, undefined, modeParam, validBot);
-        }
-        setLoadProgress({ percent: 100, stageLabel: 'Sẵn sàng chiến đấu!' });
-        setWorldReady(true);
-        lastTime = performance.now();
-        renderLoop(lastTime);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const msg = err instanceof Error ? err.message : 'Không tải được map 3D';
-        setWorld3dError(msg);
+    const matchAbort = new AbortController();
+    const matchHeroId = selectedHeroRef.current;
+    const matchSkinId = selectedSkinRef.current;
+    const matchMode = selectedModeRef.current;
+    const matchBotHeroId = selectedBotHeroRef.current;
+    const matchAssetReq = {
+      heroId: matchHeroId,
+      zoroSkin: matchSkinId,
+      mode: matchMode,
+      botHeroId: matchBotHeroId,
+    };
+    const skillIconUrls = collectMatchSkillIconUrls(matchAssetReq);
+    lastMatchAssetUrlsRef.current = [];
+
+    const runFullMatchLoad = async () => {
+      // Preload ONLY active match hero(es) skill icons, sprites, and VFX
+      // (player hero + bot hero when PvP) so loading is fast with zero combat stutter.
+      const iconsPromise = globalAssetLoader.loadBatch(skillIconUrls, {
+        stageLabel: 'Đang nạp biểu tượng kỹ năng...',
+        signal: matchAbort.signal,
       });
 
+      const worldPromise = renderer3d.loadWorld((progress) => {
+        if (!cancelled) {
+          setLoadProgress({
+            percent: Math.max(4, Math.min(98, Math.round(progress.percent))),
+            stageLabel: progress.stageLabel,
+          });
+        }
+      }, matchAssetReq);
+
+      await Promise.all([iconsPromise, worldPromise]);
+      if (cancelled || !renderer3d) return;
+
+      engine.setExternal3DCollision(renderer3d.buildExternalCollisionConfig());
+      engine.startNewGame(matchHeroId, matchSkinId, matchMode, matchBotHeroId);
+      renderer3d.requestImmediateSync();
+      setLoadProgress({ percent: 100, stageLabel: 'Sẵn sàng chiến đấu!' });
+      setWorldReady(true);
+      setScreen('ingame');
+      lastTime = performance.now();
+      renderLoop(lastTime);
+    };
+
+    void runFullMatchLoad().catch((err: unknown) => {
+      if (cancelled) return;
+      const msg = err instanceof Error ? err.message : 'Không tải được map 3D';
+      setWorld3dError(msg);
+    });
+
+    const activeRenderer = renderer3d;
     const debugApi = {
-      getStats: () => renderer3d.getChunkDebugStats(),
+      getStats: () => activeRenderer.getChunkDebugStats(),
+      getAssetStats: () => globalAssetLoader.getStats(),
       setCulling: (enabled: boolean, bypassFrustum = false) => {
-        renderer3d.setChunkCullingEnabled(enabled, bypassFrustum);
-        setChunkDebugStats(renderer3d.getChunkDebugStats());
+        activeRenderer.setChunkCullingEnabled(enabled, bypassFrustum);
+        setChunkDebugStats(activeRenderer.getChunkDebugStats());
       },
       toggleDebug: () => {
-        const next = renderer3d.toggleChunkDebug();
+        const next = activeRenderer.toggleChunkDebug();
         setChunkDebugOpen(next);
-        setChunkDebugStats(next ? renderer3d.getChunkDebugStats() : null);
+        setChunkDebugStats(next ? activeRenderer.getChunkDebugStats() : null);
         return next;
       },
       setStressVfx: (count: number) => {
-        renderer3d.setDebugStressVfxCount(count);
+        activeRenderer.setDebugStressVfxCount(count);
       },
     };
     (window as unknown as Record<string, unknown>).__sylvanDebug = debugApi;
 
     return () => {
       cancelled = true;
+      matchAbort.abort();
       if (rafId !== null) cancelAnimationFrame(rafId);
       cancelNextFrame?.();
       cancelNextFrame = null;
       domCanvas.removeEventListener('webglcontextlost', onContextLost);
       delete (window as unknown as Record<string, unknown>).__sylvanDebug;
-      renderer3d.setOnCameraYAnglesChange(null);
+      activeRenderer.setOnCameraYAnglesChange(null);
       engine.clearAimPoint();
       engine.setExternalRenderMode(false);
       engine.setExternal3DCollision(null);
-      renderer3d.dispose();
+      activeRenderer.dispose();
       renderer3dRef.current = null;
+      engine.destroy();
+      engineRef.current = null;
+      if (lastMatchAssetUrlsRef.current.length > 0) {
+        globalAssetLoader.disposeUrls(lastMatchAssetUrlsRef.current);
+        lastMatchAssetUrlsRef.current = [];
+      }
     };
-  }, [loadAttempt]);
+  }, [isGameActive, loadAttempt]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -506,25 +640,74 @@ export default function App() {
     engineRef.current?.setInputPaused(graphicsOpen);
   }, [graphicsOpen]);
 
+  const handleUpdateLobbyPrefs = (patch: Partial<LobbyPreferences>) => {
+    setLobbyPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.qualityPreference && patch.qualityPreference !== 'auto') {
+        setGraphicsSettings((g) => ({
+          ...g,
+          ...GRAPHICS_PRESETS[patch.qualityPreference as 'low' | 'medium' | 'high'],
+        }));
+      }
+      return next;
+    });
+  };
+
   const handleSelectHero = (heroId: HeroId, zoroSkin?: ZoroSkinId) => {
     setSelectedHero(heroId);
     if (zoroSkin) {
       setSelectedSkin(zoroSkin);
     }
-    engineRef.current?.setHeroSelection(heroId, zoroSkin, selectedMode, selectedBotHero);
-    renderer3dRef.current?.requestImmediateSync();
+    setLobbyPrefs((prev) => ({
+      ...prev,
+      lastHero: heroId,
+      lastSkin: zoroSkin ?? prev.lastSkin,
+    }));
   };
 
   const handleSelectMode = (mode: GameMode) => {
     setSelectedMode(mode);
-    engineRef.current?.setHeroSelection(selectedHero, selectedSkin, mode, selectedBotHero);
-    renderer3dRef.current?.requestImmediateSync();
+    setLobbyPrefs((prev) => ({ ...prev, lastMode: mode }));
   };
 
   const handleSelectBotHero = (botHero: HeroId) => {
     setSelectedBotHero(botHero);
-    engineRef.current?.setHeroSelection(selectedHero, selectedSkin, selectedMode, botHero);
-    renderer3dRef.current?.requestImmediateSync();
+    setLobbyPrefs((prev) => ({ ...prev, lastBotHero: botHero }));
+  };
+
+  const handleEnterLoading = () => {
+    setWorldReady(false);
+    setWorld3dError(null);
+    setLoadProgress({ percent: 4, stageLabel: 'Đang chuẩn bị tài nguyên trận đấu...' });
+    setScreen('loading');
+  };
+
+  const handleStartRankedOrParty = () => {
+    handleSelectMode('pvp');
+    handleEnterLoading();
+  };
+
+  const handlePurchaseItem = (item: ShopItem) => {
+    const res = purchaseShopItem(mobaProfile, item);
+    if (res.ok) {
+      setMobaProfile(res.next);
+      return { ok: true as const };
+    }
+    return { ok: false as const, reason: res.reason };
+  };
+
+  const handleClaimMilestone = (milestone: RankedMilestone): boolean => {
+    const res = claimRankedMilestone(mobaProfile, milestone);
+    if (res.ok) {
+      setMobaProfile(res.next);
+      return true;
+    }
+    return false;
+  };
+
+  const handleReturnToSelect = () => {
+    setGraphicsOpen(false);
+    setScreen('select');
   };
 
   const handleToggleFullscreen = () => {
@@ -555,50 +738,35 @@ export default function App() {
 
   return (
     <main ref={mainRef} className="relative w-screen h-dvh overflow-hidden bg-[#0c121b]">
-      <div className="fixed inset-0">
-        <canvas
-          ref={canvasRef}
-          data-testid="game-canvas"
-          tabIndex={0}
-          className="block w-full h-full outline-none opacity-0 pointer-events-none"
-        />
-        <div
-          ref={world3dContainerRef}
-          data-testid="game-3d-container"
-          className="fixed inset-0 block pointer-events-auto"
-        />
-      </div>
-
-      {/* Lobby Fullscreen Toggle (visible on title lobby screen) */}
-      {hud.phase === 'title' && (
-        <div className="fixed top-2.5 right-3 sm:top-4 sm:right-4 z-20 pointer-events-auto">
-          <NavigationBar
-            variant={isFullscreen ? 'capsule_glow' : 'capsule_wide'}
-            selected={isFullscreen}
-            tone="arcane"
-            barHeight={38}
-            tabIndex={-1}
-            data-testid="lobby-fullscreen-button"
-            aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-            aria-pressed={isFullscreen}
-            title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Mở toàn màn hình'}
-            leftSlot={
-              isFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" aria-hidden="true" />
-              )
-            }
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleFullscreen();
-            }}
-            contentClassName="px-3.5"
-            className="text-[11px] font-bold text-[#e6f7ff] whitespace-nowrap touch-manipulation"
-          >
-            {isFullscreen ? 'Thoát Toàn Màn Hình' : 'Toàn Màn Hình'}
-          </NavigationBar>
+      {/* Game canvas & 3D WebGL container ONLY mount during loading & ingame */}
+      {isGameActive && (
+        <div className="fixed inset-0">
+          <canvas
+            ref={canvasRef}
+            data-testid="game-canvas"
+            tabIndex={0}
+            className="block w-full h-full outline-none opacity-0 pointer-events-none"
+          />
+          <div
+            ref={world3dContainerRef}
+            data-testid="game-3d-container"
+            className="fixed inset-0 block pointer-events-auto"
+          />
         </div>
+      )}
+
+      {/* Lobby screen (includes its own integrated top-right fullscreen button) */}
+      {screen === 'lobby' && (
+        <LobbyScreen
+          preferences={lobbyPrefs}
+          profile={mobaProfile}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
+          onUpdatePreferences={handleUpdateLobbyPrefs}
+          onPlayNow={handleEnterLoading}
+          onNavigate={setScreen}
+          onOpenAdvancedSettings={() => setGraphicsOpen(true)}
+        />
       )}
 
       {fullscreenNotice && (
@@ -620,63 +788,73 @@ export default function App() {
         </div>
       )}
 
-      {/* Camera Presets + Graphics Settings Trigger on Title Screen (moved into HUD/Modal during gameplay to keep combat cluster clear) */}
-      {worldReady && hud.phase === 'title' && (
-        <nav
-          aria-label="Điều hướng camera và cài đặt"
-          className="fixed bottom-2 right-2 sm:bottom-3 sm:right-3 z-20 flex items-center justify-end gap-1 pointer-events-auto"
-        >
-          <div className="hidden lg:flex items-center gap-1">
-            {(['hd2d', 'close', 'iso'] as const).map((presetId) => {
-              const isSelected = cameraPreset === presetId;
-              const shortLabel =
-                presetId === 'hd2d' ? 'HD-2D' : CAMERA_PRESETS[presetId].label;
-              return (
-                <NavigationBar
-                  key={presetId}
-                  variant={isSelected ? 'capsule_glow' : 'capsule_sm'}
-                  selected={isSelected}
-                  tone="gold"
-                  barHeight={28}
-                  tabIndex={-1}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    setCameraPreset(presetId);
-                  }}
-                  contentClassName="px-2.5"
-                  className={`text-[10px] font-bold whitespace-nowrap ${
-                    isSelected ? 'text-[#fff7d6]' : 'text-[#cbd8e6]'
-                  }`}
-                >
-                  {shortLabel}
-                </NavigationBar>
-              );
-            })}
+      {screen === 'select' && (
+        <TitleOverlay
+          selectedHero={selectedHero}
+          selectedSkin={selectedSkin}
+          selectedMode={selectedMode}
+          selectedBotHero={selectedBotHero}
+          keyBindings={keyBindings}
+          currencies={mobaProfile.currencies}
+          onSelectHero={handleSelectHero}
+          onSelectMode={handleSelectMode}
+          onSelectBotHero={handleSelectBotHero}
+          onBackToLobby={() => setScreen('lobby')}
+          onOpenShop={() => setScreen('shop')}
+          onStart={handleEnterLoading}
+        />
+      )}
 
-            <NavigationBar
-              variant={graphicsSettings.unlockYAxis ? 'capsule_glow' : 'capsule_ornate'}
-              selected={graphicsSettings.unlockYAxis}
-              tone="gold"
-              barHeight={28}
-              tabIndex={-1}
-              data-testid="quick-toggle-unlock-y"
-              title="Mở khóa trục Y camera: Kéo chuột giữa, Alt+Chuột trái hoặc phím [ ] để xoay camera"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setGraphicsSettings((prev) => ({
-                  ...prev,
-                  unlockYAxis: !prev.unlockYAxis,
-                }));
-              }}
-              contentClassName="px-2.5"
-              className={`text-[10px] font-bold whitespace-nowrap ${
-                graphicsSettings.unlockYAxis ? 'text-[#ffd166]' : 'text-[#b7c8da]'
-              }`}
-            >
-              Cam Y: {graphicsSettings.unlockYAxis ? 'Mở' : 'Khóa'}
-            </NavigationBar>
-          </div>
+      {screen === 'profile' && (
+        <ProfileScreen
+          playerName={lobbyPrefs.playerName}
+          selectedHero={selectedHero}
+          selectedSkin={selectedSkin}
+          profile={mobaProfile}
+          onUpdateBio={(bio) => setMobaProfile((prev) => ({ ...prev, bio }))}
+          onSelectTitle={(selectedTitle) => setMobaProfile((prev) => ({ ...prev, selectedTitle }))}
+          onBack={() => setScreen('lobby')}
+          onOpenShop={() => setScreen('shop')}
+        />
+      )}
 
+      {screen === 'ranked' && (
+        <RankedScreen
+          playerName={lobbyPrefs.playerName}
+          selectedHero={selectedHero}
+          selectedSkin={selectedSkin}
+          profile={mobaProfile}
+          onClaimMilestone={handleClaimMilestone}
+          onStartRankedMatch={handleStartRankedOrParty}
+          onOpenParty={() => setScreen('party')}
+          onOpenShop={() => setScreen('shop')}
+          onBack={() => setScreen('lobby')}
+        />
+      )}
+
+      {screen === 'party' && (
+        <PartyRoomScreen
+          playerName={lobbyPrefs.playerName}
+          selectedHero={selectedHero}
+          selectedSkin={selectedSkin}
+          profile={mobaProfile}
+          onStartMatch={handleStartRankedOrParty}
+          onOpenShop={() => setScreen('shop')}
+          onBack={() => setScreen('lobby')}
+        />
+      )}
+
+      {screen === 'shop' && (
+        <ShopScreen
+          profile={mobaProfile}
+          onPurchase={handlePurchaseItem}
+          onBack={() => setScreen('lobby')}
+        />
+      )}
+
+      {/* Keep fullscreen & settings quick triggers unobtrusive outside lobby */}
+      {screen === 'select' && (
+        <div className="fixed bottom-16 right-3 z-30 flex items-center gap-1.5 pointer-events-auto">
           <NavigationBar
             variant="capsule_wide"
             emblem="icon_compass"
@@ -689,31 +867,22 @@ export default function App() {
               setGraphicsOpen(true);
             }}
             contentClassName="px-3"
-            className="text-[10px] font-bold text-[#e6f7ff] tabular-nums whitespace-nowrap"
+            className="text-[10px] font-bold text-[#e6f7ff] tabular-nums whitespace-nowrap hidden sm:flex"
           >
             Cài Đặt · {graphicsSettings.renderDistanceMeters}m
           </NavigationBar>
-        </nav>
+          <button
+            type="button"
+            aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+            onClick={handleToggleFullscreen}
+            className="hidden sm:flex w-7 h-7 rounded-full border border-[#f6d06b]/45 bg-[#08122b]/85 items-center justify-center text-[#7dd3fc] hover:border-[#fff1b8] cursor-pointer"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       )}
 
-      {hud.phase === 'title' && (
-        <TitleOverlay
-          selectedHero={selectedHero}
-          selectedSkin={selectedSkin}
-          selectedMode={selectedMode}
-          selectedBotHero={selectedBotHero}
-          keyBindings={keyBindings}
-          onSelectHero={handleSelectHero}
-          onSelectMode={handleSelectMode}
-          onSelectBotHero={handleSelectBotHero}
-          onStart={() => {
-            engineRef.current?.startNewGame(selectedHero, selectedSkin, selectedMode, selectedBotHero);
-            renderer3dRef.current?.requestImmediateSync();
-          }}
-        />
-      )}
-
-      {hud.phase !== 'title' && (
+      {screen === 'ingame' && hud.phase !== 'title' && (
         <GameHud
           hud={hud}
           keyBindings={keyBindings}
@@ -753,7 +922,7 @@ export default function App() {
       )}
 
       <MobaDebugOverlay
-        visible={mobaDebugOpen && hud.phase !== 'title'}
+        visible={mobaDebugOpen && screen === 'ingame' && hud.phase !== 'title'}
         snapshot={mobaDebugSnap}
         onSetASOverride={(asOverride, bonusASOverride) => {
           engineRef.current?.setMobaDebugAS(asOverride, bonusASOverride);
@@ -765,14 +934,16 @@ export default function App() {
         }}
       />
 
-      <StateModals
-        hud={hud}
-        onResume={() => engineRef.current?.togglePause()}
-        onRestart={() =>
-          engineRef.current?.startNewGame(selectedHero, selectedSkin, selectedMode, selectedBotHero)
-        }
-        onReturnTitle={() => engineRef.current?.returnToTitle()}
-      />
+      {screen === 'ingame' && (
+        <StateModals
+          hud={hud}
+          onResume={() => engineRef.current?.togglePause()}
+          onRestart={() =>
+            engineRef.current?.startNewGame(selectedHero, selectedSkin, selectedMode, selectedBotHero)
+          }
+          onReturnTitle={handleReturnToSelect}
+        />
+      )}
 
       <GraphicsSettingsModal
         open={graphicsOpen}
@@ -851,12 +1022,30 @@ export default function App() {
         </div>
       )}
 
-      <WorldLoadOverlay
-        progress={loadProgress}
-        ready={worldReady}
-        error={world3dError}
-        onRetry={() => setLoadAttempt((prev) => prev + 1)}
-      />
+      {screen === 'boot' && (
+        <WorldLoadOverlay
+          progress={bootProgress}
+          ready={false}
+          error={null}
+          onRetry={() => setScreen('boot')}
+        />
+      )}
+
+      {screen === 'loading' && (
+        <PreMatchVsScreen
+          playerName={lobbyPrefs.playerName}
+          playerRank={`${mobaProfile.rankName} ${mobaProfile.rankTier}`}
+          selectedHero={selectedHero}
+          selectedSkin={selectedSkin}
+          selectedMode={selectedMode}
+          selectedBotHero={selectedBotHero}
+          progress={loadProgress}
+          ready={worldReady}
+          error={world3dError}
+          onRetry={() => setLoadAttempt((prev) => prev + 1)}
+          onCancel={() => setScreen('lobby')}
+        />
+      )}
     </main>
   );
 }

@@ -1,0 +1,766 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1600, initial-scale=1.0">
+  <title>Celestial Arcana — 5v5 Party Lobby</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Rajdhani:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-light: #fff1b8;
+      --gold-bright: #f6d06b;
+      --gold-mid: #d6a13b;
+      --cyan-bright: #38bdf8;
+      --text-ivory: #f8f5ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: #060918;
+      color: var(--text-ivory);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .party-viewport {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+    }
+
+    /* Full-bleed 5-Pedestal Sanctuary Stage */
+    .party-bg-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    .party-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(6, 10, 26, 0.72) 0%, rgba(6, 10, 26, 0) 18%, rgba(6, 10, 26, 0) 76%, rgba(6, 10, 26, 0.82) 100%);
+    }
+
+    /* =========================================================
+       TOP HEADER
+    ========================================================= */
+    .top-header {
+      position: absolute;
+      top: 18px;
+      left: 28px;
+      right: 28px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .back-btn {
+      width: 44px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, rgba(19, 32, 78, 0.88) 0%, rgba(10, 17, 44, 0.92) 100%);
+      backdrop-filter: blur(12px);
+      border: 1.4px solid rgba(246, 208, 107, 0.65);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      cursor: pointer;
+    }
+
+    .lobby-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 800;
+      font-size: 24px;
+      letter-spacing: 0.14em;
+      color: #fff6d6;
+      text-shadow: 0 2px 14px rgba(246, 208, 107, 0.4);
+    }
+
+    .room-id-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 14px;
+      background: rgba(12, 20, 50, 0.8);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(214, 161, 59, 0.52);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.1em;
+      color: #bae6fd;
+    }
+
+    .room-icon-btn {
+      background: transparent;
+      border: none;
+      color: #fff3c4;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .resource-pills-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .currency-pill {
+      height: 36px;
+      min-width: 132px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 5px 0 6px;
+      background: linear-gradient(180deg, rgba(16, 27, 66, 0.88) 0%, rgba(9, 15, 38, 0.94) 100%);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(214, 161, 59, 0.55);
+      border-radius: 999px;
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.18), 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .currency-icon { width: 24px; height: 24px; flex-shrink: 0; }
+    .currency-val {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-ivory);
+      font-variant-numeric: tabular-nums;
+    }
+    .currency-plus-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid #fff0b3;
+      background: radial-gradient(circle at 35% 30%, #ffe999 0%, #d99b26 65%, #8a570c 100%);
+      color: #261401;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .voice-btn {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13, 22, 54, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       PEDESTAL OVERLAYS (3 FILLED HERO NAMEPLATES + 2 INVITE +)
+    ========================================================= */
+    .pedestal-nameplate {
+      position: absolute;
+      z-index: 20;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .leader-crown {
+      filter: drop-shadow(0 0 10px rgba(246, 208, 107, 0.9));
+    }
+
+    .plate-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 12px 6px 8px;
+      background: linear-gradient(155deg, rgba(14, 24, 58, 0.86) 0%, rgba(8, 13, 34, 0.92) 100%);
+      backdrop-filter: blur(12px);
+      border: 1.4px solid rgba(246, 208, 107, 0.68);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    .plate-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.6px solid #f6d06b;
+    }
+
+    .plate-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .plate-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff8e6;
+    }
+
+    .plate-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: #7dd3fc;
+    }
+
+    .ready-pill {
+      padding: 1px 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      color: #052e16;
+      background: linear-gradient(135deg, #86efac, #22c55e);
+      border: 1px solid #dcfce7;
+      clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+    }
+
+    /* Empty Pedestal Floating Golden "+" Invite Buttons */
+    .empty-pedestal-invite {
+      position: absolute;
+      z-index: 20;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .floating-plus-orb {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 240, 179, 0.28), rgba(14, 24, 58, 0.78));
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(246, 208, 107, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 30px;
+      color: #fff4c2;
+      box-shadow: 0 0 24px rgba(246, 208, 107, 0.45), inset 0 0 14px rgba(56, 189, 248, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .empty-pedestal-invite:hover .floating-plus-orb {
+      transform: translateY(-4px) scale(1.08);
+      box-shadow: 0 0 32px rgba(246, 208, 107, 0.75);
+    }
+
+    .invite-slot-text {
+      padding: 2px 12px;
+      background: rgba(9, 15, 38, 0.8);
+      border: 1px solid rgba(214, 161, 59, 0.45);
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: #fff3c4;
+    }
+
+    /* =========================================================
+       RIGHT EDGE: SLIM FRIENDS INVITE DRAWER (COLLAPSIBLE)
+    ========================================================= */
+    .friends-drawer {
+      position: absolute;
+      top: 96px;
+      right: 24px;
+      z-index: 25;
+      width: 286px;
+      padding: 14px 14px;
+      background: linear-gradient(165deg, rgba(12, 22, 56, 0.84) 0%, rgba(7, 12, 32, 0.92) 100%);
+      backdrop-filter: blur(14px);
+      border: 1.4px solid rgba(246, 208, 107, 0.58);
+      clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.25s ease;
+    }
+
+    .friends-drawer.collapsed {
+      transform: translateX(250px);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(214, 161, 59, 0.25);
+    }
+
+    .drawer-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      color: var(--gold-light);
+    }
+
+    .collapse-btn {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+    }
+
+    .friend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      background: rgba(16, 28, 68, 0.56);
+      border: 1px solid rgba(214, 161, 59, 0.22);
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+    }
+
+    .friend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .friend-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid #f6d06b;
+      flex-shrink: 0;
+    }
+
+    .friend-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 11.5px;
+      color: #fff8ea;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .friend-status {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #86efac;
+    }
+
+    .friend-invite-btn {
+      padding: 4px 10px;
+      background: linear-gradient(180deg, rgba(246, 208, 107, 0.9), rgba(180, 118, 22, 0.95));
+      border: 1px solid #fff4c2;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: #291602;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================
+       BOTTOM BAR: TEAM CHAT + MAP PILL + START MATCH
+    ========================================================= */
+    .bottom-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 28px;
+      right: 28px;
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .team-chat-strip {
+      width: 380px;
+      padding: 9px 14px;
+      background: linear-gradient(90deg, rgba(10, 17, 42, 0.78) 0%, rgba(10, 17, 42, 0.35) 85%, transparent 100%);
+      backdrop-filter: blur(10px);
+      border-left: 2px solid rgba(246, 208, 107, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .chat-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .chat-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chat-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(16, 28, 68, 0.85);
+      border: 1px solid rgba(214, 161, 59, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .map-selector-pill {
+      padding: 7px 22px;
+      background: linear-gradient(180deg, rgba(16, 29, 72, 0.86), rgba(9, 16, 42, 0.92));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: #e0f2fe;
+    }
+
+    .btn-start-match {
+      position: relative;
+      width: 330px;
+      height: 74px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.7));
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+
+    .btn-start-match:hover {
+      transform: translateY(-2px) scale(1.015);
+      filter: drop-shadow(0 0 24px rgba(246, 208, 107, 0.65));
+    }
+
+    .btn-start-match svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .btn-start-title {
+      position: relative;
+      z-index: 3;
+      font-family: 'Cinzel', serif;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: 0.14em;
+      color: #291602;
+    }
+
+    .btn-start-sub {
+      position: relative;
+      z-index: 3;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 10.5px;
+      letter-spacing: 0.2em;
+      color: #4f2c04;
+    }
+  </style>
+</head>
+<body>
+  <div class="party-viewport">
+    <!-- Full-bleed 5-Pedestal Sanctuary Stage -->
+    <img class="party-bg-art" src="images/image_1.png" alt="5-Player Sanctuary Courtyard">
+    <div class="party-scrim"></div>
+
+    <!-- TOP HEADER -->
+    <header class="top-header">
+      <div class="header-left">
+        <button class="back-btn" type="button" title="Leave Lobby">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M12.5 4.5L7 10L12.5 15.5" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <h1 class="lobby-title">RANKED 5V5 LOBBY</h1>
+
+        <div class="room-id-pill">
+          <span id="roomCodeText">Room #8492</span>
+          <button class="room-icon-btn" id="copyRoomBtn" type="button" title="Copy Room ID">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="#7dd3fc" stroke-width="1.4"></rect><path d="M3 10.5V3.5A1 1 0 0 1 4 2.5H11" stroke="#7dd3fc" stroke-width="1.4" stroke-linecap="round"></path></svg>
+          </button>
+          <button class="room-icon-btn" id="lockRoomBtn" type="button" title="Toggle Room Lock">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" stroke="#f6d06b" stroke-width="1.4"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="#f6d06b" stroke-width="1.4"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="resource-pills-group">
+          <div class="currency-pill">
+            <svg class="currency-icon" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="#f5c242" stroke="#fff0a6" stroke-width="1.4"></circle><polygon points="16,9 19.5,16 16,23 12.5,16" fill="#fff7cc" stroke="#92400e" stroke-width="0.9"></polygon></svg>
+            <span class="currency-val">128,450</span>
+            <button class="currency-plus-btn" type="button">+</button>
+          </div>
+          <div class="currency-pill">
+            <svg class="currency-icon" viewBox="0 0 32 32" fill="none"><polygon points="16,2 28,14 16,30 4,14" fill="#38bdf8" stroke="#e0f7ff" stroke-width="1.2"></polygon></svg>
+            <span class="currency-val">4,820</span>
+            <button class="currency-plus-btn" type="button">+</button>
+          </div>
+          <div class="currency-pill">
+            <svg class="currency-icon" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="12" fill="#2dd4bf" stroke="#99f6e4" stroke-width="1.3"></circle></svg>
+            <span class="currency-val">160/160</span>
+            <button class="currency-plus-btn" type="button">+</button>
+          </div>
+        </div>
+
+        <button class="voice-btn" type="button" title="Team Voice Mic">
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none">
+            <rect x="7" y="2.5" width="6" height="9.5" rx="3" stroke="#7dd3fc" stroke-width="1.5"></rect>
+            <path d="M4.5 10A5.5 5.5 0 0 0 15.5 10M10 15.5V18" stroke="#7dd3fc" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 5-PLAYER PEDESTAL SHOWCASE OVERLAYS -->
+    <!-- Outer-Left Empty Pedestal -->
+    <div class="empty-pedestal-invite" style="left: 292px; top: 530px;" title="Invite Player to Slot 4">
+      <div class="floating-plus-orb">+</div>
+      <span class="invite-slot-text">INVITE</span>
+    </div>
+
+    <!-- Inner-Left Mage Nameplate -->
+    <div class="pedestal-nameplate" style="left: 562px; top: 642px;">
+      <div class="plate-card">
+        <img class="plate-avatar" src="images/image_2.png" alt="Lyra_Star">
+        <div>
+          <div class="plate-name-row">
+            <span class="plate-name">Lyra_Star</span>
+            <span class="ready-pill">READY</span>
+          </div>
+          <div class="plate-meta-row">
+            <span>★ DIAMOND I</span>
+            <span>•</span>
+            <span>MID</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Party Leader Knight Nameplate + Floating Crown -->
+    <div class="pedestal-nameplate" style="left: 800px; top: 248px;">
+      <svg class="leader-crown" width="28" height="22" viewBox="0 0 28 22" fill="none">
+        <path d="M3 18L1 6L9 11L14 2L19 11L27 6L25 18H3Z" fill="#fde047" stroke="#fff8d6" stroke-width="1.3"></path>
+      </svg>
+      <div class="plate-card" style="border-color: #fff0a6;">
+        <img class="plate-avatar" src="images/image_3.png" alt="Aurelius">
+        <div>
+          <div class="plate-name-row">
+            <span class="plate-name">Aurelius</span>
+            <span class="ready-pill">HOST</span>
+          </div>
+          <div class="plate-meta-row">
+            <span>★ MYTHIC III</span>
+            <span>•</span>
+            <span>SOLO</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inner-Right Shadow Assassin Nameplate -->
+    <div class="pedestal-nameplate" style="left: 1038px; top: 642px;">
+      <div class="plate-card">
+        <img class="plate-avatar" src="images/image_4.png" alt="Kuro_Blade">
+        <div>
+          <div class="plate-name-row">
+            <span class="plate-name">Kuro_Blade</span>
+            <span class="ready-pill">READY</span>
+          </div>
+          <div class="plate-meta-row">
+            <span>★ MYTHIC V</span>
+            <span>•</span>
+            <span>JUNGLE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Outer-Right Empty Pedestal -->
+    <div class="empty-pedestal-invite" style="left: 1212px; top: 562px;" title="Invite Player to Slot 5">
+      <div class="floating-plus-orb">+</div>
+      <span class="invite-slot-text">INVITE</span>
+    </div>
+
+    <!-- RIGHT EDGE: SLIM FRIENDS INVITE DRAWER (COLLAPSIBLE) -->
+    <aside class="friends-drawer" id="friendsDrawer">
+      <div class="drawer-header">
+        <span class="drawer-title">◆ ONLINE FRIENDS (4)</span>
+        <button class="collapse-btn" id="collapseBtn" type="button" title="Collapse Drawer">›</button>
+      </div>
+
+      <div class="friend-row">
+        <div class="friend-left">
+          <img class="friend-avatar" src="images/image_5.png" alt="Sora_99">
+          <div>
+            <div class="friend-name">Sora_99</div>
+            <div class="friend-status">Online - Idle • Mythic</div>
+          </div>
+        </div>
+        <button class="friend-invite-btn" type="button">INVITE</button>
+      </div>
+
+      <div class="friend-row">
+        <div class="friend-left">
+          <img class="friend-avatar" src="images/image_6.png" alt="Mina_Heals">
+          <div>
+            <div class="friend-name">Mina_Heals</div>
+            <div class="friend-status">Online - Idle • Diamond</div>
+          </div>
+        </div>
+        <button class="friend-invite-btn" type="button">INVITE</button>
+      </div>
+
+      <div class="friend-row">
+        <div class="friend-left">
+          <img class="friend-avatar" src="images/image_7.png" alt="Valkyrie_Z">
+          <div>
+            <div class="friend-name">Valkyrie_Z</div>
+            <div class="friend-status">Online - Idle • Mythic</div>
+          </div>
+        </div>
+        <button class="friend-invite-btn" type="button">INVITE</button>
+      </div>
+
+      <div class="friend-row">
+        <div class="friend-left">
+          <img class="friend-avatar" src="images/image_8.png" alt="Zephyr_X">
+          <div>
+            <div class="friend-name">Zephyr_X</div>
+            <div class="friend-status">Online - Idle • Platinum</div>
+          </div>
+        </div>
+        <button class="friend-invite-btn" type="button">INVITE</button>
+      </div>
+    </aside>
+
+    <!-- BOTTOM BAR: TEAM CHAT + MAP PILL + START MATCH -->
+    <footer class="bottom-bar">
+      <div class="team-chat-strip">
+        <div class="chat-lines">
+          <div><strong style="color:#f6d06b;">Lyra_Star:</strong> I&#39;ll lock Seraphina Mid!</div>
+          <div><strong style="color:#7dd3fc;">Kuro_Blade:</strong> Inviting Sora for Bot lane.</div>
+        </div>
+        <div class="chat-actions">
+          <button class="chat-icon-btn" type="button" title="Speaker">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 6H6L10 3V13L6 10H3V6Z" stroke="#fff3c4" stroke-width="1.3"></path><path d="M12.5 5.5A4 4 0 0 1 12.5 10.5" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round"></path></svg>
+          </button>
+          <button class="chat-icon-btn" type="button" title="Quick Chat">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="#fff3c4" stroke-width="1.3"></circle><circle cx="6" cy="6.5" r="0.8" fill="#fff3c4"></circle><circle cx="10" cy="6.5" r="0.8" fill="#fff3c4"></circle><path d="M5.5 9.8C6.2 10.8 9.8 10.8 10.5 9.8" stroke="#fff3c4" stroke-width="1.2" stroke-linecap="round"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="map-selector-pill">
+        Map: Sanctuary 5v5 • Draft Pick
+      </div>
+
+      <button class="btn-start-match" type="button">
+        <svg viewBox="0 0 330 74" fill="none">
+          <defs>
+            <linearGradient id="startGold" x1="0" y1="0" x2="0" y2="74">
+              <stop offset="0%" stop-color="#ffe785"></stop>
+              <stop offset="40%" stop-color="#f2b830"></stop>
+              <stop offset="100%" stop-color="#8c5006"></stop>
+            </linearGradient>
+          </defs>
+          <polygon points="22,3 308,3 327,37 308,71 22,71 3,37" fill="rgba(22,12,2,0.8)" stroke="#fff6cc" stroke-width="2"></polygon>
+          <polygon points="26,8 304,8 320,37 304,66 26,66 10,37" fill="url(#startGold)" stroke="#fffbe6" stroke-width="1.2"></polygon>
+          <polygon points="18,27 26,37 18,47 10,37" fill="#e0f7ff" stroke="#fff4c2" stroke-width="1.2"></polygon>
+          <polygon points="312,27 320,37 312,47 304,37" fill="#e0f7ff" stroke="#fff4c2" stroke-width="1.2"></polygon>
+        </svg>
+        <span class="btn-start-title">START MATCH</span>
+        <span class="btn-start-sub">3/5 READY • START QUEUE</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    const drawer = document.getElementById('friendsDrawer');
+    const collapseBtn = document.getElementById('collapseBtn');
+    if (drawer && collapseBtn) {
+      collapseBtn.addEventListener('click', () => {
+        const collapsed = drawer.classList.toggle('collapsed');
+        collapseBtn.innerHTML = collapsed ? '&lsaquo;' : '&rsaquo;';
+      });
+    }
+  </script>
+
+
+</body></html>

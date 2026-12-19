@@ -58,6 +58,14 @@ test('every Sakuga flipbook atlas exists in public/vfx/sakuga/ and builds valid 
   assert.equal(shieldDef.atlasW, 2048);
   assert.equal(shieldDef.atlasH, 1280);
 
+  const poisonShieldDef = resolveAtlasDef('sakuga_poison_shield_01');
+  assert.ok(poisonShieldDef.def);
+  assert.equal(isSakugaShieldAnim('sakuga_poison_shield_01'), true);
+  assert.equal(poisonShieldDef.def.frames.length, 40);
+  assert.equal(poisonShieldDef.def.fps, 30);
+  assert.equal(poisonShieldDef.atlasW, 2048);
+  assert.equal(poisonShieldDef.atlasH, 1280);
+
   const urls = getAllSakugaAtlasUrls();
   assert.equal(urls.length, keys.length);
 });

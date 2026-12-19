@@ -230,6 +230,33 @@ export function getAllExtraAtlasFxUrls(): string[] {
   return Object.values(EXTRA_GRID_ATLASES).map((spec) => spec.url);
 }
 
+const SHARED_EXTRA_ATLAS_KEYS = ['grid:line_atlas1_21ecefbd'] as const;
+
+const HERO_EXTRA_ATLAS_KEYS: Record<string, readonly string[]> = {
+  naruto: [
+    'grid:naruto_normal_bullet_blow',
+    'grid:naruto_shuriken_1',
+    'grid:naruto_shuriken_2',
+  ],
+  zoro: ['grid:zoro_combo_atlas'],
+  kakashi: ['grid:kakashi_combo_atlas'],
+  sasuke: ['grid:sasuke_susanoo_atlas', 'grid:sasuke_amaterasu_atlas'],
+};
+
+export function getSharedExtraAtlasFxUrls(): string[] {
+  return SHARED_EXTRA_ATLAS_KEYS.map((k) => EXTRA_GRID_ATLASES[k]?.url).filter(
+    (u): u is string => Boolean(u)
+  );
+}
+
+export function getHeroExtraAtlasFxUrls(heroId: string): string[] {
+  const keys = HERO_EXTRA_ATLAS_KEYS[heroId];
+  if (!keys) return [];
+  return keys
+    .map((k) => EXTRA_GRID_ATLASES[k]?.url)
+    .filter((u): u is string => Boolean(u));
+}
+
 const cachedFrameListByKey = new Map<string, number[]>();
 
 export function expandAtlasFrameIndices(

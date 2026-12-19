@@ -47,6 +47,156 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* =========================================================
+   CELESTIAL ARCANA MOBA UI THEME TOKENS & UTILITIES
+========================================================= */
+:root {
+  --ca-gold-light: #fff1b8;
+  --ca-gold-bright: #f6d06b;
+  --ca-gold-mid: #d6a13b;
+  --ca-gold-dark: #8c6320;
+  --ca-cyan: #38bdf8;
+  --ca-cyan-soft: #7dd3fc;
+  --ca-crimson: #fb3758;
+  --ca-crimson-soft: #fb7185;
+  --ca-amethyst: #c084fc;
+  --ca-ivory: #f8f5ec;
+  --ca-navy: #060918;
+  --ca-panel: rgba(8, 16, 38, 0.8);
+}
+
+.font-ca-display {
+  font-family: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+}
+
+.font-ca-hud {
+  font-family: 'Rajdhani', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.font-ca-body {
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+.ca-glass-panel {
+  background: linear-gradient(145deg, rgba(12, 24, 56, 0.86), rgba(6, 12, 30, 0.92));
+  border: 1px solid rgba(246, 208, 107, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(2, 6, 20, 0.65), inset 0 1px 0 rgba(255, 241, 184, 0.16);
+}
+
+.ca-glass-pill {
+  background: linear-gradient(180deg, rgba(16, 28, 60, 0.86), rgba(7, 13, 32, 0.92));
+  border: 1px solid rgba(246, 208, 107, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(2, 6, 20, 0.55), inset 0 1px 0 rgba(255, 241, 184, 0.2);
+}
+
+.ca-chamfer-sm {
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+
+.ca-chamfer-md {
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+}
+
+.ca-gold-text {
+  background: linear-gradient(180deg, #fff8d6 0%, #f6d06b 55%, #d6a13b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ca-cta-gold {
+  background: linear-gradient(180deg, #ffe799 0%, #f2b749 46%, #c6811d 100%);
+  border: 1.5px solid #fff3c4;
+  color: #1c1002;
+  box-shadow: 0 0 28px rgba(246, 208, 107, 0.45), 0 10px 26px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ca-cta-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 0 36px rgba(246, 208, 107, 0.65), 0 12px 30px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.ca-cta-gold:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+.ca-cta-cyan {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #075985 100%);
+  border: 1.5px solid #bae6fd;
+  color: #f0f9ff;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.4), 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.ca-cta-cyan:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+@keyframes caShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ca-shimmer {
+  background-size: 200% 100%;
+  animation: caShimmer 3.2s linear infinite;
+}
+
+@keyframes caPulseGlow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.ca-pulse-glow {
+  animation: caPulseGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes caFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.ca-float {
+  animation: caFloat 3.6s ease-in-out infinite;
+}
+
+.ca-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ca-scrollbar::-webkit-scrollbar-track {
+  background: rgba(6, 11, 28, 0.6);
+  border-radius: 999px;
+}
+.ca-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(246, 208, 107, 0.45);
+  border-radius: 999px;
+}
+.ca-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(246, 208, 107, 0.75);
+}
+
 @keyframes ultiPulse {
   0%,
   100% {
@@ -77,50 +227,133 @@
   transform-origin: center right;
 }
 
-/* 800x450 up to 1024px / short heights: zero collisions & strictly inside viewport */
+/* Desktop default anchors: generous breathing room away from screen edges */
+.hud-joystick-anchor {
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+  left: max(24px, calc(env(safe-area-inset-left) + 16px));
+}
+
+.hud-combat-anchor {
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+  right: max(24px, calc(env(safe-area-inset-right) + 16px));
+}
+
+.hud-health-anchor {
+  left: 50%;
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+  transform: translateX(-50%);
+}
+
+.hud-banner-anchor {
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 88px));
+}
+
+.hud-squad-anchor {
+  top: 42%;
+  right: max(14px, calc(env(safe-area-inset-right) + 10px));
+  transform: translateY(-50%);
+}
+
+/* Tablets & compact landscape viewports (e.g. 1024x600, 800x450, 844x390) */
 @media (max-height: 580px), (max-width: 1024px) {
+  .hud-joystick-anchor {
+    bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+    left: max(24px, calc(env(safe-area-inset-left) + 16px));
+  }
+  .hud-combat-anchor {
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+    right: max(24px, calc(env(safe-area-inset-right) + 14px));
+  }
+  .hud-health-anchor {
+    left: 40%;
+    bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+    transform: translateX(-50%) scale(0.76);
+  }
+  .hud-banner-anchor {
+    bottom: max(74px, calc(env(safe-area-inset-bottom) + 68px));
+  }
   .hud-combat-scale {
-    transform: scale(0.72);
+    transform: scale(0.84);
   }
   .hud-joystick-scale {
-    transform: scale(0.74);
-  }
-  .hud-health-scale {
-    transform: scale(0.78);
+    transform: scale(0.88);
   }
   .hud-squad-scale {
-    transform: scale(0.78);
+    transform: translateY(-50%) scale(0.84);
   }
 }
 
+/* Compact phone landscape (e.g. 844x390, 800x450, 667x375) */
 @media (max-height: 500px) and (max-width: 900px) {
+  .hud-joystick-anchor {
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+    left: max(24px, calc(env(safe-area-inset-left) + 16px));
+  }
+  .hud-combat-anchor {
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+    right: max(24px, calc(env(safe-area-inset-right) + 14px));
+  }
+  .hud-health-anchor {
+    top: max(50px, calc(env(safe-area-inset-top) + 46px));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%) scale(0.72);
+    transform-origin: top center;
+  }
+  .hud-banner-anchor {
+    top: max(96px, calc(env(safe-area-inset-top) + 92px));
+    bottom: auto;
+    transform: scale(0.82);
+    transform-origin: top center;
+  }
   .hud-combat-scale {
-    transform: scale(0.66);
+    transform: scale(0.84);
   }
   .hud-joystick-scale {
-    transform: scale(0.68);
+    transform: scale(0.86);
   }
-  .hud-health-scale {
-    transform: scale(0.72);
+  .hud-squad-anchor {
+    top: max(62px, calc(env(safe-area-inset-top) + 56px));
+    right: max(18px, calc(env(safe-area-inset-right) + 12px));
+    transform-origin: top right;
   }
   .hud-squad-scale {
-    transform: scale(0.68);
+    transform: scale(0.8);
+  }
+  .hud-squad-list {
+    flex-direction: row;
   }
 }
 
 /* Narrow mobile portrait (e.g. 390x844) */
 @media (max-width: 639px) {
+  .hud-joystick-anchor {
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+    left: max(14px, calc(env(safe-area-inset-left) + 10px));
+  }
+  .hud-combat-anchor {
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+    right: max(14px, calc(env(safe-area-inset-right) + 10px));
+  }
+  .hud-health-anchor {
+    left: 50%;
+    bottom: max(218px, calc(env(safe-area-inset-bottom) + 210px));
+    transform: translateX(-50%) scale(0.82);
+  }
+  .hud-banner-anchor {
+    bottom: max(268px, calc(env(safe-area-inset-bottom) + 260px));
+  }
   .hud-combat-scale {
-    transform: scale(0.68);
+    transform: scale(0.78);
   }
   .hud-joystick-scale {
-    transform: scale(0.66);
+    transform: scale(0.78);
   }
-  .hud-health-scale {
-    transform: scale(0.74);
+  .hud-squad-anchor {
+    top: 36%;
   }
   .hud-squad-scale {
-    transform: scale(0.82);
+    transform: translateY(-50%) scale(0.88);
   }
 }
 

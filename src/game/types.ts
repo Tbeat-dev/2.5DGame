@@ -112,6 +112,7 @@ export interface SpriteEffect {
   isSpherical?: boolean;
   flipY?: boolean;
   tiltRad?: number;
+  elevationMeters?: number;
 }
 
 export interface ZoneEffect {
@@ -404,6 +405,14 @@ export interface Player {
   luffyPassiveCd: number;
   luffyChannelTimer: number;
   luffyChannelAngle: number;
+  luffyGear5Active: boolean;
+  luffyGear5Elapsed: number;
+  luffyGear5StartX: number;
+  luffyGear5StartY: number;
+  luffyGear5TargetX: number;
+  luffyGear5TargetY: number;
+  luffyGear5Power: number;
+  luffyGear5Impacted: boolean;
 
   // Sasuke
   sasukeSusanooTimer: number;
@@ -573,6 +582,7 @@ export interface HUDState {
   doraemonFlightActive: boolean;
   doraemonPortalActive: boolean;
   luffyChanneling: boolean;
+  luffyGear5Active: boolean;
   sasukeSusanooActive: boolean;
   sasukeIndraReady: boolean;
   sasukeCounterStanceActive: boolean;

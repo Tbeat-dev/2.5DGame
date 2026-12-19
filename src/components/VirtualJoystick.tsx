@@ -5,7 +5,7 @@ interface VirtualJoystickProps {
   onChange: (x: number, y: number) => void;
 }
 
-const MAX_RADIUS_PX = 40;
+const MAX_RADIUS_PX = 46;
 
 export function VirtualJoystick({ disabled = false, onChange }: VirtualJoystickProps) {
   const baseRef = useRef<HTMLDivElement | null>(null);
@@ -65,7 +65,7 @@ export function VirtualJoystick({ disabled = false, onChange }: VirtualJoystickP
     let dx = clientX - cx;
     let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
-    const radius = Math.max(24, Math.min(MAX_RADIUS_PX, rect.width * 0.34));
+    const radius = Math.max(26, Math.min(MAX_RADIUS_PX, rect.width * 0.36));
     if (dist > radius) {
       const ratio = radius / dist;
       dx *= ratio;
@@ -115,7 +115,7 @@ export function VirtualJoystick({ disabled = false, onChange }: VirtualJoystickP
       data-testid="virtual-joystick"
       data-joy-x={thumb.normX}
       data-joy-y={thumb.normY}
-      className="pointer-events-auto flex items-center justify-center w-32 h-32 select-none"
+      className="pointer-events-auto flex items-center justify-center w-36 h-36 select-none"
     >
       <div
         ref={baseRef}
@@ -129,22 +129,22 @@ export function VirtualJoystick({ disabled = false, onChange }: VirtualJoystickP
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={() => resetStick()}
         onContextMenu={(e) => e.preventDefault()}
-        className={`relative w-28 h-28 rounded-full bg-[#10131B]/60 backdrop-blur-md border transition-colors flex items-center justify-center touch-none cursor-grab active:cursor-grabbing ${
+        className={`relative w-32 h-32 rounded-full bg-[#10131B]/60 backdrop-blur-md border transition-colors flex items-center justify-center touch-none cursor-grab active:cursor-grabbing ${
           thumb.active ? 'border-[#E6C875]/75' : 'border-[#DFE2ED]/25'
         }`}
       >
-        <span className="absolute top-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2 bg-[#DFE2ED]/35 pointer-events-none" />
-        <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2 bg-[#DFE2ED]/35 pointer-events-none" />
-        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 w-2 h-0.5 bg-[#DFE2ED]/35 pointer-events-none" />
-        <span className="absolute right-1.5 top-1/2 -translate-y-1/2 w-2 h-0.5 bg-[#DFE2ED]/35 pointer-events-none" />
+        <span className="absolute top-2 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-[#DFE2ED]/40 pointer-events-none" />
+        <span className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-[#DFE2ED]/40 pointer-events-none" />
+        <span className="absolute left-2 top-1/2 -translate-y-1/2 w-2.5 h-0.5 bg-[#DFE2ED]/40 pointer-events-none" />
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 w-2.5 h-0.5 bg-[#DFE2ED]/40 pointer-events-none" />
 
         <div
-          className="w-11 h-11 rounded-full bg-[#1C2027]/92 border border-[#E6C875]/85 flex items-center justify-center shadow-md pointer-events-none"
+          className="w-12 h-12 rounded-full bg-[#1C2027]/92 border border-[#E6C875]/85 flex items-center justify-center shadow-md pointer-events-none"
           style={{
             transform: `translate(${thumb.dx}px, ${thumb.dy}px)`,
           }}
         >
-          <div className="w-3 h-3 rounded-full bg-[#E6C875]" />
+          <div className="w-3.5 h-3.5 rounded-full bg-[#E6C875]" />
         </div>
       </div>
     </div>
