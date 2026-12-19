@@ -1,0 +1,291 @@
+{
+  "group_id": "6119cecf-847c-4dc8-8ca4-b0dfbbd957fa",
+  "states": [
+    {
+      "character": {
+        "id": "a8247661-fba5-47ae-8c62-bca73b580e2e",
+        "name": "Idle",
+        "prompt": "2D anime game character sprite of Monkey D. Luffy Gear 5 from One Piece, full body, wild fluffy white hair, glowing red eyes, playful laughing expression, white fluffy cloud-like eyebrows, white open shirt and shorts, purple sash around waist, straw hat attached to back, surrounded by flowing white smoke clouds and subtle white aura, dynamic battle-ready pose, one arm stretched forward, premium anime fighting game art style, clean bold outlines, vibrant colors, detailed cel shading, consistent anatomy, transparent background, no text, no watermark, high resolution, game-ready character sprite.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-16T04:43:39.885494+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge": {
+            "east": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/east/frame_008.png"
+            ],
+            "north-east": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-east/frame_008.png"
+            ],
+            "north": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north/frame_008.png"
+            ],
+            "west": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/west/frame_008.png"
+            ],
+            "south-east": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-east/frame_008.png"
+            ],
+            "south-west": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south-west/frame_008.png"
+            ],
+            "south": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/south/frame_008.png"
+            ],
+            "north-west": [
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_000.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_001.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_002.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_003.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_004.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_005.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_006.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_007.png",
+              "Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/north-west/frame_008.png"
+            ]
+          },
+          "Idle": {
+            "north": [
+              "Idle/animations/Idle/north/frame_000.png",
+              "Idle/animations/Idle/north/frame_001.png",
+              "Idle/animations/Idle/north/frame_002.png",
+              "Idle/animations/Idle/north/frame_003.png",
+              "Idle/animations/Idle/north/frame_004.png",
+              "Idle/animations/Idle/north/frame_005.png",
+              "Idle/animations/Idle/north/frame_006.png",
+              "Idle/animations/Idle/north/frame_007.png"
+            ],
+            "north-east": [
+              "Idle/animations/Idle/north-east/frame_000.png",
+              "Idle/animations/Idle/north-east/frame_001.png",
+              "Idle/animations/Idle/north-east/frame_002.png",
+              "Idle/animations/Idle/north-east/frame_003.png",
+              "Idle/animations/Idle/north-east/frame_004.png",
+              "Idle/animations/Idle/north-east/frame_005.png",
+              "Idle/animations/Idle/north-east/frame_006.png",
+              "Idle/animations/Idle/north-east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ],
+            "south-east": [
+              "Idle/animations/Idle/south-east/frame_000.png",
+              "Idle/animations/Idle/south-east/frame_001.png",
+              "Idle/animations/Idle/south-east/frame_002.png",
+              "Idle/animations/Idle/south-east/frame_003.png",
+              "Idle/animations/Idle/south-east/frame_004.png",
+              "Idle/animations/Idle/south-east/frame_005.png",
+              "Idle/animations/Idle/south-east/frame_006.png",
+              "Idle/animations/Idle/south-east/frame_007.png"
+            ],
+            "north-west": [
+              "Idle/animations/Idle/north-west/frame_000.png",
+              "Idle/animations/Idle/north-west/frame_001.png",
+              "Idle/animations/Idle/north-west/frame_002.png",
+              "Idle/animations/Idle/north-west/frame_003.png",
+              "Idle/animations/Idle/north-west/frame_004.png",
+              "Idle/animations/Idle/north-west/frame_005.png",
+              "Idle/animations/Idle/north-west/frame_006.png",
+              "Idle/animations/Idle/north-west/frame_007.png"
+            ],
+            "west": [
+              "Idle/animations/Idle/west/frame_000.png",
+              "Idle/animations/Idle/west/frame_001.png",
+              "Idle/animations/Idle/west/frame_002.png",
+              "Idle/animations/Idle/west/frame_003.png",
+              "Idle/animations/Idle/west/frame_004.png",
+              "Idle/animations/Idle/west/frame_005.png",
+              "Idle/animations/Idle/west/frame_006.png",
+              "Idle/animations/Idle/west/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/Idle/east/frame_000.png",
+              "Idle/animations/Idle/east/frame_001.png",
+              "Idle/animations/Idle/east/frame_002.png",
+              "Idle/animations/Idle/east/frame_003.png",
+              "Idle/animations/Idle/east/frame_004.png",
+              "Idle/animations/Idle/east/frame_005.png",
+              "Idle/animations/Idle/east/frame_006.png",
+              "Idle/animations/Idle/east/frame_007.png"
+            ],
+            "south-west": [
+              "Idle/animations/Idle/south-west/frame_000.png",
+              "Idle/animations/Idle/south-west/frame_001.png",
+              "Idle/animations/Idle/south-west/frame_002.png",
+              "Idle/animations/Idle/south-west/frame_003.png",
+              "Idle/animations/Idle/south-west/frame_004.png",
+              "Idle/animations/Idle/south-west/frame_005.png",
+              "Idle/animations/Idle/south-west/frame_006.png",
+              "Idle/animations/Idle/south-west/frame_007.png"
+            ]
+          },
+          "Running": {
+            "south-east": [
+              "Idle/animations/Running/south-east/frame_000.png",
+              "Idle/animations/Running/south-east/frame_001.png",
+              "Idle/animations/Running/south-east/frame_002.png",
+              "Idle/animations/Running/south-east/frame_003.png",
+              "Idle/animations/Running/south-east/frame_004.png",
+              "Idle/animations/Running/south-east/frame_005.png",
+              "Idle/animations/Running/south-east/frame_006.png",
+              "Idle/animations/Running/south-east/frame_007.png"
+            ],
+            "north-west": [
+              "Idle/animations/Running/north-west/frame_000.png",
+              "Idle/animations/Running/north-west/frame_001.png",
+              "Idle/animations/Running/north-west/frame_002.png",
+              "Idle/animations/Running/north-west/frame_003.png",
+              "Idle/animations/Running/north-west/frame_004.png",
+              "Idle/animations/Running/north-west/frame_005.png",
+              "Idle/animations/Running/north-west/frame_006.png",
+              "Idle/animations/Running/north-west/frame_007.png"
+            ],
+            "south-west": [
+              "Idle/animations/Running/south-west/frame_000.png",
+              "Idle/animations/Running/south-west/frame_001.png",
+              "Idle/animations/Running/south-west/frame_002.png",
+              "Idle/animations/Running/south-west/frame_003.png",
+              "Idle/animations/Running/south-west/frame_004.png",
+              "Idle/animations/Running/south-west/frame_005.png",
+              "Idle/animations/Running/south-west/frame_006.png",
+              "Idle/animations/Running/south-west/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/Running/south/frame_000.png",
+              "Idle/animations/Running/south/frame_001.png",
+              "Idle/animations/Running/south/frame_002.png",
+              "Idle/animations/Running/south/frame_003.png",
+              "Idle/animations/Running/south/frame_004.png",
+              "Idle/animations/Running/south/frame_005.png",
+              "Idle/animations/Running/south/frame_006.png",
+              "Idle/animations/Running/south/frame_007.png"
+            ],
+            "north-east": [
+              "Idle/animations/Running/north-east/frame_000.png",
+              "Idle/animations/Running/north-east/frame_001.png",
+              "Idle/animations/Running/north-east/frame_002.png",
+              "Idle/animations/Running/north-east/frame_003.png",
+              "Idle/animations/Running/north-east/frame_004.png",
+              "Idle/animations/Running/north-east/frame_005.png",
+              "Idle/animations/Running/north-east/frame_006.png",
+              "Idle/animations/Running/north-east/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/Running/east/frame_000.png",
+              "Idle/animations/Running/east/frame_001.png",
+              "Idle/animations/Running/east/frame_002.png",
+              "Idle/animations/Running/east/frame_003.png",
+              "Idle/animations/Running/east/frame_004.png",
+              "Idle/animations/Running/east/frame_005.png",
+              "Idle/animations/Running/east/frame_006.png",
+              "Idle/animations/Running/east/frame_007.png"
+            ],
+            "west": [
+              "Idle/animations/Running/west/frame_000.png",
+              "Idle/animations/Running/west/frame_001.png",
+              "Idle/animations/Running/west/frame_002.png",
+              "Idle/animations/Running/west/frame_003.png",
+              "Idle/animations/Running/west/frame_004.png",
+              "Idle/animations/Running/west/frame_005.png",
+              "Idle/animations/Running/west/frame_006.png",
+              "Idle/animations/Running/west/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/Running/north/frame_000.png",
+              "Idle/animations/Running/north/frame_001.png",
+              "Idle/animations/Running/north/frame_002.png",
+              "Idle/animations/Running/north/frame_003.png",
+              "Idle/animations/Running/north/frame_004.png",
+              "Idle/animations/Running/north/frame_005.png",
+              "Idle/animations/Running/north/frame_006.png",
+              "Idle/animations/Running/north/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-19T04:08:45.395965"
+}

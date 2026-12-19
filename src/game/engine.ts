@@ -5,7 +5,7 @@ import {
   pickHeroVoiceUrl,
   type HeroVoiceEvent,
 } from '../catalog/voiceCatalog';
-import { getTankSpriteAttackDuration, isTankSpriteHero } from './tankSpriteCatalog';
+import { getHeroSpriteAttackDuration } from './tankSpriteCatalog';
 import { getHeroSpec } from '../catalog/tanks/registry';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
 import { SoundFX } from './audio';
@@ -58,6 +58,7 @@ import {
   getRpgEffectiveSkillCost,
   grantKakashiMasteryStack,
   grantSasukeWards,
+  isMeleeDuelistHero,
   isPointInCone,
   isPointInStrip,
   isTargetInMeleeArc,
@@ -2286,8 +2287,15 @@ export class GameEngine {
   }
 
   private triggerTankSpriteAttack(actor: Player): void {
-    const duration = getTankSpriteAttackDuration(actor.heroId);
-    if (duration > 0) actor.spriteAttackTimer = duration;
+    const duration = getHeroSpriteAttackDuration(actor.heroId);
+    if (duration > 0) {
+      actor.spriteAttackTimer = duration;
+      if (actor.isBot) {
+        this.botAttackPeak = 0;
+      } else {
+        this.playerAttackPeak = 0;
+      }
+    }
   }
 
   private playActorVoice(
@@ -2774,18 +2782,18 @@ export class GameEngine {
   private fireLuffyGatlingWave(actor: Player, dirX: number, dirY: number, power: number): void {
     const owner = this.getActorOwnerKey(actor);
     const ang = Math.atan2(dirY, dirX);
-    const aimX = actor.x + dirX * 360;
-    const aimY = actor.y + dirY * 360;
+    const aimX = actor.x + dirX * 212;
+    const aimY = actor.y + dirY * 212;
     const dmg = Math.max(1, Math.round(power * 0.91));
     actor.facingAngle = ang;
     actor.attackTimer = 0.2;
     const jitter = Math.sin(this.nextId * 1.9) * 0.12;
     this.spawnSpriteEffect(
       'fxstart_xiangpijiguanqiang',
-      actor.x + dirX * 145,
-      actor.y + dirY * 145,
+      actor.x + dirX * 95,
+      actor.y + dirY * 95,
       ang + jitter,
-      1.24,
+      1.08,
       false,
       false,
       '10000046',
@@ -2795,14 +2803,14 @@ export class GameEngine {
       undefined,
       true
     );
-    this.spawnBurst(actor.x + dirX * 64, actor.y + dirY * 64, 12, '#ef4444', 75, 250, 3.4, true);
-    this.spawnBurst(actor.x + dirX * 96, actor.y + dirY * 96, 8, '#facc15', 60, 210, 2.8, true);
+    this.spawnBurst(actor.x + dirX * 56, actor.y + dirY * 56, 12, '#ef4444', 75, 250, 3.4, true);
+    this.spawnBurst(actor.x + dirX * 84, actor.y + dirY * 84, 8, '#facc15', 60, 210, 2.8, true);
     this.sfx.playLuffyGatling((actor.isBot ? 0.5 : 0.82) * this.getActorSkillAudioScale(actor));
 
     let anyHit = false;
     if (this.mode === 'pvp') {
       const opp = this.getOpponentFighter(actor);
-      if (opp && opp.hp > 0 && isPointInCone(opp.x, opp.y, actor.x, actor.y, aimX, aimY, 360 + opp.radius, 80)) {
+      if (opp && opp.hp > 0 && isPointInCone(opp.x, opp.y, actor.x, actor.y, aimX, aimY, 212 + opp.radius, 80)) {
         anyHit = true;
         this.spawnSpriteEffect('normal_bullet_blow', opp.x, opp.y, ang, 0.88, false, false, '10000046', undefined, owner, 1, undefined, true);
         this.spawnSpriteEffect('slow01', opp.x, opp.y, 0, 0.85, false, false, '10000046');
@@ -2816,7 +2824,7 @@ export class GameEngine {
     } else if (!actor.isBot) {
       for (const en of this.enemies) {
         if (en.aiState === 'ko') continue;
-        if (isPointInCone(en.x, en.y, actor.x, actor.y, aimX, aimY, 360 + en.radius, 80)) {
+        if (isPointInCone(en.x, en.y, actor.x, actor.y, aimX, aimY, 212 + en.radius, 80)) {
           anyHit = true;
           en.slowTimer = Math.max(en.slowTimer, 1.0);
           en.slowPct = Math.max(en.slowPct, 0.25);
@@ -2973,7 +2981,7 @@ export class GameEngine {
         this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
         this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.38);
 
-        const retreatDest = this.computeWorldSafeMoveDest(p.x, p.y, -ux, -uy, 240, p.radius);
+        const retreatDest = this.computeWorldSafeMoveDest(p.x, p.y, -ux, -uy, 106, p.radius);
         const retreatDist = Math.hypot(retreatDest.x - p.x, retreatDest.y - p.y);
         if (retreatDist >= 12) {
           p.forcedMotion = {
@@ -3123,12 +3131,29 @@ export class GameEngine {
         this.spriteEffects = this.spriteEffects.filter(
           (fx) => !(fx.attachTag === 'luffyShield' && fx.attachOwner === owner)
         );
-        this.spawnSpriteEffect('protect_time', p.x, p.y, 0, 1.12, true, true, '10000046', 'luffyShield', owner, 1, undefined, false, undefined, 3.0);
+        this.spawnSpriteEffect(
+          'sakuga_thunder_shield_01',
+          p.x,
+          p.y,
+          0,
+          0.88,
+          true,
+          true,
+          '10000046',
+          'luffyShield',
+          owner,
+          1,
+          undefined,
+          false,
+          undefined,
+          3.0
+        );
         this.spawnSpriteEffect('fxstart_xiangpijuquan', p.x + Math.cos(p.facingAngle) * 84, p.y + Math.sin(p.facingAngle) * 84, p.facingAngle, 1.32, false, false, '10000046', undefined, owner, 0.65, undefined, true);
         this.spawnSpriteEffect('slow01', p.x, p.y, 0, 1.38, false, false, '10000046');
         this.spawnSpriteEffect('normal_bullet_blow', p.x, p.y, 0, 1.15, false, false, '10000046', undefined, owner, 1, undefined, true);
-        this.spawnBurst(p.x, p.y, 26, '#facc15', 85, 310, 4.4, true);
-        this.spawnBurst(p.x, p.y, 18, '#ef4444', 65, 240, 3.6, true);
+        this.spawnBurst(p.x, p.y, 16, '#cfaeff', 68, 235, 3.4, true);
+        this.spawnBurst(p.x, p.y, 18, '#facc15', 85, 290, 4.0, true);
+        this.spawnBurst(p.x, p.y, 14, '#ef4444', 65, 240, 3.4, true);
         this.spawnFloatingText(p.x, p.y - 38, `CỰ NHÂN! HỒI E · +${shieldAmt} KHIÊN`, '#facc15', 1.15);
         this.sfx.playLuffyGiant((p.isBot ? 0.56 : 0.88) * this.getActorSkillAudioScale(p));
 
@@ -3294,7 +3319,7 @@ export class GameEngine {
       const cat = getTankCatalog('zoro')!;
       const startX = p.x;
       const startY = p.y;
-      const dest = this.computeWorldBlinkDest(startX, startY, aimX, aimY, 456, p.radius);
+      const dest = this.computeWorldBlinkDest(startX, startY, aimX, aimY, 212, p.radius);
       const dashAngle = Math.atan2(dest.y - startY, dest.x - startX);
       for (let i = 0; i < 4; i++) {
         const t = i / 4;
@@ -3311,6 +3336,7 @@ export class GameEngine {
       const qVfxY = dest.y - ZORO_Q_VFX_Y_OFFSET;
       p.facingAngle = dashAngle;
       p.attackTimer = 0.24;
+      this.triggerTankSpriteAttack(p);
       p.iframeTimer = Math.max(p.iframeTimer, 0.16);
       p.scatterShots = 3;
       p.speedBoostTimer = 2.0;
@@ -3323,7 +3349,7 @@ export class GameEngine {
       let anyHit = false;
       if (this.mode === 'pvp') {
         const opp = this.getOpponentFighter(p);
-        if (opp && isPointInStrip(opp.x, opp.y, startX, startY, dest.x, dest.y, 432, 78 + opp.radius)) {
+        if (opp && isPointInStrip(opp.x, opp.y, startX, startY, dest.x, dest.y, 212, 78 + opp.radius)) {
           anyHit = this.damageFighter(opp, p, qDmg, startX, startY, {
             knockback: 140,
             isCrit: true,
@@ -3336,7 +3362,7 @@ export class GameEngine {
       } else if (!p.isBot) {
         for (const en of this.enemies) {
           if (en.aiState === 'ko') continue;
-          if (isPointInStrip(en.x, en.y, startX, startY, dest.x, dest.y, 432, 78 + en.radius)) {
+          if (isPointInStrip(en.x, en.y, startX, startY, dest.x, dest.y, 212, 78 + en.radius)) {
             anyHit = true;
             en.slowTimer = Math.max(en.slowTimer, 1.8);
             en.slowPct = Math.max(en.slowPct, 0.5);
@@ -3396,8 +3422,8 @@ export class GameEngine {
       if (slot === 'q') {
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
-        const endX = p.x + dirX * 480;
-        const endY = p.y + dirY * 480;
+        const endX = p.x + dirX * 210;
+        const endY = p.y + dirY * 210;
         const qDmg = Math.round(power * 1.5);
         p.speedBoostTimer = 2.0;
         p.speedBoostPct = 0.5;
@@ -3409,7 +3435,7 @@ export class GameEngine {
             const along = relX * dirX + relY * dirY;
             if (
               along >= -opp.radius &&
-              isPointInStrip(opp.x, opp.y, p.x, p.y, endX, endY, 480, 42 + opp.radius)
+              isPointInStrip(opp.x, opp.y, p.x, p.y, endX, endY, 210, 42 + opp.radius)
             ) {
               this.spawnSpriteEffect(
                 'tianqi02_blow',
@@ -3438,7 +3464,7 @@ export class GameEngine {
             const along = relX * dirX + relY * dirY;
             if (
               along >= -en.radius &&
-              isPointInStrip(en.x, en.y, p.x, p.y, endX, endY, 480, 42 + en.radius)
+              isPointInStrip(en.x, en.y, p.x, p.y, endX, endY, 210, 42 + en.radius)
             ) {
               this.spawnSpriteEffect(
                 'tianqi02_blow',
@@ -3492,8 +3518,8 @@ export class GameEngine {
         );
         this.spawnSpriteEffect(
           'tianqi02_blow',
-          p.x + dirX * 240,
-          p.y + dirY * 240,
+          p.x + dirX * 105,
+          p.y + dirY * 105,
           aimAngle,
           0.46,
           false,
@@ -3507,8 +3533,8 @@ export class GameEngine {
         );
         this.spawnSpriteEffect(
           'tianqi02_blow',
-          p.x + dirX * 460,
-          p.y + dirY * 460,
+          p.x + dirX * 200,
+          p.y + dirY * 200,
           aimAngle,
           0.56,
           false,
@@ -3520,7 +3546,7 @@ export class GameEngine {
           undefined,
           true
         );
-        for (let step = 55; step <= 475; step += 55) {
+        for (let step = 40; step <= 200; step += 40) {
           const bx = p.x + dirX * step;
           const by = p.y + dirY * step;
           this.spawnBurst(bx, by, 4, '#38bdf8', 35, 150, 2.8, true);
@@ -3546,8 +3572,8 @@ export class GameEngine {
           damage: Math.round(power * 2.03),
           powerSnapshot: power,
           fromPlayer,
-          life: 840 / 1050,
-          maxLife: 840 / 1050,
+          life: 210 / 1050,
+          maxLife: 210 / 1050,
           color: '#ef4444',
           coreColor: '#ffe4e6',
           isSkill: true,
@@ -3577,7 +3603,7 @@ export class GameEngine {
         const dirY = Math.sin(aimAngle);
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
-          if (opp && isPointInCone(opp.x, opp.y, p.x, p.y, aimX, aimY, 168 + opp.radius, 30)) {
+          if (opp && isPointInCone(opp.x, opp.y, p.x, p.y, aimX, aimY, 140 + opp.radius, 30)) {
             const px = opp.x - p.x;
             const py = opp.y - p.y;
             const dist = Math.max(1, Math.hypot(px, py));
@@ -3586,7 +3612,7 @@ export class GameEngine {
               opp.y,
               px / dist,
               py / dist,
-              240,
+              120,
               opp.radius
             );
             opp.x = dest.x;
@@ -3595,7 +3621,7 @@ export class GameEngine {
         } else if (!p.isBot) {
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
-            if (isPointInCone(en.x, en.y, p.x, p.y, aimX, aimY, 168 + en.radius, 30)) {
+            if (isPointInCone(en.x, en.y, p.x, p.y, aimX, aimY, 140 + en.radius, 30)) {
               const px = en.x - p.x;
               const py = en.y - p.y;
               const dist = Math.max(1, Math.hypot(px, py));
@@ -3604,7 +3630,7 @@ export class GameEngine {
                 en.y,
                 px / dist,
                 py / dist,
-                240,
+                120,
                 en.radius
               );
               en.x = dest.x;
@@ -3630,8 +3656,8 @@ export class GameEngine {
             radius: 11,
             damage: pelletDmg,
             fromPlayer,
-            life: 600 / 857,
-            maxLife: 600 / 857,
+            life: 210 / 857,
+            maxLife: 210 / 857,
             color: '#fbbf24',
             coreColor: '#ffffff',
             slowDuration: 2.0,
@@ -3658,8 +3684,8 @@ export class GameEngine {
           const coneAng = aimAngle + (deg * Math.PI) / 180;
           this.spawnSpriteEffect(
             'tianqi02_blow',
-            p.x + Math.cos(coneAng) * 115,
-            p.y + Math.sin(coneAng) * 115,
+            p.x + Math.cos(coneAng) * 85,
+            p.y + Math.sin(coneAng) * 85,
             coneAng,
             0.54,
             false,
@@ -3751,7 +3777,7 @@ export class GameEngine {
       if (slot === 'r') {
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
-          if (!opp || Math.hypot(opp.x - p.x, opp.y - p.y) > 336 + opp.radius) {
+          if (!opp || Math.hypot(opp.x - p.x, opp.y - p.y) > 212 + opp.radius) {
             p.rCd = 20;
             return;
           }
@@ -3781,7 +3807,7 @@ export class GameEngine {
         }
 
         const target = this.enemies.find(
-          (e) => e.id === targetId && e.aiState !== 'ko' && Math.hypot(e.x - p.x, e.y - p.y) <= 336 + e.radius
+          (e) => e.id === targetId && e.aiState !== 'ko' && Math.hypot(e.x - p.x, e.y - p.y) <= 212 + e.radius
         );
         if (!target) {
           p.rCd = 20;
@@ -3813,7 +3839,7 @@ export class GameEngine {
       const sb = cat.skillBullets.r!;
       const bounds = this.getActiveWorldBounds();
       const rawDist = Math.hypot(aimX - p.x, aimY - p.y);
-      const targetDist = clamp(rawDist, 28, 720);
+      const targetDist = clamp(rawDist, 28, 210);
       const tx = clamp(p.x + Math.cos(aimAngle) * targetDist, bounds.minX + 40, bounds.maxX - 40);
       const ty = clamp(p.y + Math.sin(aimAngle) * targetDist, bounds.minY + 40, bounds.maxY - 40);
       const finalAimAngle = Math.atan2(ty - p.y, tx - p.x);
@@ -3872,7 +3898,7 @@ export class GameEngine {
       const sb = cat.skillBullets.r!;
       const bounds = this.getActiveWorldBounds();
       const rawDist = Math.hypot(aimX - p.x, aimY - p.y);
-      const targetDist = clamp(rawDist, 48, 540);
+      const targetDist = clamp(rawDist, 48, 212);
       const tx = clamp(p.x + Math.cos(aimAngle) * targetDist, bounds.minX + 40, bounds.maxX - 40);
       const ty = clamp(p.y + Math.sin(aimAngle) * targetDist, bounds.minY + 40, bounds.maxY - 40);
       const finalAimAngle = Math.atan2(ty - p.y, tx - p.x);
@@ -3930,7 +3956,7 @@ export class GameEngine {
         p.y,
         Math.cos(aimAngle),
         Math.sin(aimAngle),
-        432,
+        212,
         p.radius
       );
       const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
@@ -3938,6 +3964,7 @@ export class GameEngine {
       p.qCd = p.qMaxCd;
       p.facingAngle = aimAngle;
       p.attackTimer = 0.24;
+      this.triggerTankSpriteAttack(p);
       p.iframeTimer = Math.max(p.iframeTimer, 0.14);
       p.forcedMotion = {
         vx: ((dest.x - p.x) / dist) * 1020,
@@ -3975,10 +4002,10 @@ export class GameEngine {
       radius: 9,
       damage: dmg,
       isBasicAttack: true,
-      maxRange: 580,
+      maxRange: 105,
       fromPlayer: !p.isBot,
-      life: 580 / 900,
-      maxLife: 580 / 900,
+      life: 105 / 900,
+      maxLife: 105 / 900,
       color: '#e58253',
       coreColor: '#fff7ed',
       tankId: '10000072',
@@ -4029,6 +4056,7 @@ export class GameEngine {
         p.qCd = p.qMaxCd;
         p.facingAngle = Math.atan2(aimY - p.y, aimX - p.x);
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.windupTimer = 0.05;
         p.windupSlot = 'q';
         p.windupAimX = aimX;
@@ -4067,6 +4095,7 @@ export class GameEngine {
         p.mana -= cost;
         p.qCd = p.qMaxCd;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.windupTimer = 0.1;
         p.windupSlot = 'q';
         p.windupAimX = aimX;
@@ -4078,14 +4107,14 @@ export class GameEngine {
         let bestTarget: { id: number; x: number; y: number } | null = null;
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
-          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 600 + opp.radius) {
+          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 210 + opp.radius) {
             bestTarget = opp;
           }
         } else if (!p.isBot) {
           let bestDist = Infinity;
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
-            if (Math.hypot(en.x - p.x, en.y - p.y) > 600 + en.radius) continue;
+            if (Math.hypot(en.x - p.x, en.y - p.y) > 210 + en.radius) continue;
             const dAim = Math.hypot(en.x - aimX, en.y - aimY);
             if (dAim < bestDist) {
               bestDist = dAim;
@@ -4172,7 +4201,7 @@ export class GameEngine {
         );
 
         if (!copyTarget) {
-          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Cần mục tiêu ở gần (tầm 420)!', '#fbbf24', 0.95);
+          if (!p.isBot) this.spawnFloatingText(p.x, p.y - 30, 'Cần mục tiêu ở gần (tầm 212)!', '#fbbf24', 0.95);
           return false;
         }
 
@@ -4207,7 +4236,7 @@ export class GameEngine {
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         const bounds = this.getActiveWorldBounds();
-        const dist = Math.min(480, Math.hypot(aimX - p.x, aimY - p.y));
+        const dist = Math.min(210, Math.hypot(aimX - p.x, aimY - p.y));
         const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
         const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
         this.zones.push({
@@ -4243,29 +4272,30 @@ export class GameEngine {
         const aimAngle = Math.atan2(aimY - p.y, aimX - p.x);
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
-        const endX = p.x + dirX * 360;
-        const endY = p.y + dirY * 360;
+        const endX = p.x + dirX * 212;
+        const endY = p.y + dirY * 212;
         const dmg = Math.max(1, Math.round(power * 1.24));
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
-        this.spawnSpriteEffect('fxstart_xiangpijuquan', p.x + dirX * 118, p.y + dirY * 118, aimAngle, 1.05, false, false, '10000046', undefined, owner, 0.52, undefined, true);
-        this.spawnSpriteEffect('normal_bullet_blow', p.x + dirX * 240, p.y + dirY * 240, aimAngle, 1.02, false, false, '10000046', undefined, owner, 0.85, undefined, true);
-        for (let step = 60; step <= 340; step += 70) {
+        this.triggerTankSpriteAttack(p);
+        this.spawnSpriteEffect('fxstart_xiangpijuquan', p.x + dirX * 90, p.y + dirY * 90, aimAngle, 0.92, false, false, '10000046', undefined, owner, 0.52, undefined, true);
+        this.spawnSpriteEffect('normal_bullet_blow', p.x + dirX * 165, p.y + dirY * 165, aimAngle, 0.92, false, false, '10000046', undefined, owner, 0.85, undefined, true);
+        for (let step = 45; step <= 205; step += 45) {
           this.spawnBurst(p.x + dirX * step, p.y + dirY * step, 6, '#f97316', 50, 170, 3.0, true);
         }
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
           if (opp && opp.hp > 0) {
             const along = (opp.x - p.x) * dirX + (opp.y - p.y) * dirY;
-            if (along >= -opp.radius && isPointInStrip(opp.x, opp.y, p.x, p.y, endX, endY, 360, 44 + opp.radius)) {
+            if (along >= -opp.radius && isPointInStrip(opp.x, opp.y, p.x, p.y, endX, endY, 212, 44 + opp.radius)) {
               const oldX = opp.x;
               const oldY = opp.y;
-              const dest = this.computeWorldSafeMoveDest(opp.x, opp.y, dirX, dirY, 240, opp.radius);
+              const dest = this.computeWorldSafeMoveDest(opp.x, opp.y, dirX, dirY, 140, opp.radius);
               const moved = Math.hypot(dest.x - oldX, dest.y - oldY);
               opp.x = dest.x;
               opp.y = dest.y;
               this.spawnSpriteEffect('normal_bullet_blow', opp.x, opp.y, aimAngle, 0.92, false, false, '10000046', undefined, owner, 1, undefined, true);
-              const wallSlam = moved < 205;
+              const wallSlam = moved < 115;
               const bonus = wallSlam ? computeLuffyPushCollisionDamage(opp.maxHp) : 0;
               if (wallSlam) {
                 this.spawnBurst(opp.x, opp.y, 16, '#facc15', 60, 220, 3.4, true);
@@ -4283,10 +4313,10 @@ export class GameEngine {
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
             const along = (en.x - p.x) * dirX + (en.y - p.y) * dirY;
-            if (along >= -en.radius && isPointInStrip(en.x, en.y, p.x, p.y, endX, endY, 360, 44 + en.radius)) {
+            if (along >= -en.radius && isPointInStrip(en.x, en.y, p.x, p.y, endX, endY, 212, 44 + en.radius)) {
               en.luffyPushVx = dirX * 960;
               en.luffyPushVy = dirY * 960;
-              en.luffyPushRemaining = 240 / 960;
+              en.luffyPushRemaining = 140 / 960;
               this.spawnSpriteEffect('normal_bullet_blow', en.x, en.y, aimAngle, 0.92, false, false, '10000046', undefined, owner, 1, undefined, true);
               this.damageEnemy(en, dmg, aimAngle, 90, false, true);
             }
@@ -4305,13 +4335,14 @@ export class GameEngine {
           p.y,
           Math.cos(aimAngle),
           Math.sin(aimAngle),
-          432,
+          212,
           p.radius
         );
         if (Math.hypot(dest.x - p.x, dest.y - p.y) < 10) return false;
         p.mana -= cost;
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.windupTimer = 0.1;
         p.windupSlot = 'q';
         p.windupAimX = aimX;
@@ -4415,16 +4446,16 @@ export class GameEngine {
       let markedPos: { x: number; y: number } | null = null;
       if (this.mode === 'pvp') {
         const opp = this.getOpponentFighter(p);
-        if (opp && opp.hp > 0 && (markedId === 0 || opp.id === markedId) && Math.hypot(opp.x - startX, opp.y - startY) <= 720) {
+        if (opp && opp.hp > 0 && (markedId === 0 || opp.id === markedId) && Math.hypot(opp.x - startX, opp.y - startY) <= 212) {
           markedPos = { x: opp.x, y: opp.y };
         }
       } else if (!p.isBot) {
         const directTarget = this.enemies.find(
-          (en) => en.aiState !== 'ko' && en.id === markedId && Math.hypot(en.x - startX, en.y - startY) <= 720
+          (en) => en.aiState !== 'ko' && en.id === markedId && Math.hypot(en.x - startX, en.y - startY) <= 212
         );
         let fallbackTarget = directTarget;
         if (!fallbackTarget) {
-          let bestDist = 720;
+          let bestDist = 212;
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
             const d = Math.hypot(en.x - startX, en.y - startY);
@@ -4441,7 +4472,7 @@ export class GameEngine {
 
       let desiredX = aimX;
       let desiredY = aimY;
-      let maxBlink = 480;
+      const maxBlink = 212;
       if (markedPos) {
         const toTargetX = markedPos.x - startX;
         const toTargetY = markedPos.y - startY;
@@ -4450,7 +4481,6 @@ export class GameEngine {
         const dirY = toTargetLen > 1 ? toTargetY / toTargetLen : Math.sin(aimAngle);
         desiredX = markedPos.x + dirX * 72;
         desiredY = markedPos.y + dirY * 72;
-        maxBlink = 720;
       }
 
       const dest = this.computeWorldBlinkDest(startX, startY, desiredX, desiredY, maxBlink, p.radius);
@@ -4473,6 +4503,7 @@ export class GameEngine {
       p.y = dest.y;
       p.facingAngle = blinkAng;
       p.attackTimer = 0.24;
+      this.triggerTankSpriteAttack(p);
       p.iframeTimer = Math.max(p.iframeTimer, 0.2);
       grantSasukeWards(p, 3, 3.0);
       p.speedBoostPct = Math.max(p.speedBoostPct, 0.5);
@@ -4571,6 +4602,7 @@ export class GameEngine {
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
 
         this.projectiles.push({
           id: this.nextId++,
@@ -4586,8 +4618,8 @@ export class GameEngine {
           fromPlayer,
           pierce: true,
           hitIds: new Set(),
-          life: 480 / 800,
-          maxLife: 480 / 800,
+          life: 212 / 800,
+          maxLife: 212 / 800,
           color: skin.accentColor,
           coreColor: '#ffffff',
           slowDuration: 2.0,
@@ -4630,22 +4662,22 @@ export class GameEngine {
         p.attackTimer = 0.24;
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
-          if (opp && isPointInCone(opp.x, opp.y, p.x, p.y, aimX, aimY, 168 + opp.radius, 30)) {
+          if (opp && isPointInCone(opp.x, opp.y, p.x, p.y, aimX, aimY, 140 + opp.radius, 30)) {
             const px = opp.x - p.x;
             const py = opp.y - p.y;
             const dist = Math.max(1, Math.hypot(px, py));
-            const dest = this.computeWorldSafeMoveDest(opp.x, opp.y, px / dist, py / dist, 240, opp.radius);
+            const dest = this.computeWorldSafeMoveDest(opp.x, opp.y, px / dist, py / dist, 120, opp.radius);
             opp.x = dest.x;
             opp.y = dest.y;
           }
         } else if (!p.isBot) {
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
-            if (isPointInCone(en.x, en.y, p.x, p.y, aimX, aimY, 168 + en.radius, 30)) {
+            if (isPointInCone(en.x, en.y, p.x, p.y, aimX, aimY, 140 + en.radius, 30)) {
               const px = en.x - p.x;
               const py = en.y - p.y;
               const dist = Math.max(1, Math.hypot(px, py));
-              const dest = this.computeWorldSafeMoveDest(en.x, en.y, px / dist, py / dist, 240, en.radius);
+              const dest = this.computeWorldSafeMoveDest(en.x, en.y, px / dist, py / dist, 120, en.radius);
               en.x = dest.x;
               en.y = dest.y;
             }
@@ -4670,8 +4702,8 @@ export class GameEngine {
             damage: pelletDmg,
             fromPlayer,
             isSkill: true,
-            life: 600 / 857,
-            maxLife: 600 / 857,
+            life: 210 / 857,
+            maxLife: 210 / 857,
             color: '#fbbf24',
             coreColor: '#ffffff',
             slowDuration: 2.0,
@@ -4698,8 +4730,8 @@ export class GameEngine {
           const coneAng = aimAngle + (deg * Math.PI) / 180;
           this.spawnSpriteEffect(
             'tianqi02_blow',
-            p.x + Math.cos(coneAng) * 115,
-            p.y + Math.sin(coneAng) * 115,
+            p.x + Math.cos(coneAng) * 85,
+            p.y + Math.sin(coneAng) * 85,
             coneAng,
             0.54,
             false,
@@ -4747,13 +4779,13 @@ export class GameEngine {
           fromPlayer,
           pierce: true,
           hitIds: new Set(),
-          life: 600 / 480,
-          maxLife: 600 / 480,
+          life: 210 / 480,
+          maxLife: 210 / 480,
           color: '#34d399',
           coreColor: '#ffffff',
           slowDuration: 2.0,
           slowPct: 0.4,
-          knockbackDist: 240,
+          knockbackDist: 140,
           stopOnWalls: true,
           isSkill: true,
           isSpherical: true,
@@ -4827,7 +4859,7 @@ export class GameEngine {
           p.y,
           Math.cos(aimAngle),
           Math.sin(aimAngle),
-          336,
+          212,
           p.radius
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
@@ -4838,6 +4870,7 @@ export class GameEngine {
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.iframeTimer = Math.max(p.iframeTimer, dist / 720);
         p.forcedMotion = {
           vx: ((dest.x - p.x) / dist) * 720,
@@ -4853,7 +4886,7 @@ export class GameEngine {
       }
       case 'thor': {
         const bounds = this.getActiveWorldBounds();
-        const dist = Math.min(600, Math.hypot(aimX - p.x, aimY - p.y));
+        const dist = Math.min(210, Math.hypot(aimX - p.x, aimY - p.y));
         const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
         const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
         if (!isKakashiBorrowed) {
@@ -4894,7 +4927,7 @@ export class GameEngine {
           p.y,
           Math.cos(aimAngle),
           Math.sin(aimAngle),
-          480,
+          212,
           p.radius
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
@@ -4936,7 +4969,7 @@ export class GameEngine {
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
-        const dest = this.computeWorldBlinkDest(p.x, p.y, aimX, aimY, 600, p.radius);
+        const dest = this.computeWorldBlinkDest(p.x, p.y, aimX, aimY, 210, p.radius);
         const flyDist = Math.hypot(dest.x - p.x, dest.y - p.y);
         const speed = 820;
         const flyLife = Math.max(0.08, flyDist / speed);
@@ -4989,7 +5022,7 @@ export class GameEngine {
           p.y,
           Math.cos(aimAngle),
           Math.sin(aimAngle),
-          300,
+          212,
           p.radius
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
@@ -5000,6 +5033,7 @@ export class GameEngine {
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         if (dist >= 12) {
           p.iframeTimer = Math.max(p.iframeTimer, dist / 860);
           p.forcedMotion = {
@@ -5036,6 +5070,7 @@ export class GameEngine {
         }
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.sasukeCounterStanceTimer = 4.0;
         this.spriteEffects = this.spriteEffects.filter(
           (fx) => !(fx.attachTag === 'sasukeCounter' && fx.attachOwner === owner)
@@ -5055,7 +5090,7 @@ export class GameEngine {
           p.y,
           Math.cos(aimAngle),
           Math.sin(aimAngle),
-          480,
+          212,
           p.radius
         );
         const dist = Math.hypot(dest.x - p.x, dest.y - p.y);
@@ -5136,6 +5171,7 @@ export class GameEngine {
         if (p.reflectCharges === 0) p.reflectWindowTimer = 0;
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         this.projectiles.push({
           id: this.nextId++,
           x: p.x + Math.cos(aimAngle) * 26,
@@ -5150,8 +5186,8 @@ export class GameEngine {
           fromPlayer,
           pierce: true,
           hitIds: new Set(),
-          life: 0.9,
-          maxLife: 0.9,
+          life: 212 / 860,
+          maxLife: 212 / 860,
           color: '#ffd166',
           coreColor: '#ffffff',
           appliesOniMark: true,
@@ -5190,6 +5226,7 @@ export class GameEngine {
       p.rCd = p.rMaxCd;
       p.facingAngle = aimAngle;
       p.attackTimer = 0.24;
+      this.triggerTankSpriteAttack(p);
       p.parryTimer = 2.0;
       this.spawnSpriteEffect(
         'skill_suolong04',
@@ -5248,7 +5285,7 @@ export class GameEngine {
           owner,
           x: p.x,
           y: p.y,
-          radius: 300,
+          radius: 210,
           delay: 0,
           life: 6.0,
           maxLife: 6.0,
@@ -5269,14 +5306,14 @@ export class GameEngine {
         let target: { id: number; x: number; y: number } | null = null;
         if (this.mode === 'pvp') {
           const opp = this.getOpponentFighter(p);
-          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 336 + opp.radius) {
+          if (opp && Math.hypot(opp.x - p.x, opp.y - p.y) <= 212 + opp.radius) {
             target = opp;
           }
         } else if (!p.isBot) {
           let bestDist = Infinity;
           for (const en of this.enemies) {
             if (en.aiState === 'ko') continue;
-            if (Math.hypot(en.x - p.x, en.y - p.y) > 336 + en.radius) continue;
+            if (Math.hypot(en.x - p.x, en.y - p.y) > 212 + en.radius) continue;
             const dAim = Math.hypot(en.x - aimX, en.y - aimY);
             if (dAim < bestDist) {
               bestDist = dAim;
@@ -5292,6 +5329,7 @@ export class GameEngine {
         p.rCd = 5.1;
         p.facingAngle = Math.atan2(target.y - p.y, target.x - p.x);
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.windupTimer = 0.1;
         p.windupSlot = 'r';
         p.windupAimX = target.x;
@@ -5349,7 +5387,7 @@ export class GameEngine {
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
         const bounds = this.getActiveWorldBounds();
-        const dist = Math.min(480, Math.max(40, Math.hypot(aimX - p.x, aimY - p.y)));
+        const dist = Math.min(210, Math.max(40, Math.hypot(aimX - p.x, aimY - p.y)));
         const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
         const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
         const flyDist = Math.hypot(tx - p.x, ty - p.y);
@@ -5420,6 +5458,7 @@ export class GameEngine {
         p.facingAngle = aimAngle;
         p.luffyChannelTimer = 1.0;
         p.luffyChannelAngle = aimAngle;
+        this.triggerTankSpriteAttack(p);
         const dirX = Math.cos(aimAngle);
         const dirY = Math.sin(aimAngle);
         this.delayedEvents = this.delayedEvents.filter(
@@ -5447,8 +5486,9 @@ export class GameEngine {
           p.rCd = p.rMaxCd;
           p.facingAngle = aimAngle;
           p.attackTimer = 0.24;
+          this.triggerTankSpriteAttack(p);
           const bounds = this.getActiveWorldBounds();
-          const dist = Math.min(600, Math.hypot(aimX - p.x, aimY - p.y));
+          const dist = Math.min(212, Math.hypot(aimX - p.x, aimY - p.y));
           const tx = clamp(p.x + Math.cos(aimAngle) * dist, bounds.minX + 60, bounds.maxX - 60);
           const ty = clamp(p.y + Math.sin(aimAngle) * dist, bounds.minY + 60, bounds.maxY - 60);
           this.zones.push({
@@ -5481,6 +5521,7 @@ export class GameEngine {
         p.damageReduction = Math.max(p.damageReduction, 0.25);
         p.damageReductionTimer = Math.max(p.damageReductionTimer, 8.0);
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         this.spriteEffects = this.spriteEffects.filter(
           (fx) => !(fx.attachTag === 'sasukeSusanoo' && fx.attachOwner === owner)
         );
@@ -5547,6 +5588,7 @@ export class GameEngine {
         p.rCd = p.rMaxCd;
         p.facingAngle = aimAngle;
         p.attackTimer = 0.24;
+        this.triggerTankSpriteAttack(p);
         p.windupTimer = 0.5;
         p.windupSlot = 'r';
         p.windupAimX = aimX;
@@ -5908,7 +5950,17 @@ export class GameEngine {
                 p.windupTimer
               );
       p.isMoving = !isRooted && (inputLen > 0 || Math.hypot(p.vx, p.vy) > 12);
-      if (p.isMoving) p.moveAnimTime += dt;
+      if (p.isMoving) {
+        p.moveAnimTime += dt;
+        if (
+          p.attackTimer <= 0 &&
+          !p.forcedMotion &&
+          !p.comboRuntime &&
+          (!p.mobaAutoAttack || p.mobaAutoAttack.state === 'idle')
+        ) {
+          p.spriteAttackTimer = 0;
+        }
+      }
     }
 
     p.x += p.vx * dt;
@@ -6017,6 +6069,8 @@ export class GameEngine {
       p.mobaAutoAttack = createMobaAutoAttackRuntime(heroId);
     }
     const rt = p.mobaAutoAttack;
+    const prevMobaState = rt.state;
+    const prevMobaAttackIndex = rt.attackIndex;
     const candidates = this.collectMobaTargetCandidates(p);
 
     const events = stepMobaAutoAttack({
@@ -6040,14 +6094,30 @@ export class GameEngine {
       p.spriteAttackTimer = 0;
     }
 
-    if (events.spawnSwingLayers.length > 0) {
+    const startedNewSwing =
+      (rt.state === 'windup' &&
+        (prevMobaState !== 'windup' || rt.attackIndex !== prevMobaAttackIndex)) ||
+      (events.fireHit && prevMobaState !== 'windup');
+
+    if (startedNewSwing) {
       const baseCycleSec = 1 / Math.max(0.05, heroData.baseAS);
       const scaleRatio = clamp(rt.attackCycleSec / baseCycleSec, 0.25, 2.5);
       p.attackTimer = rt.attackCycleSec;
-      const baseSpriteDur = getTankSpriteAttackDuration(p.heroId);
+      const baseSpriteDur = getHeroSpriteAttackDuration(p.heroId);
       if (baseSpriteDur > 0) {
-        p.spriteAttackTimer = Math.max(0.08, baseSpriteDur * scaleRatio);
+        p.spriteAttackTimer = Math.min(
+          rt.attackCycleSec,
+          Math.max(0.42, baseSpriteDur * clamp(scaleRatio, 0.75, 1.35))
+        );
+        if (p.isBot) {
+          this.botAttackPeak = 0;
+        } else {
+          this.playerAttackPeak = 0;
+        }
       }
+    }
+
+    if (events.spawnSwingLayers.length > 0) {
       for (let i = 0; i < events.spawnSwingLayers.length; i++) {
         this.spawnAtlasFxLayer(
           owner,
@@ -6477,7 +6547,7 @@ export class GameEngine {
                   c.alive &&
                   c.hp > 0 &&
                   c.id === preferredTargetId &&
-                  Math.hypot(c.x - p.x, c.y - p.y) <= 300 + c.radius
+                  Math.hypot(c.x - p.x, c.y - p.y) <= 212 + c.radius
               )
             : undefined;
         if (!pickedCandidate) {
@@ -6486,9 +6556,9 @@ export class GameEngine {
 
         const startX = p.x;
         const startY = p.y;
-        const desiredX = pickedCandidate ? pickedCandidate.x : startX + Math.cos(angle) * 280;
-        const desiredY = pickedCandidate ? pickedCandidate.y : startY + Math.sin(angle) * 280;
-        const dest = this.computeWorldBlinkDest(startX, startY, desiredX, desiredY, 300, p.radius);
+        const desiredX = pickedCandidate ? pickedCandidate.x : startX + Math.cos(angle) * 200;
+        const desiredY = pickedCandidate ? pickedCandidate.y : startY + Math.sin(angle) * 200;
+        const dest = this.computeWorldBlinkDest(startX, startY, desiredX, desiredY, 212, p.radius);
         const blinkAng = pickedCandidate
           ? Math.atan2(pickedCandidate.y - startY, pickedCandidate.x - startX)
           : angle;
@@ -6923,13 +6993,14 @@ export class GameEngine {
     const bounds = this.getActiveWorldBounds();
     const rawAimAngle = Math.atan2(aimY - originY, aimX - originX);
     const rawDist = Math.hypot(aimX - originX, aimY - originY);
-    const targetDist = clamp(rawDist, 48, 540);
+    const targetDist = clamp(rawDist, 48, 212);
     const tx = clamp(originX + Math.cos(rawAimAngle) * targetDist, bounds.minX + 40, bounds.maxX - 40);
     const ty = clamp(originY + Math.sin(rawAimAngle) * targetDist, bounds.minY + 40, bounds.maxY - 40);
     const finalAimAngle = Math.atan2(ty - originY, tx - originX);
     if (damageScale >= 1) {
       master.facingAngle = finalAimAngle;
       master.attackTimer = 0.24;
+      this.triggerTankSpriteAttack(master);
     }
     const muzzleX = originX + Math.cos(finalAimAngle) * 20;
     const muzzleY = originY + Math.sin(finalAimAngle) * 20;
@@ -7017,7 +7088,7 @@ export class GameEngine {
     const owner = clone.owner;
     clone.comboStep = (clone.comboStep % 3) + 1;
     clone.facingAngle = angle;
-    const animDur = Math.max(0.22, stats.hitDelay + 0.1);
+    const animDur = getHeroSpriteAttackDuration('naruto') || Math.max(0.22, stats.hitDelay + 0.1);
     clone.attackDuration = animDur;
     clone.attackTimer = animDur;
 
@@ -7983,9 +8054,29 @@ export class GameEngine {
           victim.shieldSource = undefined;
         }
         victim.forcedMotion = null;
-        this.spawnSpriteEffect('protect_time', victim.x, victim.y, 0, 0.88, true, false, '10000046', undefined, vOwner);
-        this.spawnBurst(victim.x, victim.y, 24, '#facc15', 75, 260, 4.0, true);
-        this.spawnBurst(victim.x, victim.y, 16, '#ef4444', 55, 200, 3.2, true);
+        this.spriteEffects = this.spriteEffects.filter(
+          (fx) => !(fx.attachTag === 'luffyInvuln' && fx.attachOwner === vOwner)
+        );
+        this.spawnSpriteEffect(
+          'sakuga_thunder_shield_01',
+          victim.x,
+          victim.y,
+          0,
+          0.84,
+          true,
+          true,
+          '10000046',
+          'luffyInvuln',
+          vOwner,
+          1,
+          undefined,
+          false,
+          undefined,
+          1.5
+        );
+        this.spawnBurst(victim.x, victim.y, 16, '#cfaeff', 65, 220, 3.4, true);
+        this.spawnBurst(victim.x, victim.y, 18, '#facc15', 75, 260, 3.8, true);
+        this.spawnBurst(victim.x, victim.y, 12, '#ef4444', 55, 200, 3.2, true);
         this.spawnFloatingText(victim.x, victim.y - 38, 'BẤT KHUẤT! BẤT TỬ 1.5s', '#facc15', 1.15);
         this.sfx.playLuffyGiant(0.85 * this.getActorSkillAudioScale(victim));
         this.emitHud(true);
@@ -9992,7 +10083,7 @@ export class GameEngine {
                 for (const cand of this.enemies) {
                   if (cand.aiState === 'ko' || proj.hitIds?.has(cand.id)) continue;
                   const d = Math.hypot(cand.x - en.x, cand.y - en.y);
-                  if (d <= 336 && d < bestD) {
+                  if (d <= 210 && d < bestD) {
                     bestD = d;
                     nextTarget = cand;
                   }
@@ -10165,7 +10256,25 @@ export class GameEngine {
         if (fx.attachTag === 'kakashiEmpower' && ownerActor.kakashiEmpowerTimer <= 0) continue;
         if (fx.attachTag === 'kakashiDash' && ownerActor.forcedMotion?.kind !== 'kakashiDash') continue;
         if (fx.attachTag === 'doraemonFlight' && ownerActor.doraemonFlightTimer <= 0) continue;
-        if (fx.attachTag === 'luffyShield' && (ownerActor.shield <= 0 || ownerActor.shieldSource !== 'luffyR')) continue;
+        if (fx.attachTag === 'luffyShield') {
+          if (ownerActor.shield <= 0 || ownerActor.shieldSource !== 'luffyR') continue;
+          if (Math.random() < 0.35) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 18 + Math.random() * 14;
+            this.spawnParticle(
+              ownerActor.x + Math.cos(ang) * r,
+              ownerActor.y + Math.sin(ang) * r,
+              (Math.random() - 0.5) * 28,
+              -55 - Math.random() * 55,
+              2.6,
+              Math.random() < 0.5 ? '#c49cff' : '#e5d4ff',
+              0.28,
+              true,
+              0.15
+            );
+          }
+        }
+        if (fx.attachTag === 'luffyInvuln' && ownerActor.iframeTimer <= 0) continue;
         if (fx.attachTag === 'sasukeSusanoo' && ownerActor.sasukeSusanooTimer <= 0) continue;
         if (fx.attachTag === 'sasukeCounter' && ownerActor.sasukeCounterStanceTimer <= 0) continue;
         fx.x = ownerActor.x;
@@ -10616,11 +10725,19 @@ export class GameEngine {
 
   private fillActorSnapshot(src: Player, dst: ActorSnapshot, isBot: boolean): void {
     const rt = src.comboRuntime;
-    const useTankTimer = isTankSpriteHero(src.heroId);
+    const heroSpriteDur = getHeroSpriteAttackDuration(src.heroId);
+    const inMobaSwing = Boolean(
+      src.mobaAutoAttack &&
+        (src.mobaAutoAttack.state === 'windup' || src.mobaAutoAttack.state === 'backswing')
+    );
     const attackRem = rt
       ? Math.max(0, rt.duration - rt.elapsed)
-      : useTankTimer
-        ? Math.max(src.spriteAttackTimer ?? 0, src.attackTimer)
+      : heroSpriteDur > 0
+        ? inMobaSwing
+          ? src.spriteAttackTimer ?? 0
+          : (src.spriteAttackTimer ?? 0) > 0
+            ? src.spriteAttackTimer!
+            : src.attackTimer
         : src.attackTimer;
 
     let peak = isBot ? this.botAttackPeak : this.playerAttackPeak;
@@ -10636,11 +10753,13 @@ export class GameEngine {
     }
 
     const attackDuration = rt
-      ? Math.max(0.05, rt.duration)
+      ? isMeleeDuelistHero(src.heroId)
+        ? Math.max(0.05, rt.duration, heroSpriteDur)
+        : Math.max(0.05, rt.duration)
       : peak > 0
         ? peak
-        : useTankTimer
-          ? getTankSpriteAttackDuration(src.heroId) || 0.24
+        : heroSpriteDur > 0
+          ? heroSpriteDur
           : 0.24;
     const attackProgress = rt
       ? clamp(rt.elapsed / attackDuration, 0, 1)

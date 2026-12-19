@@ -100,8 +100,17 @@ export function computeDirectionBarLayout3D(
 ): DirectionBarLayout3D {
   const safeLen = Math.max(0.5, length3D);
   const safeWidth = Math.max(0.25, hitboxWidth3D);
-  const visualWidth3D = safeWidth * DIRECTION_BAR_WIDTH_COMPENSATION;
+  const baseVisualWidth3D = safeWidth * DIRECTION_BAR_WIDTH_COMPENSATION;
 
+  const baseScale = baseVisualWidth3D / spec.height;
+  const baseLeft = spec.leftCapW * baseScale;
+  const baseRight = spec.rightCapW * baseScale;
+  const baseCenter = spec.mode === '5-zone' ? spec.centerW * baseScale : 0;
+  const baseMinFixed = baseLeft + baseCenter + baseRight;
+  const uniformFit =
+    baseMinFixed > safeLen * 0.9 ? Math.max(0.55, (safeLen * 0.9) / baseMinFixed) : 1;
+
+  const visualWidth3D = baseVisualWidth3D * uniformFit;
   const naturalScale = visualWidth3D / spec.height;
   const rawLeft = spec.leftCapW * naturalScale;
   const rawRight = spec.rightCapW * naturalScale;
@@ -112,7 +121,7 @@ export function computeDirectionBarLayout3D(
 
   if (spec.mode === '3-zone') {
     const minFixed = rawLeft + rawRight;
-    const shrink = minFixed > safeLen * 0.9 ? (safeLen * 0.9) / minFixed : 1;
+    const shrink = minFixed > safeLen * 0.9 + 1e-6 ? (safeLen * 0.9) / minFixed : 1;
     const leftLen = rawLeft * shrink;
     const rightLen = rawRight * shrink;
     const shaftStart = leftLen;
@@ -157,7 +166,7 @@ export function computeDirectionBarLayout3D(
   // 5-zone: leftCap | leftShaft (with chevrons) | centerEmblem | rightShaft (with chevrons) | rightArrowhead
   const rawCenter = spec.centerW * naturalScale;
   const minFixed = rawLeft + rawCenter + rawRight;
-  const shrink = minFixed > safeLen * 0.9 ? (safeLen * 0.9) / minFixed : 1;
+  const shrink = minFixed > safeLen * 0.9 + 1e-6 ? (safeLen * 0.9) / minFixed : 1;
 
   const leftLen = rawLeft * shrink;
   const centerLen = rawCenter * shrink;

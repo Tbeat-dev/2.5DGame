@@ -79,88 +79,99 @@ export function createEmptySkillAimState(): SkillAimState {
 }
 
 /**
+ * Baseline basic-attack & skill-range formulas:
+ * - Melee display basic attack ring radius: 2.5m (35) + hero radius (18) = 53
+ * - Dash & melee extended skills: basic * 4 = 212
+ * - Ranged heroes (apocalypse, chopper, thor, doraemon) basic attack: 105 -> skill range * 2 = 210
+ */
+export const MELEE_DISPLAY_BASIC_RANGE = 53;
+export const MELEE_DASH_SKILL_RANGE = MELEE_DISPLAY_BASIC_RANGE * 4;
+export const RANGED_BASIC_ATTACK_RANGE = 105;
+export const RANGED_SKILL_MAX_RANGE = RANGED_BASIC_ATTACK_RANGE * 2;
+
+/**
  * Per-hero declarative targeting configuration.
  * Dimensions strictly match the actual damage hitboxes in GameEngine.
  */
 export const HERO_SKILL_TARGET_CONFIGS: Record<HeroId, Record<SkillSlot, SkillTargetConfig>> = {
   zoro: {
-    // Blink up to 456, strip length 432, half-width 78 -> width 156
-    q: { key: 'Q', type: 'direction', castRange: 456, width: 156, cooldown: 10 },
-    // Piercing wave range 480, projectile radius 68 -> width 136
-    e: { key: 'E', type: 'direction', castRange: 480, width: 136, cooldown: 1.5 },
-    // Default stance: parry aura around self (recast with reflectCharges overrides to direction)
+    // Blink & strip slash capped at 4x melee basic range (212)
+    q: { key: 'Q', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 156, cooldown: 10 },
+    // Piercing wave capped at 212, projectile radius 68 -> width 136
+    e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 136, cooldown: 1.5 },
+    // Default stance: parry aura around self (recast with reflectCharges overrides to direction 212)
     r: { key: 'R', type: 'self', castRange: 120, radius: 120, cooldown: 10 },
   },
   apocalypse: {
-    // Strip length 480, half-width 42 -> width 84
-    q: { key: 'Q', type: 'direction', castRange: 480, width: 84, cooldown: 6 },
-    // 5-pellet scatter cone 30° (-15°..+15°), pellet reach 600
-    e: { key: 'E', type: 'cone', castRange: 600, angle: 30, cooldown: 8 },
-    // Missile travel range 840, corridor width 64
-    r: { key: 'R', type: 'direction', castRange: 840, width: 64, cooldown: 25 },
+    // Ranged hero: 2x basic attack range (210), half-width 42 -> width 84
+    q: { key: 'Q', type: 'direction', castRange: RANGED_SKILL_MAX_RANGE, width: 84, cooldown: 6 },
+    // 5-pellet scatter cone 30° (-15°..+15°), pellet reach 210
+    e: { key: 'E', type: 'cone', castRange: RANGED_SKILL_MAX_RANGE, angle: 30, cooldown: 8 },
+    // Missile travel range 210, corridor width 64
+    r: { key: 'R', type: 'direction', castRange: RANGED_SKILL_MAX_RANGE, width: 64, cooldown: 25 },
   },
   chopper: {
     // Self heal + speed boost
     q: { key: 'Q', type: 'self', castRange: 140, radius: 140, cooldown: 6 },
-    // Piercing knockback wave range 600, radius 76 -> width 152
-    e: { key: 'E', type: 'direction', castRange: 600, width: 152, cooldown: 4 },
-    // Healing & damage-reduction aura radius 300
-    r: { key: 'R', type: 'self', castRange: 300, radius: 300, cooldown: 25 },
+    // Piercing knockback wave range 210, radius 76 -> width 152
+    e: { key: 'E', type: 'direction', castRange: RANGED_SKILL_MAX_RANGE, width: 152, cooldown: 4 },
+    // Healing & damage-reduction aura radius 210
+    r: { key: 'R', type: 'self', castRange: RANGED_SKILL_MAX_RANGE, radius: RANGED_SKILL_MAX_RANGE, cooldown: 25 },
   },
   panda: {
     // Pull + stun + shield radius 192 around self
     q: { key: 'Q', type: 'self', castRange: 192, radius: 192, cooldown: 8 },
-    // Roll distance 336, collision width ~72
-    e: { key: 'E', type: 'direction', castRange: 336, width: 72, cooldown: 6 },
-    // Targeted leap to enemy inside 336
-    r: { key: 'R', type: 'area', castRange: 336, radius: 96, cooldown: 20, requiresTarget: true },
+    // Roll distance 212 (4x melee basic), collision width ~72
+    e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 72, cooldown: 6 },
+    // Targeted leap to enemy inside 212
+    r: { key: 'R', type: 'area', castRange: MELEE_DASH_SKILL_RANGE, radius: 96, cooldown: 20, requiresTarget: true },
   },
   thor: {
-    // Homing chain lightning to enemy near aim point inside 600
-    q: { key: 'Q', type: 'area', castRange: 600, radius: 110, cooldown: 3, requiresTarget: true },
-    // Delayed sky lightning at clamped point up to 600, strike radius 120
-    e: { key: 'E', type: 'area', castRange: 600, radius: 120, cooldown: 8 },
-    // Hammer throw to clamped point up to 720, explosion & lightning field radius 192
-    r: { key: 'R', type: 'area', castRange: 720, radius: 192, cooldown: 25 },
+    // Homing chain lightning to enemy near aim point inside 210
+    q: { key: 'Q', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 110, cooldown: 3, requiresTarget: true },
+    // Delayed sky lightning at clamped point up to 210, strike radius 120
+    e: { key: 'E', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 120, cooldown: 8 },
+    // Hammer throw to clamped point up to 210, explosion & lightning field radius 192
+    r: { key: 'R', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 192, cooldown: 25 },
   },
   naruto: {
-    // Self buff empowering next 4 basic shots
+    // Self Shadow Clone summon
     q: { key: 'Q', type: 'self', castRange: 140, radius: 140, cooldown: 5 },
-    // Rasengan dash 480, contact width ~72
-    e: { key: 'E', type: 'direction', castRange: 480, width: 72, cooldown: 8 },
-    // Rasenshuriken to clamped point up to 540, explosion & vortex radius 144
-    r: { key: 'R', type: 'area', castRange: 540, radius: 144, cooldown: 25 },
+    // Rasengan dash 212 (4x melee basic), contact width ~72
+    e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 72, cooldown: 8 },
+    // Rasenshuriken to clamped point up to 212, explosion & vortex radius 144
+    r: { key: 'R', type: 'area', castRange: MELEE_DASH_SKILL_RANGE, radius: 144, cooldown: 25 },
   },
   kakashi: {
-    // Copy enemy skill E within 420 (when borrowed, dynamically uses borrowed hero's E config)
-    q: { key: 'Q', type: 'area', castRange: 420, radius: 100, cooldown: 7, requiresTarget: true },
-    // Raikiri dash 480, contact width ~72
-    e: { key: 'E', type: 'direction', castRange: 480, width: 72, cooldown: 8 },
+    // Copy enemy skill E within 212 (when borrowed, dynamically uses borrowed hero's E config)
+    q: { key: 'Q', type: 'area', castRange: MELEE_DASH_SKILL_RANGE, radius: 100, cooldown: 7, requiresTarget: true },
+    // Raikiri dash 212 (4x melee basic), contact width ~72
+    e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 72, cooldown: 8 },
     // Kamui stasis zone around self radius 192
     r: { key: 'R', type: 'self', castRange: 192, radius: 192, cooldown: 30 },
   },
   doraemon: {
-    // Electric trap at clamped point up to 480, radius 84
-    q: { key: 'Q', type: 'area', castRange: 480, radius: 84, cooldown: 8 },
-    // Anywhere Door portal at clamped point up to 600, radius 84
-    e: { key: 'E', type: 'area', castRange: 600, radius: 84, cooldown: 8 },
-    // Cyclone orb at clamped point up to 480, detonation radius 168
-    r: { key: 'R', type: 'area', castRange: 480, radius: 168, cooldown: 25 },
+    // Electric trap at clamped point up to 210, radius 84
+    q: { key: 'Q', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 84, cooldown: 8 },
+    // Anywhere Door portal at clamped point up to 210, radius 84
+    e: { key: 'E', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 84, cooldown: 8 },
+    // Cyclone orb at clamped point up to 210, detonation radius 168
+    r: { key: 'R', type: 'area', castRange: RANGED_SKILL_MAX_RANGE, radius: 168, cooldown: 25 },
   },
   luffy: {
-    // Gomu Gomu straight punch length 360, half-width 44 -> width 88
-    q: { key: 'Q', type: 'direction', castRange: 360, width: 88, cooldown: 8 },
-    // Giant dash 300 + slam
-    e: { key: 'E', type: 'direction', castRange: 300, width: 112, cooldown: 10 },
-    // Gatling 5-wave cone range 360, full angle 80°
-    r: { key: 'R', type: 'cone', castRange: 360, angle: 80, cooldown: 25 },
+    // Gomu Gomu straight punch length 212, half-width 44 -> width 88
+    q: { key: 'Q', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 88, cooldown: 8 },
+    // Giant dash 212 + slam
+    e: { key: 'E', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 112, cooldown: 10 },
+    // Gatling 5-wave cone range 212, full angle 80°
+    r: { key: 'R', type: 'cone', castRange: MELEE_DASH_SKILL_RANGE, angle: 80, cooldown: 25 },
   },
   sasuke: {
-    // Chidori dash 432, hit width ~98
-    q: { key: 'Q', type: 'direction', castRange: 432, width: 98, cooldown: 6 },
-    // Counter stance self (counter recast overrides to area 720 / radius 144)
+    // Chidori dash 212 (4x melee basic), hit width ~98
+    q: { key: 'Q', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 98, cooldown: 6 },
+    // Counter stance self (counter recast overrides to area 212 / radius 144)
     e: { key: 'E', type: 'self', castRange: 120, radius: 120, cooldown: 8 },
-    // Susanoo self burst radius 192 (Indra recast overrides to area 600 / radius 192)
+    // Susanoo self burst radius 192 (Indra recast overrides to area 212 / radius 192)
     r: { key: 'R', type: 'self', castRange: 192, radius: 192, cooldown: 20 },
   },
 };
@@ -181,13 +192,13 @@ export function getEffectiveSkillTargetConfig(
   slot: SkillSlot
 ): SkillTargetConfig {
   if (actor.heroId === 'zoro' && slot === 'r' && actor.reflectCharges > 0) {
-    return { key: 'R', type: 'direction', castRange: 774, width: 144, cooldown: 0 };
+    return { key: 'R', type: 'direction', castRange: MELEE_DASH_SKILL_RANGE, width: 144, cooldown: 0 };
   }
   if (actor.heroId === 'sasuke' && slot === 'r' && actor.sasukeIndraReadyTimer > 0) {
-    return { key: 'R', type: 'area', castRange: 600, radius: 192, cooldown: 0 };
+    return { key: 'R', type: 'area', castRange: MELEE_DASH_SKILL_RANGE, radius: 192, cooldown: 0 };
   }
   if (actor.heroId === 'sasuke' && slot === 'e' && actor.sasukeCounterMarkTimer > 0) {
-    return { key: 'E', type: 'area', castRange: 720, radius: 144, cooldown: 0 };
+    return { key: 'E', type: 'area', castRange: MELEE_DASH_SKILL_RANGE, radius: 144, cooldown: 0 };
   }
   if (actor.heroId === 'kakashi' && slot === 'q' && actor.kakashiBorrowedHeroId) {
     const borrowed = HERO_SKILL_TARGET_CONFIGS[actor.kakashiBorrowedHeroId].e;
@@ -512,7 +523,7 @@ export function resolveEffectiveBasicAttackRange(
     return 124;
   }
   if (actor.heroId === 'kakashi' && actor.kakashiEmpowerTimer > 0) {
-    return 300;
+    return MELEE_DASH_SKILL_RANGE;
   }
   if (actor.heroId === 'sasuke' && actor.sasukeSusanooTimer > 0) {
     return 138;

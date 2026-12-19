@@ -147,7 +147,7 @@ export function resolveActorBasicAttackStats(
     return {
       ...base,
       label: 'Lôi Độn Thuật',
-      rangeWorld: 300,
+      rangeWorld: 212,
       dashWorld: 0,
       hitDelay: 0.06,
     };

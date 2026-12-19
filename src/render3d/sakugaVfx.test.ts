@@ -12,12 +12,14 @@ import {
   getSakugaAnimDef,
   isSakugaAnimKey,
   isSakugaImpactAnim,
+  isSakugaShieldAnim,
   isSakugaSlashAnim,
   MELEE_SAKUGA_HERO_IDS,
   resolveMeleeSakugaComboVfx,
   SAKUGA_FLIPBOOK_SPECS,
   type SakugaAnimKey,
 } from './sakugaVfx';
+import { resolveAtlasDef } from './atlasFx';
 
 test('every Sakuga flipbook atlas exists in public/vfx/sakuga/ and builds valid 256x256 grid frames', () => {
   const keys = Object.keys(SAKUGA_FLIPBOOK_SPECS) as SakugaAnimKey[];
@@ -46,7 +48,15 @@ test('every Sakuga flipbook atlas exists in public/vfx/sakuga/ and builds valid 
     assert.equal(isSakugaAnimKey(key), true);
     assert.equal(isSakugaSlashAnim(key), spec.kind === 'slash');
     assert.equal(isSakugaImpactAnim(key), spec.kind === 'impact');
+    assert.equal(isSakugaShieldAnim(key), spec.kind === 'shield');
   }
+
+  const shieldDef = resolveAtlasDef('sakuga_thunder_shield_01');
+  assert.ok(shieldDef.def);
+  assert.equal(shieldDef.def.frames.length, 40);
+  assert.equal(shieldDef.def.fps, 30);
+  assert.equal(shieldDef.atlasW, 2048);
+  assert.equal(shieldDef.atlasH, 1280);
 
   const urls = getAllSakugaAtlasUrls();
   assert.equal(urls.length, keys.length);

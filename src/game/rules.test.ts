@@ -8,12 +8,19 @@ import {
   getAllZoroSpriteUrls,
   getZoroSpriteFrameSpec,
   resolveZoroSpriteDirection,
+  ZORO_SPRITE_CLIPS,
 } from '../catalog/zoroCatalog';
 import { getAllHeroVoiceUrls, pickHeroVoiceUrl } from '../catalog/voiceCatalog';
 import {
   getAllTankSpriteUrls,
+  getHeroSpriteAttackDuration,
   getTankSpriteAttackDuration,
   getTankSpriteFrameSpec,
+  MELEE_SPRITE_ATTACK_DURATION_SEC,
+  MELEE_SPRITE_ATTACK_FPS,
+  MELEE_SPRITE_IDLE_FPS,
+  MELEE_SPRITE_RUNNING_FPS,
+  TANK_SPRITE_CONFIG,
 } from './tankSpriteCatalog';
 import { getHeroAccentTint } from './heroCharacters';
 import { SoundFX } from './audio';
@@ -314,7 +321,7 @@ test('PvP Bot AI closes distance for melee, kites for ranged, and dodges Thor R 
   assert.ok(meleeDec.moveX < 0, 'melee bot should close toward opponent to the west');
 
   const rangedBot = createPvpBot('apocalypse');
-  rangedBot.x = player.x + 90;
+  rangedBot.x = player.x + 60;
   rangedBot.y = player.y;
   const rangedDec = stepPvpBotDecision(rangedBot, player, world.obstacles, [], brain, 0.016);
   assert.ok(rangedDec.moveX > 0, 'ranged bot should kite away when opponent gets too close');
@@ -377,7 +384,7 @@ test('Zoro uploaded sprite animations resolve 8 directions, states, and existing
   );
   assert.equal(idle.state, 'idle');
   assert.equal(idle.direction, 'south');
-  assert.equal(idle.url, '/heroes/zoro/sprites/idle/south/frame_004.png');
+  assert.equal(idle.url, '/heroes/zoro/sprites/idle/south/frame_003.png');
 
   const run = getZoroSpriteFrameSpec(
     { facingAngle: 0, isMoving: true, attackTimer: 0, moveAnimTime: 0.25 },
@@ -385,10 +392,10 @@ test('Zoro uploaded sprite animations resolve 8 directions, states, and existing
   );
   assert.equal(run.state, 'running');
   assert.equal(run.direction, 'east');
-  assert.equal(run.frameIndex, 3);
+  assert.equal(run.frameIndex, 2);
 
   const atkStart = getZoroSpriteFrameSpec(
-    { facingAngle: Math.PI, isMoving: true, attackTimer: 0.24, moveAnimTime: 1.0 },
+    { facingAngle: Math.PI, isMoving: true, attackTimer: 0.75, moveAnimTime: 1.0 },
     2.0
   );
   const atkEnd = getZoroSpriteFrameSpec(
@@ -418,15 +425,20 @@ test('movement facing follows WASD direction and holds facing when idle or mid-a
 });
 
 test('Panda and Thor sprite animations resolve 8 directions, states, and staged PNG files', () => {
+  const expectedByHero = {
+    panda: { idleFrame: '003', runFrame: 2, duration: 9 / 12 },
+    thor: { idleFrame: '004', runFrame: 3, duration: 9 / 24 },
+  } as const;
   for (const heroId of ['panda', 'thor'] as const) {
-    assert.ok(getTankSpriteAttackDuration(heroId) > 0);
+    const exp = expectedByHero[heroId];
+    assert.equal(getTankSpriteAttackDuration(heroId), exp.duration);
     const idle = getTankSpriteFrameSpec(
       { heroId, facingAngle: Math.PI / 2, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0 },
       0.5
     )!;
     assert.equal(idle.state, 'idle');
     assert.equal(idle.direction, 'south');
-    assert.equal(idle.url, `/heroes/${heroId}/sprites/idle/south/frame_004.png`);
+    assert.equal(idle.url, `/heroes/${heroId}/sprites/idle/south/frame_${exp.idleFrame}.png`);
 
     const run = getTankSpriteFrameSpec(
       { heroId, facingAngle: 0, isMoving: true, moveAnimTime: 0.25, spriteAttackTimer: 0 },
@@ -434,7 +446,7 @@ test('Panda and Thor sprite animations resolve 8 directions, states, and staged 
     )!;
     assert.equal(run.state, 'running');
     assert.equal(run.direction, 'east');
-    assert.equal(run.frameIndex, 3);
+    assert.equal(run.frameIndex, exp.runFrame);
 
     const atkEnd = getTankSpriteFrameSpec(
       { heroId, facingAngle: Math.PI, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0.01 },
@@ -567,7 +579,7 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   const world = buildWorldData();
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
   const narutoBot = createPvpBot('naruto');
-  narutoBot.x = opponent.x + 320;
+  narutoBot.x = opponent.x + 190;
   narutoBot.y = opponent.y;
 
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
@@ -587,7 +599,7 @@ test('Naruto PvP Bot is melee on basic attacks, uses Q/E/R + 3-hit melee combo c
   narutoBot.x = opponent.x + 90;
   const meleeDec = stepPvpBotDecision(narutoBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(meleeDec.wantsBasic, true);
-  narutoBot.x = opponent.x + 320;
+  narutoBot.x = opponent.x + 190;
 
   narutoBot.eCd = 5;
   brain.skillThinkTimer = 0;
@@ -695,7 +707,7 @@ test('Kakashi kit: 3-hit melee combo, mastery stacks, PvP bot AI, Kamui expiry, 
   assert.equal(getRpgEffectiveSkillCost(kakashi, 'q'), 0);
   kakashi.kakashiBorrowedHeroId = null;
 
-  assert.equal(KAKASHI_COPY_RANGE, 420);
+  assert.equal(KAKASHI_COPY_RANGE, 212);
   const copyEnemy = spawnEnemy(71, 'skeleton', kakashi.x + 200, kakashi.y, 1);
   const copyTarget = findKakashiCopyTarget(kakashi, 'pve', copyEnemy.x, copyEnemy.y, null, [copyEnemy]);
   assert.equal(copyTarget?.heroId, 'zoro');
@@ -708,11 +720,11 @@ test('Kakashi kit: 3-hit melee combo, mastery stacks, PvP bot AI, Kamui expiry, 
 
   const kakashiBot = createPvpBot('kakashi');
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
-  kakashiBot.x = opponent.x + 320;
+  kakashiBot.x = opponent.x + 190;
   kakashiBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
 
-  // E dash cast from gap distance
+  // E dash cast from gap distance (<= 212)
   const eDec = stepPvpBotDecision(kakashiBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(eDec.wantsE, true);
   assert.equal(eDec.wantsBasic, false);
@@ -861,10 +873,10 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   assert.equal(endDoraemonFlight(dora), true);
   assert.equal(dora.doraemonFlightTimer, 0);
 
-  // PvP Bot AI: ranged basic + R/E/Q priority + silence/root gating
+  // PvP Bot AI: ranged basic + R/E/Q priority + silence/root gating (all within 210 ranged skill cap)
   const doraBot = createPvpBot('doraemon');
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
-  doraBot.x = opponent.x + 280;
+  doraBot.x = opponent.x + 190;
   doraBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
 
@@ -882,7 +894,7 @@ test('Doraemon kit: stats, costs, Paired Reaction marks, Take-copter passive, Pv
   assert.equal(silencedDec.wantsE, false);
   assert.equal(silencedDec.wantsR, false);
   doraBot.silenceTimer = 0;
-  doraBot.x = opponent.x + 280;
+  doraBot.x = opponent.x + 190;
 
   doraBot.rCd = 7;
   opponent.doraemonEMarkTimer = 0;
@@ -985,10 +997,10 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   assert.equal(luffy.speedBoostPct, 0.35);
   assert.equal(tryTriggerLuffyLastStandPassive(luffy, 30), false);
 
-  // PvP bot AI prioritizes E/Q/R cleanly and treats Luffy as melee fighter
+  // PvP bot AI prioritizes E/Q/R cleanly within 212 range and treats Luffy as melee fighter
   const luffyBot = createPvpBot('luffy');
   const opponent = createInitialPlayer('zoro', '593', 'pvp');
-  luffyBot.x = opponent.x + 260;
+  luffyBot.x = opponent.x + 190;
   luffyBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
   const eDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
@@ -998,7 +1010,7 @@ test('Luffy kit: stats, costs, rubber passive mitigation, last-stand save, push 
   luffyBot.x = opponent.x + 95;
   const meleeDec = stepPvpBotDecision(luffyBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(meleeDec.wantsBasic, true);
-  luffyBot.x = opponent.x + 260;
+  luffyBot.x = opponent.x + 190;
 
   luffyBot.eCd = 6;
   brain.skillThinkTimer = 0;
@@ -1107,10 +1119,10 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
   assert.equal(sasuke.sasukeWardCount, 3);
   assert.equal(sasuke.sasukeWardTimer, 3.0);
 
-  // PvP bot AI prioritizes R Indra recast & E Counter blink recast (720px range)
+  // PvP bot AI prioritizes R Indra recast & E Counter blink recast (212px range)
   const sasukeBot = createPvpBot('sasuke');
   const opponent = createInitialPlayer('luffy', '593', 'pvp');
-  sasukeBot.x = opponent.x + 250;
+  sasukeBot.x = opponent.x + 190;
   sasukeBot.y = opponent.y;
   const brain = { strafeSign: 1, strafeSwitchTimer: 1.0, skillThinkTimer: 0 };
 
@@ -1124,6 +1136,15 @@ test('Sasuke kit: stats, 0/100/0 MP, Amaterasu ignite, Counter -> Stealth -> 3 W
   const blinkDec = stepPvpBotDecision(sasukeBot, opponent, world.obstacles, [], brain, 0.016);
   assert.equal(blinkDec.wantsE, true);
   sasukeBot.sasukeCounterMarkTimer = 0;
+
+  // Outside 212 range, Sasuke bot closes in rather than wasting Q/R/E
+  sasukeBot.x = opponent.x + 250;
+  sasukeBot.sasukeIndraReadyTimer = 2.0;
+  brain.skillThinkTimer = 0;
+  const outRangeDec = stepPvpBotDecision(sasukeBot, opponent, world.obstacles, [], brain, 0.016);
+  assert.equal(outRangeDec.wantsR, false);
+  assert.equal(outRangeDec.wantsE, false);
+  assert.equal(outRangeDec.wantsQ, false);
 
   const sfx = new SoundFX();
   assert.doesNotThrow(() => {
@@ -1193,14 +1214,14 @@ test('Kakashi and Naruto character sprite animations resolve 8 directions, 3 sta
   ] as const;
 
   for (const c of cases) {
-    assert.equal(getTankSpriteAttackDuration(c.heroId), 9 / 24);
+    assert.equal(getTankSpriteAttackDuration(c.heroId), MELEE_SPRITE_ATTACK_DURATION_SEC);
     const idle = getTankSpriteFrameSpec(
       { heroId: c.heroId, facingAngle: Math.PI / 2, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0 },
       0.5
     )!;
     assert.equal(idle.state, 'idle');
     assert.equal(idle.direction, 'south');
-    assert.equal(idle.url, `${c.idlePrefix}south/frame_004.png`);
+    assert.equal(idle.url, `${c.idlePrefix}south/frame_003.png`);
 
     const run = getTankSpriteFrameSpec(
       { heroId: c.heroId, facingAngle: 0, isMoving: true, moveAnimTime: 0.25, spriteAttackTimer: 0 },
@@ -1208,7 +1229,7 @@ test('Kakashi and Naruto character sprite animations resolve 8 directions, 3 sta
     )!;
     assert.equal(run.state, 'running');
     assert.equal(run.direction, 'east');
-    assert.equal(run.url, `${c.runPrefix}east/frame_003.png`);
+    assert.equal(run.url, `${c.runPrefix}east/frame_002.png`);
 
     const atkEnd = getTankSpriteFrameSpec(
       { heroId: c.heroId, facingAngle: Math.PI, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0.01 },
@@ -1229,6 +1250,90 @@ test('Kakashi and Naruto character sprite animations resolve 8 directions, 3 sta
     const filePath = path.join(process.cwd(), 'public', url.replace(/^\/+/, ''));
     assert.ok(fs.existsSync(filePath), `Missing staged character animation frame: ${filePath}`);
   }
+});
+
+test('Luffy and Sasuke character sprite animations resolve 8 directions, 3 states, and staged PNG files', () => {
+  const cases = [
+    {
+      heroId: 'luffy',
+      idlePrefix: '/heroes/luffy/sprites/luffy/Idle/animations/Idle/',
+      runPrefix: '/heroes/luffy/sprites/luffy/Idle/animations/Running/',
+      attackPrefix: '/heroes/luffy/sprites/luffy/Idle/animations/Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge/',
+      attackLastFrame: 8,
+    },
+    {
+      heroId: 'sasuke',
+      idlePrefix: '/heroes/sasuke/sprite/Idle/animations/Idle/',
+      runPrefix: '/heroes/sasuke/sprite/Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/',
+      attackPrefix: '/heroes/sasuke/sprite/Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/',
+      attackLastFrame: 6,
+    },
+  ] as const;
+
+  for (const c of cases) {
+    const idle = getTankSpriteFrameSpec(
+      { heroId: c.heroId, facingAngle: Math.PI / 2, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0 },
+      0.5
+    )!;
+    assert.equal(idle.state, 'idle');
+    assert.equal(idle.direction, 'south');
+    assert.equal(idle.url, `${c.idlePrefix}south/frame_003.png`);
+
+    const run = getTankSpriteFrameSpec(
+      { heroId: c.heroId, facingAngle: 0, isMoving: true, moveAnimTime: 0.25, spriteAttackTimer: 0 },
+      1.0
+    )!;
+    assert.equal(run.state, 'running');
+    assert.equal(run.direction, 'east');
+    assert.equal(run.url, `${c.runPrefix}east/frame_002.png`);
+
+    const atkEnd = getTankSpriteFrameSpec(
+      { heroId: c.heroId, facingAngle: Math.PI, isMoving: false, moveAnimTime: 0, spriteAttackTimer: 0.01 },
+      2.0
+    )!;
+    assert.equal(atkEnd.state, 'attack');
+    assert.equal(atkEnd.direction, 'west');
+    assert.equal(atkEnd.frameIndex, c.attackLastFrame);
+    assert.equal(atkEnd.url, `${c.attackPrefix}west/frame_${String(c.attackLastFrame).padStart(3, '0')}.png`);
+  }
+
+  const allUrls = getAllTankSpriteUrls();
+  const luffyUrls = allUrls.filter((u) => u.startsWith('/heroes/luffy/sprites/luffy/'));
+  const sasukeUrls = allUrls.filter((u) => u.startsWith('/heroes/sasuke/sprite/'));
+  assert.equal(luffyUrls.length, (8 + 8 + 9) * 8);
+  assert.equal(sasukeUrls.length, (8 + 7 + 7) * 8);
+  for (const url of [...luffyUrls, ...sasukeUrls]) {
+    const filePath = path.join(process.cwd(), 'public', url.replace(/^\/+/, ''));
+    assert.ok(fs.existsSync(filePath), `Missing staged character animation frame: ${filePath}`);
+  }
+});
+
+test('All melee heroes use normalized slower sprite speeds while ranged heroes remain unchanged', () => {
+  assert.equal(getHeroSpriteAttackDuration('zoro'), MELEE_SPRITE_ATTACK_DURATION_SEC);
+  assert.equal(ZORO_SPRITE_CLIPS.idle.fps, MELEE_SPRITE_IDLE_FPS);
+  assert.equal(ZORO_SPRITE_CLIPS.running.fps, MELEE_SPRITE_RUNNING_FPS);
+  assert.equal(ZORO_SPRITE_CLIPS.attack.fps, MELEE_SPRITE_ATTACK_FPS);
+
+  for (const tankMelee of ['panda', 'kakashi', 'naruto', 'luffy', 'sasuke'] as const) {
+    assert.equal(
+      getHeroSpriteAttackDuration(tankMelee),
+      TANK_SPRITE_CONFIG[tankMelee].clips.attack.frameCount / MELEE_SPRITE_ATTACK_FPS
+    );
+    assert.equal(TANK_SPRITE_CONFIG[tankMelee].clips.idle.fps, MELEE_SPRITE_IDLE_FPS);
+    assert.equal(TANK_SPRITE_CONFIG[tankMelee].clips.running.fps, MELEE_SPRITE_RUNNING_FPS);
+    assert.equal(TANK_SPRITE_CONFIG[tankMelee].clips.attack.fps, MELEE_SPRITE_ATTACK_FPS);
+  }
+
+  assert.equal(TANK_SPRITE_CONFIG.chopper.clips.idle.fps, 8);
+  assert.equal(TANK_SPRITE_CONFIG.chopper.clips.running.fps, 13);
+  assert.equal(getHeroSpriteAttackDuration('chopper'), 16 / 24);
+  assert.equal(TANK_SPRITE_CONFIG.apocalypse.clips.idle.fps, 8);
+  assert.equal(TANK_SPRITE_CONFIG.apocalypse.clips.running.fps, 13);
+  assert.equal(getHeroSpriteAttackDuration('apocalypse'), 9 / 24);
+  assert.equal(TANK_SPRITE_CONFIG.thor.clips.idle.fps, 8);
+  assert.equal(TANK_SPRITE_CONFIG.thor.clips.running.fps, 13);
+  assert.equal(getHeroSpriteAttackDuration('thor'), 9 / 24);
+  assert.equal(getHeroSpriteAttackDuration('doraemon'), 0);
 });
 
 test('Updated TANK_ASSET_MAP skill sound mappings exist on disk and are wired in engine', () => {

@@ -18,8 +18,8 @@ export const HERO_SPRITE_SCALE_CONFIG: Record<HeroId, HeroSpriteScaleSpec> = {
   kakashi: { anchorY: 10 / 64, heightMeters: 5.15 },
   naruto: { anchorY: 10 / 68, heightMeters: 5.15 },
   doraemon: { anchorY: 48 / 200, heightMeters: 7.0 },
-  luffy: { anchorY: 11 / 68, heightMeters: 5.15 },
-  sasuke: { anchorY: 11 / 68, heightMeters: 5.15 },
+  luffy: { anchorY: 10 / 64, heightMeters: 5.15 },
+  sasuke: { anchorY: 14 / 92, heightMeters: 5.15 },
   zoro: { anchorY: 11 / 68, heightMeters: 5.2 },
 };
 

@@ -3,6 +3,7 @@ import { resolveTankAnim, type TankAnimDef, type TankId } from '../catalog/tanks
 import {
   computeSakugaSlashLocalAlignRad,
   getSakugaAnimDef,
+  getSakugaSpec,
   isSakugaSlashAnim,
 } from './sakugaVfx';
 
@@ -262,7 +263,12 @@ export function resolveAtlasDef(atlasKey: string): {
 } {
   const sakuga = getSakugaAnimDef(atlasKey);
   if (sakuga) {
-    return { def: sakuga, atlasW: 2048, atlasH: 2048 };
+    const spec = getSakugaSpec(atlasKey);
+    return {
+      def: sakuga,
+      atlasW: spec ? spec.cols * spec.cellW : 2048,
+      atlasH: spec ? spec.rows * spec.cellH : 2048,
+    };
   }
   const grid = EXTRA_GRID_ATLASES[atlasKey];
   if (grid) {

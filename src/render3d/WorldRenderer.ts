@@ -9,6 +9,11 @@ import type {
 } from '../game/engine';
 import { resolveTankAnim } from '../catalog/tanks/catalog';
 import { ZORO_SKINS } from '../catalog/zoroCatalog';
+import { isMeleeDuelistHero } from '../game/rules';
+import {
+  MELEE_SPRITE_IDLE_FPS,
+  MELEE_SPRITE_WALK_DIST_PER_FRAME,
+} from '../game/tankSpriteCatalog';
 import type { HeroId } from '../game/types';
 import { aimAngleToThreeRotY, type SkillAimState } from '../game/skillTargeting';
 import { SkillIndicator3D } from './SkillIndicator3D';
@@ -44,6 +49,7 @@ import {
   getSakugaSpec,
   isSakugaAnimKey,
   isSakugaImpactAnim,
+  isSakugaShieldAnim,
   isSakugaSlashAnim,
 } from './sakugaVfx';
 import { AtlasFxRenderer } from './atlasFx';
@@ -1496,9 +1502,13 @@ export class WorldRenderer {
       frameIndex = Math.min(info.frameCount - 1, Math.floor(actor.attackProgress * info.frameCount));
     } else if (anim === 'running') {
       // Frame synced to distance traveled so feet never slide
-      frameIndex = Math.floor((actor.walkDist / 16) % info.frameCount);
+      const walkDistPerFrame = isMeleeDuelistHero(actor.heroId)
+        ? MELEE_SPRITE_WALK_DIST_PER_FRAME
+        : 16;
+      frameIndex = Math.floor((actor.walkDist / walkDistPerFrame) % info.frameCount);
     } else {
-      frameIndex = Math.floor(this.simTime * 8) % info.frameCount;
+      const idleFps = isMeleeDuelistHero(actor.heroId) ? MELEE_SPRITE_IDLE_FPS : 8;
+      frameIndex = Math.floor(this.simTime * idleFps) % info.frameCount;
     }
 
     return {
@@ -1634,7 +1644,7 @@ export class WorldRenderer {
         rig.ringMaterial.opacity = 0.78 + 0.16 * Math.sin(this.simTime * 12);
         rig.ring.scale.setScalar(1.82);
       } else if (actor.heroId === 'luffy' && (actor.luffyChanneling || actor.shield > 0)) {
-        rig.ringMaterial.color.setHex(0xef4444);
+        rig.ringMaterial.color.setHex(actor.luffyChanneling ? 0xef4444 : 0xcfaeff);
         rig.ringMaterial.opacity = 0.78 + 0.16 * Math.sin(this.simTime * 12);
         rig.ring.scale.setScalar(1.85);
       } else if (actor.heroId === 'sasuke' && actor.sasukeSusanooActive) {
@@ -2732,7 +2742,7 @@ export class WorldRenderer {
       } else {
         let target = snap.enemies.find((e) => e.animState !== 'ko' && e.id === caster.sasukeCounterTargetId);
         if (!target) {
-          let bestDist = 720;
+          let bestDist = 212;
           for (const en of snap.enemies) {
             if (en.animState === 'ko') continue;
             const d = Math.hypot(en.x - caster.x, en.y - caster.y);
@@ -2888,9 +2898,11 @@ export class WorldRenderer {
           Math.floor(clone.attackProgress * clipInfo.frameCount)
         );
       } else if (anim === 'running') {
-        frameIndex = Math.floor((clone.walkDist / 16) % clipInfo.frameCount);
+        frameIndex = Math.floor(
+          (clone.walkDist / MELEE_SPRITE_WALK_DIST_PER_FRAME) % clipInfo.frameCount
+        );
       } else {
-        frameIndex = Math.floor(this.simTime * 8) % clipInfo.frameCount;
+        frameIndex = Math.floor(this.simTime * MELEE_SPRITE_IDLE_FPS) % clipInfo.frameCount;
       }
 
       const dir = angleToDir8(clone.facingAngle - camYaw);
@@ -3301,7 +3313,9 @@ export class WorldRenderer {
       rig.material.blending = useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
       const billboardOrder = resolveBillboardSkillRenderOrder(fx.anim);
       rig.material.opacity = sakugaSpec
-        ? 0.96
+        ? sakugaSpec.kind === 'shield'
+          ? 0.92
+          : 0.96
         : resolveAdditiveVfxOpacity(useAdditive, billboardOrder < HERO_SPRITE_RENDER_ORDER);
       setPlaneSubRectUV(rig.geometry, frame.sx, frame.sy, frame.w, frame.h, imgW, imgH, false);
 
@@ -3425,9 +3439,11 @@ export class WorldRenderer {
 
       const isSakugaSlash = isSakugaSlashAnim(fx.anim);
       const isSakugaImpact = isSakugaImpactAnim(fx.anim);
+      const isSakugaShield = isSakugaShieldAnim(fx.anim);
       const isFlatGround =
         !isSakugaSlash &&
         !isSakugaImpact &&
+        !isSakugaShield &&
         GROUND_SKILL_ANIMS.has(fx.anim) &&
         !(fx.tankId === '10000055' && fx.anim === 'slow01');
 
@@ -3626,7 +3642,9 @@ export class WorldRenderer {
         const isChopperAuraTall =
           fx.tankId === '10000029' &&
           (fx.anim === 'buff_xiaolimao02' || fx.anim === 'fxstart_huifu' || fx.anim === 'skill_xiaolimao02');
-        const isLuffyShield = fx.tankId === '10000046' && fx.anim === 'protect_time';
+        const isLuffyShield =
+          (fx.tankId === '10000046' && fx.anim === 'protect_time') ||
+          fx.anim === 'sakuga_thunder_shield_01';
         const isPandaShield =
           fx.tankId === '10000003' && (fx.anim === 'buff_xiongmao01' || fx.anim === 'buff_xiongmao02');
         const isApocVertical =
@@ -3639,7 +3657,7 @@ export class WorldRenderer {
             : isChopperAuraTall
               ? groundY + 2.35
               : isLuffyShield || isPandaShield
-                ? groundY + 2.15
+                ? groundY + 2.22
                 : isApocVertical
                   ? groundY + (fx.anim === 'skill_tianqi02' ? 1.55 : 2.1)
                   : isDoraemonDoor
@@ -3660,7 +3678,13 @@ export class WorldRenderer {
           this.tmp3D.z + this.tmpVec3A.z * cxM - this.tmpVec3B.z * cyM
         );
         rig.mesh.quaternion.copy(this.camera.quaternion);
-        rig.mesh.renderOrder = isSakugaImpact ? 7 : isSakugaAnimKey(fx.anim) ? 6 : billboardOrder;
+        rig.mesh.renderOrder = isSakugaImpact
+          ? 7
+          : isSakugaShield
+            ? 5
+            : isSakugaAnimKey(fx.anim)
+              ? 6
+              : billboardOrder;
         rig.crossMeshA.visible = false;
         rig.crossMeshB.visible = false;
       }
@@ -3794,7 +3818,7 @@ export class WorldRenderer {
       } else if (!caster.isBot) {
         let target = snap.enemies.find((e) => e.animState !== 'ko' && e.id === caster.sasukeCounterTargetId);
         if (!target) {
-          let bestDist = 720;
+          let bestDist = 212;
           for (const en of snap.enemies) {
             if (en.animState === 'ko') continue;
             const d = Math.hypot(en.x - caster.x, en.y - caster.y);

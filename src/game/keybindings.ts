@@ -19,7 +19,7 @@ const LEGACY_KEYBIND_STORAGE_KEY = 'sylvan-sanctum-keybinds-v2';
 
 export const HEAL_SPELL_COOLDOWN = 60;
 export const FLASH_SPELL_COOLDOWN = 120;
-export const FLASH_SPELL_RANGE = 320;
+export const FLASH_SPELL_RANGE = 212;
 
 export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   moveUp: 'KeyW',

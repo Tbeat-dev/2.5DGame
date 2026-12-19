@@ -10,7 +10,7 @@ export interface SakugaFlipbookSpec {
   cellH: number;
   frames: number;
   fps: number;
-  kind: 'slash' | 'impact';
+  kind: 'slash' | 'impact' | 'shield';
   flashHex: number;
   cssColor: string;
 }
@@ -27,6 +27,7 @@ export type SakugaAnimKey =
   | 'sakuga_thunder_slash_01'
   | 'sakuga_thunder_impact_01'
   | 'sakuga_thunder_impact_02'
+  | 'sakuga_thunder_shield_01'
   | 'sakuga_dark_slash_01'
   | 'sakuga_dark_impact_01'
   | 'sakuga_dark_impact_02'
@@ -199,6 +200,19 @@ export const SAKUGA_FLIPBOOK_SPECS: Record<SakugaAnimKey, SakugaFlipbookSpec> = 
     kind: 'impact',
     flashHex: 0xbae6fd,
     cssColor: '#bae6fd',
+  },
+  sakuga_thunder_shield_01: {
+    key: 'sakuga_thunder_shield_01',
+    url: '/vfx/sakuga/thunder_shield_01.png',
+    cols: 8,
+    rows: 5,
+    cellW: 256,
+    cellH: 256,
+    frames: 40,
+    fps: 30,
+    kind: 'shield',
+    flashHex: 0xb583ff,
+    cssColor: '#cfaeff',
   },
   sakuga_dark_slash_01: {
     key: 'sakuga_dark_slash_01',
@@ -398,6 +412,10 @@ export function isSakugaSlashAnim(animKey: string): boolean {
 
 export function isSakugaImpactAnim(animKey: string): boolean {
   return getSakugaSpec(animKey)?.kind === 'impact';
+}
+
+export function isSakugaShieldAnim(animKey: string): boolean {
+  return getSakugaSpec(animKey)?.kind === 'shield';
 }
 
 export function getAllSakugaAtlasUrls(): string[] {

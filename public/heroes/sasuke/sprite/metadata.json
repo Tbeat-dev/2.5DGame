@@ -1,0 +1,267 @@
+{
+  "group_id": "30446c08-c6ac-49ae-9107-2449d07d972f",
+  "states": [
+    {
+      "character": {
+        "id": "d371a787-e71c-4182-b63b-ec5873781a57",
+        "name": "Idle",
+        "prompt": "2D anime game character sprite of Sasuke Uchiha from Naruto Shippuden, full body, young male ninja, straight spiky black hair, sharp dark eyes, pale skin, serious cold expression, wearing a dark blue open-collar shirt, white arm warmers, purple rope belt, dark blue pants, black ninja sandals, sword strapped to his back, lightning chakra aura, combat-ready dynamic pose, premium anime fighting game art style, clean bold outlines, detailed cel shading, high-quality character illustration, sharp silhouette, transparent background, no environment, no text, no watermark, game-ready sprite.",
+        "size": {
+          "width": 64,
+          "height": 64
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-18T00:27:28.943002+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe": {
+            "north-west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-west/frame_006.png"
+            ],
+            "north": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north/frame_006.png"
+            ],
+            "north-east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/north-east/frame_006.png"
+            ],
+            "south-east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-east/frame_006.png"
+            ],
+            "east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/east/frame_006.png"
+            ],
+            "south": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south/frame_006.png"
+            ],
+            "west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/west/frame_006.png"
+            ],
+            "south-west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe/south-west/frame_006.png"
+            ]
+          },
+          "Idle": {
+            "east": [
+              "Idle/animations/Idle/east/frame_000.png",
+              "Idle/animations/Idle/east/frame_001.png",
+              "Idle/animations/Idle/east/frame_002.png",
+              "Idle/animations/Idle/east/frame_003.png",
+              "Idle/animations/Idle/east/frame_004.png",
+              "Idle/animations/Idle/east/frame_005.png",
+              "Idle/animations/Idle/east/frame_006.png",
+              "Idle/animations/Idle/east/frame_007.png"
+            ],
+            "south-west": [
+              "Idle/animations/Idle/south-west/frame_000.png",
+              "Idle/animations/Idle/south-west/frame_001.png",
+              "Idle/animations/Idle/south-west/frame_002.png",
+              "Idle/animations/Idle/south-west/frame_003.png",
+              "Idle/animations/Idle/south-west/frame_004.png",
+              "Idle/animations/Idle/south-west/frame_005.png",
+              "Idle/animations/Idle/south-west/frame_006.png",
+              "Idle/animations/Idle/south-west/frame_007.png"
+            ],
+            "north-east": [
+              "Idle/animations/Idle/north-east/frame_000.png",
+              "Idle/animations/Idle/north-east/frame_001.png",
+              "Idle/animations/Idle/north-east/frame_002.png",
+              "Idle/animations/Idle/north-east/frame_003.png",
+              "Idle/animations/Idle/north-east/frame_004.png",
+              "Idle/animations/Idle/north-east/frame_005.png",
+              "Idle/animations/Idle/north-east/frame_006.png",
+              "Idle/animations/Idle/north-east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ],
+            "north-west": [
+              "Idle/animations/Idle/north-west/frame_000.png",
+              "Idle/animations/Idle/north-west/frame_001.png",
+              "Idle/animations/Idle/north-west/frame_002.png",
+              "Idle/animations/Idle/north-west/frame_003.png",
+              "Idle/animations/Idle/north-west/frame_004.png",
+              "Idle/animations/Idle/north-west/frame_005.png",
+              "Idle/animations/Idle/north-west/frame_006.png",
+              "Idle/animations/Idle/north-west/frame_007.png"
+            ],
+            "south-east": [
+              "Idle/animations/Idle/south-east/frame_000.png",
+              "Idle/animations/Idle/south-east/frame_001.png",
+              "Idle/animations/Idle/south-east/frame_002.png",
+              "Idle/animations/Idle/south-east/frame_003.png",
+              "Idle/animations/Idle/south-east/frame_004.png",
+              "Idle/animations/Idle/south-east/frame_005.png",
+              "Idle/animations/Idle/south-east/frame_006.png",
+              "Idle/animations/Idle/south-east/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/Idle/north/frame_000.png",
+              "Idle/animations/Idle/north/frame_001.png",
+              "Idle/animations/Idle/north/frame_002.png",
+              "Idle/animations/Idle/north/frame_003.png",
+              "Idle/animations/Idle/north/frame_004.png",
+              "Idle/animations/Idle/north/frame_005.png",
+              "Idle/animations/Idle/north/frame_006.png",
+              "Idle/animations/Idle/north/frame_007.png"
+            ],
+            "west": [
+              "Idle/animations/Idle/west/frame_000.png",
+              "Idle/animations/Idle/west/frame_001.png",
+              "Idle/animations/Idle/west/frame_002.png",
+              "Idle/animations/Idle/west/frame_003.png",
+              "Idle/animations/Idle/west/frame_004.png",
+              "Idle/animations/Idle/west/frame_005.png",
+              "Idle/animations/Idle/west/frame_006.png",
+              "Idle/animations/Idle/west/frame_007.png"
+            ]
+          },
+          "Sasuke_Uchiha_2D_pixel_art_running_animation_full": {
+            "south-east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-east/frame_006.png"
+            ],
+            "north-east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-east/frame_006.png"
+            ],
+            "south-west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south-west/frame_006.png"
+            ],
+            "west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/west/frame_006.png"
+            ],
+            "east": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/east/frame_006.png"
+            ],
+            "south": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/south/frame_006.png"
+            ],
+            "north": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north/frame_006.png"
+            ],
+            "north-west": [
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_000.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_001.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_002.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_003.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_004.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_005.png",
+              "Idle/animations/Sasuke_Uchiha_2D_pixel_art_running_animation_full/north-west/frame_006.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-19T04:07:32.835660"
+}

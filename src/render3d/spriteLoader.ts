@@ -651,8 +651,6 @@ export class SpriteAssetBank {
       frameCount = TANK_SPRITE_CONFIG[heroId].clips[anim].frameCount;
     } else if (heroId === 'doraemon') {
       frameCount = 8;
-    } else if (heroId === 'luffy' || heroId === 'sasuke') {
-      frameCount = 4;
     } else {
       frameCount = ZORO_CLIP_COUNTS[anim];
     }

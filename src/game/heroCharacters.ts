@@ -188,6 +188,26 @@ const TANK_SPRITE_FOOT_ANCHOR_Y: Record<TankSpriteHeroId, Record<TankSpriteDirec
     north: 56,
     'north-east': 57,
   },
+  luffy: {
+    east: 54,
+    'south-east': 54,
+    south: 54,
+    'south-west': 54,
+    west: 54,
+    'north-west': 54,
+    north: 53,
+    'north-east': 54,
+  },
+  sasuke: {
+    east: 78,
+    'south-east': 78,
+    south: 78,
+    'south-west': 78,
+    west: 78,
+    'north-west': 78,
+    north: 77,
+    'north-east': 78,
+  },
 };
 
 function drawTankAnimationSprite(
@@ -206,10 +226,13 @@ function drawTankAnimationSprite(
 
   drawGroundShadow(ctx, shadowRx, shadowRy, shadowY);
   ctx.save();
+  if (player.sasukeStealthTimer > 0) {
+    ctx.globalAlpha = 0.38;
+  }
   ctx.scale(player.squashX, player.squashY);
   ctx.imageSmoothingEnabled = false;
 
-  const scale = TANK_CHARACTER_SCALE;
+  const scale = player.heroId === 'sasuke' ? TANK_CHARACTER_SCALE * (64 / 92) : TANK_CHARACTER_SCALE;
   const sourceW = spriteImg.naturalWidth || 48;
   const sourceH = spriteImg.naturalHeight || 48;
   const dw = sourceW * scale;
@@ -239,9 +262,10 @@ function drawStrideFeet(
   isMoving: boolean,
   color: string,
   outline: string,
-  yBase = 9
+  yBase = 9,
+  strideFreq = 0.2
 ): void {
-  const stride = isMoving ? Math.sin(walkDist * 0.2) * 3.5 : 0;
+  const stride = isMoving ? Math.sin(walkDist * strideFreq) * 3.5 : 0;
   ctx.fillStyle = color;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.6;
@@ -294,12 +318,13 @@ function drawZoro(
 
   const pal = ZORO_PALETTES[player.zoroSkin] ?? ZORO_PALETTES['593'];
   const flash = player.hitFlashTimer > 0;
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2 : Math.sin(time * 3) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2 : Math.sin(time * 2.2) * 0.6;
   const outline = '#0d151d';
   const facing = player.facingAngle;
   const backAngle = facing + Math.PI;
-  const flutter = Math.sin(time * 10 + player.walkDist * 0.12) * 2.5;
-  const atkProg = player.attackTimer > 0 ? Math.min(1, player.attackTimer / 0.26) : 0;
+  const flutter = Math.sin(time * 7 + player.walkDist * 0.09) * 2.5;
+  const zoroAtkTimer = (player.spriteAttackTimer ?? 0) > 0 ? player.spriteAttackTimer! : player.attackTimer;
+  const atkProg = zoroAtkTimer > 0 ? Math.min(1, zoroAtkTimer / 0.75) : 0;
 
   drawGroundShadow(ctx, 15, 6.5, 13);
   ctx.scale(player.squashX, player.squashY);
@@ -786,10 +811,11 @@ function drawPanda(
 
   if (getImage && drawTankAnimationSprite(ctx, player, time, getImage, 15.5, 6.8, 13)) return;
 
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2 : Math.sin(time * 3.2) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2 : Math.sin(time * 2.2) * 0.6;
   const facing = player.facingAngle;
   const backAngle = facing + Math.PI;
-  const atkProg = player.attackTimer > 0 ? Math.min(1, player.attackTimer / 0.25) : 0;
+  const pandaAtkTimer = (player.spriteAttackTimer ?? 0) > 0 ? player.spriteAttackTimer! : player.attackTimer;
+  const atkProg = pandaAtkTimer > 0 ? Math.min(1, pandaAtkTimer / 0.75) : 0;
 
   drawGroundShadow(ctx, 15.5, 6.8, 13);
   ctx.scale(player.squashX, player.squashY);
@@ -806,7 +832,7 @@ function drawPanda(
   ctx.stroke();
 
   // Paws / feet
-  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#18181b', outline, 10);
+  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#18181b', outline, 10, 0.14);
 
   // Plump white panda belly + black martial shoulders + blue/amber Kung Fu vest
   ctx.fillStyle = flash ? '#ffffff' : '#f8fafc';
@@ -1029,10 +1055,11 @@ function drawNaruto(
   if (getImage && drawTankAnimationSprite(ctx, player, time, getImage, 14.5, 6.4, 13)) return;
   const flash = player.hitFlashTimer > 0;
   const nineTails = player.narutoNineTailsTimer > 0;
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2.1 : Math.sin(time * 3.1) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2.1 : Math.sin(time * 2.2) * 0.6;
   const outline = '#0e131b';
   const facing = player.facingAngle;
-  const atkProg = player.attackTimer > 0 ? Math.min(1, player.attackTimer / 0.22) : 0;
+  const narutoAtkTimer = (player.spriteAttackTimer ?? 0) > 0 ? player.spriteAttackTimer! : player.attackTimer;
+  const atkProg = narutoAtkTimer > 0 ? Math.min(1, narutoAtkTimer / 0.75) : 0;
 
   drawGroundShadow(ctx, 14.5, 6.4, 13);
   ctx.scale(player.squashX, player.squashY);
@@ -1053,7 +1080,7 @@ function drawNaruto(
   }
 
   // Ninja boots
-  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e293b', outline, 10);
+  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e293b', outline, 10, 0.14);
 
   // Shippuden orange & black ninja tracksuit torso
   ctx.fillStyle = flash ? '#ffffff' : nineTails ? '#fb923c' : '#ea580c';
@@ -1158,14 +1185,14 @@ function drawKakashi(
 ): void {
   if (getImage && drawTankAnimationSprite(ctx, player, time, getImage, 14.5, 6.4, 13)) return;
   const flash = player.hitFlashTimer > 0;
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2.1 : Math.sin(time * 3.0) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2.1 : Math.sin(time * 2.2) * 0.6;
   const outline = '#0e131b';
   const facing = player.facingAngle;
 
   drawGroundShadow(ctx, 14.5, 6.4, 13);
   ctx.scale(player.squashX, player.squashY);
 
-  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e293b', outline, 10);
+  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e293b', outline, 10, 0.14);
 
   ctx.fillStyle = flash ? '#ffffff' : '#334155';
   ctx.strokeStyle = outline;
@@ -1328,10 +1355,10 @@ export function drawHumanoidHero(
       drawDoraemon(ctx, player, time, getImage);
       break;
     case 'luffy':
-      drawLuffy(ctx, player, time);
+      drawLuffy(ctx, player, time, getImage);
       break;
     case 'sasuke':
-      drawSasuke(ctx, player, time);
+      drawSasuke(ctx, player, time, getImage);
       break;
     default:
       break;
@@ -1342,15 +1369,20 @@ export function drawHumanoidHero(
 function drawLuffy(
   ctx: CanvasRenderingContext2D,
   player: Player,
-  time: number
+  time: number,
+  getImage?: (url: string) => HTMLImageElement | null
 ): void {
+  if (getImage && drawTankAnimationSprite(ctx, player, time, getImage, 14.5, 6.4, 13)) {
+    return;
+  }
   const flash = player.hitFlashTimer > 0;
   const channeling = player.luffyChannelTimer > 0;
   const lastStand = player.hp > 0 && player.hp < player.maxHp * 0.3;
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2.1 : Math.sin(time * 3.1) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2.1 : Math.sin(time * 2.2) * 0.6;
   const outline = '#120e12';
   const facing = player.facingAngle;
-  const atkProg = player.attackTimer > 0 ? Math.min(1, player.attackTimer / 0.25) : 0;
+  const luffyAtkTimer = (player.spriteAttackTimer ?? 0) > 0 ? player.spriteAttackTimer! : player.attackTimer;
+  const atkProg = luffyAtkTimer > 0 ? Math.min(1, luffyAtkTimer / 0.75) : 0;
 
   drawGroundShadow(ctx, 14.5, 6.4, 13);
   ctx.scale(player.squashX, player.squashY);
@@ -1366,7 +1398,7 @@ function drawLuffy(
   }
 
   // Sandals & blue denim shorts
-  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#d97706', outline, 10);
+  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#d97706', outline, 10, 0.14);
   ctx.fillStyle = flash ? '#ffffff' : '#1d4ed8';
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.4;
@@ -1468,15 +1500,20 @@ function drawLuffy(
 function drawSasuke(
   ctx: CanvasRenderingContext2D,
   player: Player,
-  time: number
+  time: number,
+  getImage?: (url: string) => HTMLImageElement | null
 ): void {
+  if (getImage && drawTankAnimationSprite(ctx, player, time, getImage, 14.5, 6.4, 13)) {
+    return;
+  }
   const flash = player.hitFlashTimer > 0;
   const susanoo = player.sasukeSusanooTimer > 0;
   const stealth = player.sasukeStealthTimer > 0;
-  const bob = player.isMoving ? Math.sin(player.walkDist * 0.16) * 2.0 : Math.sin(time * 3.0) * 0.6;
+  const bob = player.isMoving ? Math.sin(player.walkDist * 0.12) * 2.0 : Math.sin(time * 2.2) * 0.6;
   const outline = '#0b0e18';
   const facing = player.facingAngle;
-  const atkProg = player.attackTimer > 0 ? Math.min(1, player.attackTimer / 0.24) : 0;
+  const sasukeAtkTimer = (player.spriteAttackTimer ?? 0) > 0 ? player.spriteAttackTimer! : player.attackTimer;
+  const atkProg = sasukeAtkTimer > 0 ? Math.min(1, sasukeAtkTimer / 0.75) : 0;
 
   drawGroundShadow(ctx, 14.5, 6.4, 13);
   ctx.scale(player.squashX, player.squashY);
@@ -1501,7 +1538,7 @@ function drawSasuke(
   }
 
   // Shinobi boots & dark pants
-  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e1b4b', outline, 10);
+  drawStrideFeet(ctx, player.walkDist, player.isMoving, flash ? '#ffffff' : '#1e1b4b', outline, 10, 0.14);
 
   // High-collar Uchiha white-slate tunic + purple shimenawa rope sash
   ctx.fillStyle = flash ? '#ffffff' : '#e2e8f0';

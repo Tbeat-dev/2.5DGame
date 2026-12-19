@@ -299,9 +299,9 @@ export const ZORO_SPRITE_CLIPS: Record<
   ZoroSpriteState,
   { folder: string; frameCount: number; fps: number }
 > = {
-  idle: { folder: 'idle', frameCount: 8, fps: 8 },
-  running: { folder: 'running', frameCount: 8, fps: 13 },
-  attack: { folder: 'attack', frameCount: 9, fps: 36 },
+  idle: { folder: 'idle', frameCount: 8, fps: 6 },
+  running: { folder: 'running', frameCount: 8, fps: 9 },
+  attack: { folder: 'attack', frameCount: 9, fps: 12 },
 };
 
 export function resolveZoroSpriteDirection(angleRad: number): ZoroSpriteDirection {
@@ -328,6 +328,7 @@ export function getZoroSpriteFrameSpec(
     isMoving: boolean;
     attackTimer: number;
     moveAnimTime: number;
+    spriteAttackTimer?: number;
   },
   time: number
 ): {
@@ -340,9 +341,11 @@ export function getZoroSpriteFrameSpec(
   let state: ZoroSpriteState;
   let frameIndex: number;
 
-  if (actor.attackTimer > 0) {
+  const activeAttackTimer = (actor.spriteAttackTimer ?? 0) > 0 ? actor.spriteAttackTimer! : actor.attackTimer;
+  if (activeAttackTimer > 0) {
     state = 'attack';
-    const progress = 1 - Math.min(1, Math.max(0, actor.attackTimer / 0.24));
+    const duration = ZORO_SPRITE_CLIPS.attack.frameCount / ZORO_SPRITE_CLIPS.attack.fps;
+    const progress = 1 - Math.min(1, Math.max(0, activeAttackTimer / duration));
     frameIndex = Math.min(ZORO_SPRITE_CLIPS.attack.frameCount - 1, Math.floor(progress * ZORO_SPRITE_CLIPS.attack.frameCount));
   } else if (actor.isMoving) {
     state = 'running';

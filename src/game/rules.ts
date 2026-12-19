@@ -1,5 +1,5 @@
 import { HERO_TO_TANK_ID } from '../catalog/tanks/catalog';
-import { FLASH_SPELL_COOLDOWN, HEAL_SPELL_COOLDOWN } from './keybindings';
+import { FLASH_SPELL_COOLDOWN, FLASH_SPELL_RANGE, HEAL_SPELL_COOLDOWN } from './keybindings';
 import type {
   Chest,
   Enemy,
@@ -797,7 +797,7 @@ export function isPointInCone(
 }
 
 export function computeApocMissileDamage(power: number, dist: number): number {
-  const t = clamp(dist / 840, 0, 1);
+  const t = clamp(dist / 210, 0, 1);
   return Math.round(power * (2.03 + 3.15 * t));
 }
 
@@ -1076,7 +1076,7 @@ export function computeKakashiSkillPassiveTrueDamage(effectiveAttack: number): n
   return Math.max(1, Math.round(effectiveAttack * 0.5));
 }
 
-export const KAKASHI_COPY_RANGE = 420;
+export const KAKASHI_COPY_RANGE = 212;
 
 export function resolveKakashiPveCopyHero(kind: EnemyKind): HeroId {
   switch (kind) {
@@ -2118,12 +2118,12 @@ export function stepPvpBotDecision(
         rawMoveY = perpY * 0.85 + uy * 0.25;
       }
     } else {
-      const minComfort = bot.heroId === 'luffy' ? 160 : 185;
-      const maxComfort = bot.heroId === 'luffy' ? 320 : 365;
+      const minComfort = 85;
+      const maxComfort = 180;
       if (dist < minComfort) {
         rawMoveX = -ux * 0.9 + perpX * 0.45;
         rawMoveY = -uy * 0.9 + perpY * 0.45;
-        if (dist < 110 && bot.hp < bot.maxHp * 0.4 && bot.flashCd <= 0 && bot.stunTimer <= 0 && bot.rootTimer <= 0) {
+        if (dist < 75 && bot.hp < bot.maxHp * 0.4 && bot.flashCd <= 0 && bot.stunTimer <= 0 && bot.rootTimer <= 0) {
           wantsFlash = true;
         }
       } else if (dist > maxComfort || !hasLineOfSight) {
@@ -2174,7 +2174,7 @@ export function stepPvpBotDecision(
           ? 114
           : bot.heroId === 'kakashi'
             ? bot.kakashiEmpowerTimer > 0
-              ? 300
+              ? 212
               : 114
             : bot.heroId === 'apocalypse'
               ? 105
@@ -2223,104 +2223,104 @@ export function stepPvpBotDecision(
       (bot.rCd <= 0 && bot.rCharges > 0 && bot.mana >= getRpgEffectiveSkillCost(bot, 'r'));
 
     if (bot.heroId === 'zoro') {
-      if (canR && bot.reflectCharges > 0 && dist <= 620) {
+      if (canR && bot.reflectCharges > 0 && dist <= 212) {
         wantsR = true;
       } else if (
         canR &&
         bot.parryTimer <= 0 &&
-        dist <= 260 &&
+        dist <= 200 &&
         (opponent.attackTimer > 0 || opponent.windupTimer > 0 || bot.hp < bot.maxHp * 0.7)
       ) {
         wantsR = true;
-      } else if (canE && dist <= 440) {
+      } else if (canE && dist <= 212) {
         wantsE = true;
-      } else if (canQ && canMove && dist <= 420 && dist >= 80) {
+      } else if (canQ && canMove && dist <= 212 && dist >= 65) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'apocalypse') {
-      if (canE && (dist <= 210 || (dist <= 480 && hasLineOfSight))) {
+      if (canE && (dist <= 140 || (dist <= 210 && hasLineOfSight))) {
         wantsE = true;
-      } else if (canR && dist <= 740) {
+      } else if (canR && dist <= 210) {
         wantsR = true;
-      } else if (canQ && dist <= 450) {
+      } else if (canQ && dist <= 210) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'chopper') {
       if (canQ && bot.hp < bot.maxHp * 0.76) {
         wantsQ = true;
-      } else if (canR && !bot.chopperAura && (bot.hp < bot.maxHp * 0.68 || dist <= 220)) {
+      } else if (canR && !bot.chopperAura && (bot.hp < bot.maxHp * 0.68 || dist <= 210)) {
         wantsR = true;
-      } else if (canE && dist <= 540 && hasLineOfSight) {
+      } else if (canE && dist <= 210 && hasLineOfSight) {
         wantsE = true;
       }
     } else if (bot.heroId === 'panda') {
-      if (canR && !bot.pandaAura && dist <= 320 + opponent.radius) {
+      if (canR && !bot.pandaAura && dist <= 212 + opponent.radius) {
         wantsR = true;
       } else if (canQ && dist <= 185 + opponent.radius) {
         wantsQ = true;
-      } else if (canE && canMove && dist <= 320 && dist >= 75) {
+      } else if (canE && canMove && dist <= 212 && dist >= 65) {
         wantsE = true;
       }
     } else if (bot.heroId === 'thor') {
-      if (canE && dist <= 560) {
+      if (canE && dist <= 210) {
         wantsE = true;
-      } else if (canR && dist <= 660) {
+      } else if (canR && dist <= 210) {
         wantsR = true;
-      } else if (canQ && dist <= 580) {
+      } else if (canQ && dist <= 210) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'kakashi') {
-      if (canE && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
+      if (canE && canMove && dist <= 212 && dist >= 65 && hasLineOfSight) {
         wantsE = true;
       } else if (canR && dist <= 185) {
         wantsR = true;
-      } else if (canQ && bot.kakashiBorrowedHeroId !== null && dist <= 460) {
+      } else if (canQ && bot.kakashiBorrowedHeroId !== null && dist <= 210) {
         wantsQ = true;
       } else if (canQ && !bot.kakashiBorrowedHeroId && !opponentStealthed && dist <= KAKASHI_COPY_RANGE) {
         wantsQ = true;
       }
     } else if (bot.heroId === 'doraemon') {
-      if (canE && (bot.hp < bot.maxHp * 0.58 || dist <= 240)) {
+      if (canE && (bot.hp < bot.maxHp * 0.58 || dist <= 180)) {
         wantsE = true;
-      } else if (canR && dist <= 480 && (opponent.doraemonEMarkTimer > 0 || dist >= 160)) {
+      } else if (canR && dist <= 210 && (opponent.doraemonEMarkTimer > 0 || dist >= 120)) {
         wantsR = true;
-      } else if (canQ && dist <= 470) {
+      } else if (canQ && dist <= 210) {
         wantsQ = true;
-      } else if (canE && dist <= 560) {
+      } else if (canE && dist <= 210) {
         wantsE = true;
       }
     } else if (bot.heroId === 'luffy') {
-      if (canE && canMove && dist <= 360) {
+      if (canE && canMove && dist <= 212) {
         wantsE = true;
-      } else if (canQ && dist <= 350 && hasLineOfSight) {
+      } else if (canQ && dist <= 212 && hasLineOfSight) {
         wantsQ = true;
-      } else if (canR && dist <= 350) {
+      } else if (canR && dist <= 212) {
         wantsR = true;
       }
     } else if (bot.heroId === 'sasuke') {
-      if (canR && bot.sasukeIndraReadyTimer > 0 && dist <= 580 && !opponentStealthed) {
+      if (canR && bot.sasukeIndraReadyTimer > 0 && dist <= 212 && !opponentStealthed) {
         wantsR = true;
-      } else if (canE && bot.sasukeCounterMarkTimer > 0 && dist <= 710) {
+      } else if (canE && bot.sasukeCounterMarkTimer > 0 && dist <= 212) {
         wantsE = true;
       } else if (
         canE &&
         bot.sasukeCounterStanceTimer <= 0 &&
-        dist <= 320 &&
+        dist <= 212 &&
         (opponent.attackTimer > 0 || opponent.windupTimer > 0 || bot.hp < bot.maxHp * 0.72)
       ) {
         wantsE = true;
       } else if (canR && dist <= 195 + opponent.radius) {
         wantsR = true;
-      } else if (canQ && canMove && dist <= 420 && !opponentStealthed) {
+      } else if (canQ && canMove && dist <= 212 && !opponentStealthed) {
         wantsQ = true;
       }
     } else {
       // Naruto
-      if (canE && canMove && dist <= 470 && dist >= 70 && hasLineOfSight) {
+      if (canE && canMove && dist <= 212 && dist >= 65 && hasLineOfSight) {
         wantsE = true;
-      } else if (canR && dist <= 540) {
+      } else if (canR && dist <= 212) {
         wantsR = true;
-      } else if (canQ && dist <= 520) {
+      } else if (canQ && dist <= 212) {
         wantsQ = true;
       }
     }
@@ -2330,8 +2330,8 @@ export function stepPvpBotDecision(
     }
   }
 
-  const flashAimX = dangerZone ? bot.x + moveX * 320 : aimX;
-  const flashAimY = dangerZone ? bot.y + moveY * 320 : aimY;
+  const flashAimX = dangerZone ? bot.x + moveX * FLASH_SPELL_RANGE : aimX;
+  const flashAimY = dangerZone ? bot.y + moveY * FLASH_SPELL_RANGE : aimY;
   void angleToOpponent;
   return {
     moveX,

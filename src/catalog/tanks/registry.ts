@@ -88,7 +88,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#4ade80',
         iconUrl: '/heroes/zoro/icons/buff_suolong01.jpg',
         description:
-          'Trễ 50ms rồi dịch chuyển tối đa 456, chém dải dài 432 gây 207% AD, làm chậm, tăng 40% tốc đánh & cường hóa 3 đòn chém diện rộng.',
+          'Trễ 50ms rồi dịch chuyển tối đa 212, chém dải dài 212 gây 207% AD, làm chậm, tăng 40% tốc đánh & cường hóa 3 đòn chém diện rộng.',
       },
       e: {
         key: 'E',
@@ -102,7 +102,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         iconUrl: '/heroes/zoro/icons/buff_suolong03.jpg',
         maxCharges: 3,
         description:
-          '3 tích trữ (hồi 10s/lần). Bắn kiếm khí xuyên tường tầm 480: 322% AD + 5% HP mất sát thương chuẩn, chậm 50%.',
+          '3 tích trữ (hồi 10s/lần). Bắn kiếm khí xuyên tường tầm 212: 322% AD + 5% HP mất sát thương chuẩn, chậm 50%.',
       },
       r: {
         key: 'R',
@@ -157,7 +157,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '40 MP',
         color: '#f97316',
         description:
-          'Trễ 0.1s oanh kích đường thẳng 480x72 gây 150% AD, tăng 50% tốc chạy trong 2s & nạp 2 lần Liên Xạ.',
+          'Trễ 0.1s oanh kích đường thẳng 210x72 gây 150% AD, tăng 50% tốc chạy trong 2s & nạp 2 lần Liên Xạ.',
       },
       e: {
         key: 'E',
@@ -170,7 +170,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '75 MP',
         color: '#fbbf24',
         description:
-          'Đẩy lùi địch trong quạt 30° tầm 168 ra 240 và bắn 5 đạn (160% AD/viên, tối đa 250% lên 1 mục tiêu), làm chậm 50% 2s.',
+          'Đẩy lùi địch trong quạt 30° tầm 140 ra 120 và bắn 5 đạn tầm 210 (160% AD/viên, tối đa 250% lên 1 mục tiêu), làm chậm 50% 2s.',
       },
       r: {
         key: 'R',
@@ -183,7 +183,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '65 MP',
         color: '#ef4444',
         description:
-          'Bắn tên lửa xuyên tường tầm 840: nổ bán kính 120 tại địch đầu tiên gây 203%–518% AD theo quãng bay + choáng 0.5s.',
+          'Bắn tên lửa xuyên tường tầm 210: nổ bán kính 120 tại địch đầu tiên gây 203%–518% AD theo quãng bay + choáng 0.5s.',
       },
     },
   },
@@ -225,7 +225,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '45 MP',
         color: '#4ade80',
         description:
-          'Hồi cho đồng đội gần con trỏ (hoặc bản thân) trong tầm 480 lượng máu 260% AP và tăng 50% tốc chạy 3s.',
+          'Hồi cho bản thân trong tầm 140 lượng máu 240% AP và tăng 50% tốc chạy 3s.',
       },
       e: {
         key: 'E',
@@ -239,7 +239,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#34d399',
         maxCharges: 2,
         description:
-          '2 tích trữ (hồi 8s/lần). Sóng năng lượng tầm 600 xuyên mục tiêu gây 226% AP, chậm 40% 2s & đẩy lùi 240.',
+          '2 tích trữ (hồi 8s/lần). Sóng năng lượng tầm 210 xuyên mục tiêu gây 226% AP, chậm 40% 2s & đẩy lùi 140.',
       },
       r: {
         key: 'R',
@@ -252,7 +252,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '70 MP',
         color: '#8bcf76',
         description:
-          'Bật hào quang 6s (tầm 300): mỗi 0.5s hồi 70% AP cho đồng minh; bản thân giảm 50% sát thương & tăng 50% tốc chạy.',
+          'Bật hào quang 6s (tầm 210): mỗi 0.5s hồi 70% AP cho đồng minh; bản thân giảm 50% sát thương & tăng 50% tốc chạy.',
       },
     },
   },
@@ -306,7 +306,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '70 MP',
         color: '#fb923c',
         description:
-          'Lăn 336 với tốc độ 720 qua địch: gây 171% AD, choáng 1s và làm chậm 50% trong 2s.',
+          'Lăn 212 với tốc độ 720 qua địch: gây 171% AD, choáng 1s và làm chậm 50% trong 2s.',
       },
       r: {
         key: 'R',
@@ -319,7 +319,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '60 MP',
         color: '#f59e0b',
         description:
-          'Áp sát địch trong 336 gây 233% AD (100% hút máu), bật hào quang 5s: mỗi 0.25s gây 25% AD + hút máu + chậm 50%; phản 50% AP khi trúng đòn năng lượng.',
+          'Áp sát địch trong 212 gây 233% AD (100% hút máu), bật hào quang 5s: mỗi 0.25s gây 25% AD + hút máu + chậm 50%; phản 50% AP khi trúng đòn năng lượng.',
       },
     },
   },
@@ -362,7 +362,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         color: '#38bdf8',
         maxCharges: 2,
         description:
-          '2 tích trữ (hồi 6s/lần). Tia sét bám mục tiêu tầm 600 gây 193% AP, nảy tối đa 5 địch trong 336 (giảm 25%/lần nảy).',
+          '2 tích trữ (hồi 6s/lần). Tia sét bám mục tiêu tầm 210 gây 193% AP, nảy tối đa 5 địch trong 210 (giảm 25%/lần nảy).',
       },
       e: {
         key: 'E',
@@ -375,7 +375,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '80 MP',
         color: '#fbbf24',
         description:
-          'Đánh dấu vị trí trong tầm 600, sau 0.6s sét đánh bán kính 120 gây 229% AP năng lượng + choáng 1s.',
+          'Đánh dấu vị trí trong tầm 210, sau 0.6s sét đánh bán kính 120 gây 229% AP năng lượng + choáng 1s.',
       },
       r: {
         key: 'R',
@@ -388,7 +388,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '70 MP',
         color: '#818cf8',
         description:
-          'Trễ 0.15s ném búa tầm 720: nổ 170% AP bán kính 192 & để lại trường sét 4s (tồn tại cả khi chết), giật 4 lần x 85% AP + chậm 50%.',
+          'Trễ 0.15s ném búa tầm 210: nổ 170% AP bán kính 192 & để lại trường sét 4s (tồn tại cả khi chết), giật 4 lần x 85% AP + chậm 50%.',
       },
     },
   },
@@ -443,7 +443,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '25 MP',
         color: '#facc15',
         description:
-          'Lao tới 480, chạm địch nổ Rasengan 196% công bán kính 144, kéo vào tâm, choáng 0.6s, hồi 25 MP, +35% tốc 2s & lộn về 240.',
+          'Lao tới 212, chạm địch nổ Rasengan 196% công bán kính 144, kéo vào tâm, choáng 0.6s, hồi 25 MP, +35% tốc 2s & lộn về 106.',
       },
       r: {
         key: 'R',
@@ -498,7 +498,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '10 MP',
         color: '#ef4444',
         description:
-          'Dùng mắt sao chép skill E của mục tiêu ở gần (tầm 420) làm skill của mình; khi Bí Nhẫn Đồng Thuật đang CD vẫn có thể tung skill đã sao chép (0 MP). Phải có mục tiêu trong tầm mới sao chép được; nếu chưa dùng, skill sao chép tồn tại đến khi thi triển mới quay về Bí Nhẫn Đồng Thuật.',
+          'Dùng mắt sao chép skill E của mục tiêu ở gần (tầm 212) làm skill của mình; khi Bí Nhẫn Đồng Thuật đang CD vẫn có thể tung skill đã sao chép (0 MP). Phải có mục tiêu trong tầm mới sao chép được; nếu chưa dùng, skill sao chép tồn tại đến khi thi triển mới quay về Bí Nhẫn Đồng Thuật.',
       },
       e: {
         key: 'E',
@@ -511,7 +511,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '25 MP',
         color: '#38bdf8',
         description:
-          'Lao tới điểm chỉ định (480), chạm địch đầu tiên nổ gây (175%×Công) ST Năng Lượng lên mục tiêu & địch quanh đó (bán kính 144), đẩy lùi và giảm 50% tốc chạy trong 2s.',
+          'Lao tới điểm chỉ định (212), chạm địch đầu tiên nổ gây (175%×Công) ST Năng Lượng lên mục tiêu & địch quanh đó (bán kính 144), đẩy lùi và giảm 50% tốc chạy trong 2s.',
       },
       r: {
         key: 'R',
@@ -634,7 +634,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '25 MP',
         color: '#f97316',
         description:
-          'Vung tay đấm dài 360px (124% Công) đẩy lùi địch 240px. Đẩy trúng tường hoặc kẻ địch khác gây choáng 1s và +5% Máu tối đa sát thương.',
+          'Vung tay đấm dài 212px (124% Công) đẩy lùi địch 140px. Đẩy trúng tường hoặc kẻ địch khác gây choáng 1s và +5% Máu tối đa sát thương.',
       },
       e: {
         key: 'E',
@@ -647,7 +647,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '40 MP',
         color: '#facc15',
         description:
-          'Lao tới 300px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s, tạo khiên 15% Máu tối đa trong 3s và lập tức hồi lại chiêu R.',
+          'Lao tới 212px giáng nắm đấm khổng lồ 160px gây 235% Công, làm choáng 1s, tạo khiên 15% Máu tối đa trong 3s và lập tức hồi lại chiêu R.',
       },
       r: {
         key: 'R',
@@ -660,7 +660,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '55 MP',
         color: '#ef4444',
         description:
-          'Tụ lực 1s tung 5 loạt đấm hình nón 360px (mỗi loạt 91% Công) và làm chậm kẻ địch 25% trong 1s.',
+          'Tụ lực 1s tung 5 loạt đấm hình nón 212px (mỗi loạt 91% Công) và làm chậm kẻ địch 25% trong 1s.',
       },
     },
   },
@@ -702,7 +702,7 @@ export const HERO_REGISTRY: Record<HeroId, HeroSpec> = {
         costLabel: '0 MP',
         color: '#38bdf8',
         description:
-          'Sau nhịp tụ lực ngắn, lao về phía trước 432px gây 206% Công + Amaterasu, hồi 100% Công HP và 20 chakra. Nếu mục tiêu đang mang dấu [Susanoo] sẽ bị tê liệt 1s.',
+          'Sau nhịp tụ lực ngắn, lao về phía trước 212px gây 206% Công + Amaterasu, hồi 100% Công HP và 20 chakra. Nếu mục tiêu đang mang dấu [Susanoo] sẽ bị tê liệt 1s.',
       },
       e: {
         key: 'E',

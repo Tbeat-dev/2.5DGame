@@ -308,7 +308,7 @@ test('Apocalypse ASPD buff grants +40% attack speed and consumeApocalypseBurstSt
   assert.deepEqual(third, { fireBurst: false, source: 'none' });
 });
 
-test('Kakashi passive empower switches basic attack to 300-range blink attack without normal assassin dash', () => {
+test('Kakashi passive empower switches basic attack to 212-range blink attack without normal assassin dash', () => {
   const baseKakashi = resolveHeroBasicAttackStats('kakashi');
   assert.equal(baseKakashi.type, 'cone');
   assert.equal(baseKakashi.rangeWorld, 92.4);
@@ -322,7 +322,7 @@ test('Kakashi passive empower switches basic attack to 300-range blink attack wi
   };
   assert.equal(isKakashiEmpoweredActive(empowered), true);
   const empStats = resolveActorBasicAttackStats(empowered);
-  assert.equal(empStats.rangeWorld, 300);
+  assert.equal(empStats.rangeWorld, 212);
   assert.equal(empStats.dashWorld, 0);
   assert.equal(empStats.hitDelay, 0.06);
   assert.equal(empStats.label, 'Lôi Độn Thuật');

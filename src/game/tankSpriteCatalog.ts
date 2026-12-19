@@ -4,7 +4,9 @@ export type TankSpriteHeroId =
   | 'panda'
   | 'thor'
   | 'kakashi'
-  | 'naruto';
+  | 'naruto'
+  | 'luffy'
+  | 'sasuke';
 export type TankSpriteState = 'idle' | 'running' | 'attack';
 export type TankSpriteDirection =
   | 'east'
@@ -19,12 +21,20 @@ export type TankSpriteDirection =
 interface TankSpriteClip {
   frameCount: number;
   fps: number;
+  folder?: string;
 }
 
 interface TankSpriteConfigEntry {
   tankId: string;
+  basePath?: string;
   clips: Record<TankSpriteState, TankSpriteClip>;
 }
+
+export const MELEE_SPRITE_IDLE_FPS = 6;
+export const MELEE_SPRITE_RUNNING_FPS = 9;
+export const MELEE_SPRITE_WALK_DIST_PER_FRAME = 22;
+export const MELEE_SPRITE_ATTACK_FPS = 12;
+export const MELEE_SPRITE_ATTACK_DURATION_SEC = 9 / MELEE_SPRITE_ATTACK_FPS;
 
 export const TANK_SPRITE_CONFIG: Record<TankSpriteHeroId, TankSpriteConfigEntry> = {
   chopper: {
@@ -46,9 +56,9 @@ export const TANK_SPRITE_CONFIG: Record<TankSpriteHeroId, TankSpriteConfigEntry>
   panda: {
     tankId: '10000003',
     clips: {
-      idle: { frameCount: 8, fps: 8 },
-      running: { frameCount: 8, fps: 13 },
-      attack: { frameCount: 9, fps: 24 },
+      idle: { frameCount: 8, fps: MELEE_SPRITE_IDLE_FPS },
+      running: { frameCount: 8, fps: MELEE_SPRITE_RUNNING_FPS },
+      attack: { frameCount: 9, fps: MELEE_SPRITE_ATTACK_FPS },
     },
   },
   thor: {
@@ -62,17 +72,47 @@ export const TANK_SPRITE_CONFIG: Record<TankSpriteHeroId, TankSpriteConfigEntry>
   kakashi: {
     tankId: '10000055',
     clips: {
-      idle: { frameCount: 8, fps: 8 },
-      running: { frameCount: 8, fps: 13 },
-      attack: { frameCount: 9, fps: 24 },
+      idle: { frameCount: 8, fps: MELEE_SPRITE_IDLE_FPS },
+      running: { frameCount: 8, fps: MELEE_SPRITE_RUNNING_FPS },
+      attack: { frameCount: 9, fps: MELEE_SPRITE_ATTACK_FPS },
     },
   },
   naruto: {
     tankId: '10000044',
     clips: {
-      idle: { frameCount: 8, fps: 8 },
-      running: { frameCount: 8, fps: 13 },
-      attack: { frameCount: 9, fps: 24 },
+      idle: { frameCount: 8, fps: MELEE_SPRITE_IDLE_FPS },
+      running: { frameCount: 8, fps: MELEE_SPRITE_RUNNING_FPS },
+      attack: { frameCount: 9, fps: MELEE_SPRITE_ATTACK_FPS },
+    },
+  },
+  luffy: {
+    tankId: '10000046',
+    basePath: '/heroes/luffy/sprites/luffy/Idle/animations',
+    clips: {
+      idle: { frameCount: 8, fps: MELEE_SPRITE_IDLE_FPS, folder: 'Idle' },
+      running: { frameCount: 8, fps: MELEE_SPRITE_RUNNING_FPS, folder: 'Running' },
+      attack: {
+        frameCount: 9,
+        fps: MELEE_SPRITE_ATTACK_FPS,
+        folder: 'Pixel_art_anime_Luffy_Gear_5_spins_rapidly_enlarge',
+      },
+    },
+  },
+  sasuke: {
+    tankId: '10000093',
+    basePath: '/heroes/sasuke/sprite/Idle/animations',
+    clips: {
+      idle: { frameCount: 8, fps: MELEE_SPRITE_IDLE_FPS, folder: 'Idle' },
+      running: {
+        frameCount: 7,
+        fps: MELEE_SPRITE_RUNNING_FPS,
+        folder: 'Sasuke_Uchiha_2D_pixel_art_running_animation_full',
+      },
+      attack: {
+        frameCount: 7,
+        fps: MELEE_SPRITE_ATTACK_FPS,
+        folder: 'Sasuke_Uchiha_2D_pixel_art_anime_game_character_pe',
+      },
     },
   },
 };
@@ -84,7 +124,9 @@ export function isTankSpriteHero(heroId: string): heroId is TankSpriteHeroId {
     heroId === 'panda' ||
     heroId === 'thor' ||
     heroId === 'kakashi' ||
-    heroId === 'naruto'
+    heroId === 'naruto' ||
+    heroId === 'luffy' ||
+    heroId === 'sasuke'
   );
 }
 
@@ -116,13 +158,25 @@ export function getTankSpriteFrameUrl(
   const clip = config.clips[state];
   const safeIndex = Math.max(0, Math.min(clip.frameCount - 1, Math.floor(frameIndex)));
   const padded = String(safeIndex).padStart(3, '0');
-  return `/heroes/${heroId}/sprites/${state}/${direction}/frame_${padded}.png`;
+  const basePath = config.basePath ?? `/heroes/${heroId}/sprites`;
+  const folder = clip.folder ?? state;
+  return `${basePath}/${folder}/${direction}/frame_${padded}.png`;
 }
 
 export function getTankSpriteAttackDuration(heroId: string): number {
   if (!isTankSpriteHero(heroId)) return 0;
   const clip = TANK_SPRITE_CONFIG[heroId].clips.attack;
   return clip.frameCount / clip.fps;
+}
+
+export function getHeroSpriteAttackDuration(heroId: string): number {
+  if (isTankSpriteHero(heroId)) {
+    return getTankSpriteAttackDuration(heroId);
+  }
+  if (heroId === 'zoro') {
+    return MELEE_SPRITE_ATTACK_DURATION_SEC;
+  }
+  return 0;
 }
 
 export function getTankSpriteFrameSpec(

@@ -5,6 +5,10 @@ import {
   BASIC_ATTACK_RING_HOLD_SEC,
   HERO_SKILL_TARGET_CONFIGS,
   HERO_TRUE_BASIC_ATTACK_RANGES,
+  MELEE_DASH_SKILL_RANGE,
+  MELEE_DISPLAY_BASIC_RANGE,
+  RANGED_BASIC_ATTACK_RANGE,
+  RANGED_SKILL_MAX_RANGE,
   SMART_CAST_THRESHOLD_MS,
   aimAngleToThreeRotY,
   clampAimPointToRange,
@@ -17,6 +21,7 @@ import {
   type SkillIndicatorType,
   type TargetableUnit,
 } from './skillTargeting';
+import { FLASH_SPELL_RANGE } from './keybindings';
 import type { HeroId } from './types';
 
 const ALL_HEROES: HeroId[] = [
@@ -74,7 +79,7 @@ test('getEffectiveSkillTargetConfig resolves dynamic recasts for Zoro, Sasuke, a
   assert.equal(getEffectiveSkillTargetConfig(baseActor, 'r').type, 'self');
   const zoroReflect = getEffectiveSkillTargetConfig({ ...baseActor, reflectCharges: 2 }, 'r');
   assert.equal(zoroReflect.type, 'direction');
-  assert.equal(zoroReflect.castRange, 774);
+  assert.equal(zoroReflect.castRange, MELEE_DASH_SKILL_RANGE);
 
   const sasukeBase = { ...baseActor, heroId: 'sasuke' as HeroId };
   assert.equal(getEffectiveSkillTargetConfig(sasukeBase, 'e').type, 'self');
@@ -116,17 +121,17 @@ test('clampAimPointToRange clamps distance to castRange and preserves interior p
 });
 
 test('resolveSmartCastTarget locks nearest alive enemy in range and falls back to facingAngle', () => {
-  const cfg = HERO_SKILL_TARGET_CONFIGS.zoro.q; // direction, castRange 456
+  const cfg = HERO_SKILL_TARGET_CONFIGS.zoro.q; // direction, castRange 212
   const enemies: TargetableUnit[] = [
     { id: 1, x: 50, y: 0, radius: 18, alive: false }, // dead -> ignored
-    { id: 2, x: 300, y: 0, radius: 18, alive: true }, // farther
-    { id: 3, x: 0, y: 180, radius: 18, alive: true }, // nearest alive -> South (+PI/2)
+    { id: 2, x: 205, y: 0, radius: 18, alive: true }, // farther inside 212 + 18
+    { id: 3, x: 0, y: 150, radius: 18, alive: true }, // nearest alive -> South (+PI/2)
   ];
 
   const locked = resolveSmartCastTarget(0, 0, 0, cfg, enemies);
   assert.equal(locked.lockedEnemyId, 3);
   assert.ok(Math.abs(locked.aimAngle - Math.PI / 2) < 1e-6);
-  assert.ok(Math.abs(locked.targetY - 180) < 1e-6);
+  assert.ok(Math.abs(locked.targetY - 150) < 1e-6);
 
   // Out of range -> fallback to facingAngle (-PI/2 = North)
   const farEnemies: TargetableUnit[] = [{ id: 9, x: 900, y: 0, radius: 18, alive: true }];
@@ -348,14 +353,69 @@ test('resolveEffectiveBasicAttackRange returns true hitbox range for all 10 hero
     114
   );
 
-  // Kakashi empowered basic attack extends range to 300
+  // Kakashi empowered basic attack extends range to 212 (4x melee basic)
   assert.equal(
     resolveEffectiveBasicAttackRange({
       heroId: 'kakashi',
       ...baseState,
       kakashiEmpowerTimer: 4,
     }),
-    300
+    212
+  );
+});
+
+test('balanced skill ranges enforce 4x basic (212) for dashes/melee and 2x basic (210) for ranged heroes', () => {
+  assert.equal(MELEE_DISPLAY_BASIC_RANGE, 53);
+  assert.equal(MELEE_DASH_SKILL_RANGE, MELEE_DISPLAY_BASIC_RANGE * 4);
+  assert.equal(MELEE_DASH_SKILL_RANGE, 212);
+  assert.equal(RANGED_BASIC_ATTACK_RANGE, 105);
+  assert.equal(RANGED_SKILL_MAX_RANGE, RANGED_BASIC_ATTACK_RANGE * 2);
+  assert.equal(RANGED_SKILL_MAX_RANGE, 210);
+  assert.equal(FLASH_SPELL_RANGE, MELEE_DASH_SKILL_RANGE);
+
+  const rangedHeroes: HeroId[] = ['apocalypse', 'chopper', 'thor', 'doraemon'];
+  for (const heroId of rangedHeroes) {
+    assert.equal(HERO_TRUE_BASIC_ATTACK_RANGES[heroId], RANGED_BASIC_ATTACK_RANGE);
+    const cfg = HERO_SKILL_TARGET_CONFIGS[heroId];
+    for (const slot of ['q', 'e', 'r'] as const) {
+      assert.ok(
+        cfg[slot].castRange <= RANGED_SKILL_MAX_RANGE,
+        `${heroId}.${slot} range ${cfg[slot].castRange} exceeds 2x basic (${RANGED_SKILL_MAX_RANGE})`
+      );
+    }
+  }
+
+  const dashSlots: Array<[HeroId, 'q' | 'e' | 'r']> = [
+    ['zoro', 'q'],
+    ['panda', 'e'],
+    ['panda', 'r'],
+    ['naruto', 'e'],
+    ['kakashi', 'e'],
+    ['luffy', 'e'],
+    ['sasuke', 'q'],
+  ];
+  for (const [heroId, slot] of dashSlots) {
+    assert.equal(
+      HERO_SKILL_TARGET_CONFIGS[heroId][slot].castRange,
+      MELEE_DASH_SKILL_RANGE,
+      `${heroId}.${slot} dash must equal 4x melee basic (${MELEE_DASH_SKILL_RANGE})`
+    );
+  }
+
+  // Dynamic recasts also obey 4x basic cap
+  assert.equal(
+    getEffectiveSkillTargetConfig(
+      { heroId: 'sasuke', reflectCharges: 0, sasukeIndraReadyTimer: 0, sasukeCounterMarkTimer: 3, kakashiBorrowedHeroId: null },
+      'e'
+    ).castRange,
+    MELEE_DASH_SKILL_RANGE
+  );
+  assert.equal(
+    getEffectiveSkillTargetConfig(
+      { heroId: 'sasuke', reflectCharges: 0, sasukeIndraReadyTimer: 3, sasukeCounterMarkTimer: 0, kakashiBorrowedHeroId: null },
+      'r'
+    ).castRange,
+    MELEE_DASH_SKILL_RANGE
   );
 });
 
